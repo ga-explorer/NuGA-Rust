@@ -1,0 +1,2 @@
+{ "name": "nuga-site", "private": true, "type": "module",
+  "dependencies": { "three": "^0.171.0", "d3": "^7.9.0" } }

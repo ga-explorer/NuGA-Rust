@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NuGA for the web · User guide</title>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%227%22 fill=%22%232370cd%22/%3E%3C/svg%3E">
+<script type="module" src="assets/common.js"></script>
+</head>
+<body>
+<main>
+<h1>Numerical geometric algebra, in your browser</h1>
+<p class="lead">NuGA is the Rust + WebAssembly port of the NuGApy Python library, with a TypeScript API.
+Every example on this site runs on your machine; nothing is sent to a server.</p>
+<div class="cards">
+  <div class="card"><b>Same numbers as Python</b><span>2,199 fixtures generated from NuGApy replay through this WebAssembly module. <a href="equivalence.html">Check it here</a>.</span></div>
+  <div class="card"><b>Fast</b><span>Object operations run 8–150× faster than NuGApy in the browser, and 12–370× natively. <a href="benchmarks.html">Measure it on your machine</a>.</span></div>
+  <div class="card"><b>Plays with your libraries</b><span>Batch methods read and write packed <code>Float64Array</code>s, ready for Three.js, Babylon.js, D3 or TensorFlow.js. <a href="demos.html">See demos</a>.</span></div>
+</div>
+
+<div class="layout">
+<aside class="toc"></aside>
+<div>
+
+<h2 id="install">Install and load</h2>
+<p>The package is <code>@nuga/core</code> (folder <code>packages/nuga</code>): a JavaScript module plus one <code>.wasm</code> file.
+Load the WebAssembly once, then use the API synchronously.</p>
+<pre><code>import { initNuga, Space, Matrix } from "@nuga/core";
+
+await initNuga();                 // browser: fetches nuga_wasm_bg.wasm next to the module
+// Node: await initNuga(await fs.readFile(".../wasm/nuga_wasm_bg.wasm"))
+</code></pre>
+<p>Without a bundler, copy <code>dist/</code> and <code>wasm/</code> to your site and import <code>./dist/index.js</code>, as this site does.
+In the live examples below, <code>Space</code>, <code>Matrix</code>, etc. are already imported, and <code>print(...)</code> writes to the output pane.</p>
+
+<h2 id="spaces">Spaces</h2>
+<p>A space is ℝⁿ with a symmetric bilinear form. The five families of NuGApy are all here:
+Grassmann (no metric), Euclidean, canonical (diagonal metric, e.g. Minkowski or degenerate PGA),
+Sylvester (any symmetric metric matrix) and Witt (hyperbolic pairs).</p>
+<div class="play"><script type="text/plain">
+const R3 = Space.euclidean(3);
+const M = Space.fromSignature(3, 1);          // Minkowski space R^{3,1}
+const P = Space.canonical([0, 1, 1, 1]);      // degenerate metric, as in 3D PGA
+const S = Space.sylvester([[2, 1, 0], [1, 2, 0], [0, 0, -1]]);
+for (const sp of [R3, M, P, S, Space.witt(2, 2), Space.grassmann(4)]) print(sp);
+print("Minkowski inner product:", M.innerProduct([1, 0, 0, 2], [1, 0, 0, 1]));
+</script></div>
+
+<h2 id="subspaces">Subspaces (blades)</h2>
+<p>A <code>Subspace</code> is a weighted, oriented subspace: a blade. Give a basis as an n×k matrix
+(nested arrays are rows, so each <em>column</em> is a basis vector) or as a list of vectors.</p>
+<div class="play"><script type="text/plain">
+const R3 = Space.euclidean(3);
+const plane = R3.subspace([[1, 0], [0, 1], [0, 0]]);   // the xy-plane
+const v = R3.vector([1, 2, 3]);
+print("plane:", plane, " grade", plane.grade);
+print("basis:\n" + plane.basis);
+print("blade terms:", plane.bladeTerms);
+print("LaTeX:", v.op(plane).toLatex());
+const tilted = R3.subspaceFromVectors([[1, 0, 1], [0, 1, 0]], 2);
+print("tilted:", tilted, " magnitude", tilted.magnitude());
+</script></div>
+
+<h2 id="products">Products and duality</h2>
+<p>Outer product <code>op</code>, left and right contractions <code>lcp</code>/<code>rcp</code>, the fat-dot product <code>fdp</code>,
+scalar <code>innerProduct</code>, <code>join</code>/<code>meet</code>, duals and complements. The text form matches NuGApy's <code>to_ga_text()</code>.</p>
+<div class="play"><script type="text/plain">
+const R3 = Space.euclidean(3);
+const a = R3.vector([1, 0, 0]), b = R3.vector([0, 2, 0]), c = R3.vector([1, 1, 1]);
+const ab = a.op(b);
+print("a ∧ b      =", ab);
+print("(a ∧ b)*   =", ab.dual());
+print("c ⌋ (a∧b)  =", c.lcp(ab));
+print("a∧b∧c      =", ab.op(c));
+print("join(a, c) =", a.join(c));
+print("meet(xy, xz) =", ab.meet(a.op(R3.vector([0, 0, 1]))));
+print("inverse    =", ab.inverse(), " reverse", ab.reverse());
+</script></div>
+
+<h2 id="projections">Projections, reflections, angles</h2>
+<p>Projections and reflections work on single vectors and on batches: <code>projectVectors</code> takes N points packed
+in one row-major array (x₀ y₀ z₀ x₁ y₁ z₁ …) and returns the same layout.</p>
+<div class="play"><script type="text/plain">
+const R3 = Space.euclidean(3);
+const plane = R3.subspaceFromVectors([[1, 0, 0], [0, 1, 1]]);
+print("project  :", plane.projectVector([1, 2, 3]));
+print("reject   :", plane.rejectVector([1, 2, 3]));
+print("reflect  :", plane.reflectVector([1, 2, 3]));
+print("batch    :", plane.projectVectors(new Float64Array([1, 2, 3, 0, 0, 1])));
+print("projection matrix:\n" + plane.projectionMatrix());
+const other = R3.subspaceFromVectors([[1, 0, 0], [0, 0, 1]]);
+print("principal angles:", plane.principalAngles(other));
+print("geodesic distance:", plane.geodesicDistance(other));
+print("halfway (slerp):", plane.slerp(other, 0.5));
+</script></div>
+
+<h2 id="bivectors">Bivectors and exponentials</h2>
+<p>A bivector is given by its skew coefficient matrix. Its exponential is a rotation (or boost, in indefinite metrics).
+<code>decomposeToBlades</code> splits it into commuting simple planes, and <code>applyExponentialBatch</code> rotates many points in one call.</p>
+<div class="play"><script type="text/plain">
+const R4 = Space.euclidean(4);
+const B = R4.bivector([[0, 1, 0, 0], [-1, 0, 0, 0], [0, 0, 0, 0.5], [0, 0, -0.5, 0]]);
+print("simple blade?", B.isSimpleBlade(), " |B| =", B.magnitude());
+print("blades:", B.decomposeToBlades().map(String));
+print("exp(B):\n" + B.expMatrix());
+print("e^{tB} v at t=π/2:", B.applyExponential(Math.PI / 2, [1, 0, 1, 0]));
+
+const M = Space.fromSignature(1, 1);              // a Lorentz boost
+const K = M.bivector([[0, 0.8], [-0.8, 0]]);
+const w = K.applyExponential(1, [1, 0]);
+print("boosted:", w, " norm preserved:", M.normSquared(w));
+</script></div>
+
+<h2 id="similitudes">Similitudes (versors)</h2>
+<p>A <code>Similitude</code> is a product of reflections times a scale: rotations, reflections, boosts and their compositions.
+Build one from reflection normals, from a matrix, from a plane and angle, or as <code>exp</code> of a bivector.</p>
+<div class="play"><script type="text/plain">
+const R3 = Space.euclidean(3);
+const xy = R3.subspace([[1, 0], [0, 1], [0, 0]]);
+const rot = R3.rotation(xy, Math.PI / 3);
+print(rot);
+print("maps e1 to", rot.mapVector([1, 0, 0]));
+print("acts on blades:", rot.mapSubspace(R3.vector([1, 0, 0]).op(R3.vector([0, 0, 1]))));
+const log = rot.logarithm();
+print("logarithm (bivector):\n" + log.coefficients, "\nangle", rot.primaryRotationAngle());
+const back = R3.similitudeFromIsometryMatrix(rot.isometryMatrix());
+print("rebuilt from matrix, same map:", back.mapVector([0, 1, 1]), rot.mapVector([0, 1, 1]));
+print("composition with its inverse:\n" + rot.compose(rot.inverse()).similarityMatrix());
+</script></div>
+
+<h2 id="cga">Conformal geometry (CGA)</h2>
+<p><code>Cga.canonical(n)</code> (or <code>Cga.witt(n)</code>, same results in a null basis) models R<sup>n</sup> inside a Minkowski space of dimension n + 2.
+Points, spheres, planes, circles, lines and point pairs are blades; <code>decodeOpns</code> / <code>decodeIpns</code> read them back as a kind, centre, radius and attitude.
+Conformal maps (translations, rotations, scalings, inversions) are similitudes, and <code>mapPoints</code> applies one to a packed batch of Euclidean points.</p>
+<div class="play"><script type="text/plain">
+const cga = Cga.canonical(3);
+const xy = cga.attitude([1, 0, 0], [0, 1, 0]);
+const circle = cga.opnsRound([1, 2, 3], xy, 4);          // centre (1,2,3), radius 2, in a plane parallel to xy
+print(cga.bladeKind(circle), "of grade", circle.grade);
+print(cga.decodeOpns(circle));
+
+const sphere = cga.ipnsHyperSphere([0, 0, 0], 1);        // dual unit sphere
+print("contains (0.6, 0.8, 0)?", cga.ipnsContainsPoint(sphere, [0.6, 0.8, 0]));
+
+const inv = cga.sphericalInversion([0, 0, 0], 1);        // p -> p / |p|²
+print("inversion of 3 points:", cga.mapPoints(inv, [2, 0, 0, 0, 4, 0, 0, 0, 0.5]));
+const screw = cga.screwMotion3d([0, 0, 0], [0, 0, 1], Math.PI / 2, 1);
+print("screw motion of (1,0,0):", cga.mapPoints(screw, [1, 0, 0]));
+</script></div>
+
+<h2 id="pga">Projective geometry, Clifford algebra and converters</h2>
+<p><code>Pga.create(n)</code> builds the degenerate (Galilean) model of R<sup>n</sup>; <code>Multivector</code> is a dense element of Cl(p, q, r)
+with coefficients indexed by blade bitmask; <code>AffineSubspace.fromPoints</code> fits a line or plane by PCA;
+<code>WittConverter</code> switches between null and orthonormal bases.</p>
+<div class="play"><script type="text/plain">
+const pga = Pga.create(3);
+print("PGA point (a trivector, as in NuGApy):", pga.point([1, 2, 3]));
+
+const e1 = Multivector.vector([3, 0], [1, 0, 0]), e2 = Multivector.vector([3, 0], [0, 1, 0]);
+const B = e1.gp(e2);
+print("e1e2 =", B, " (e1e2)² =", B.gp(B));
+print("inverse of e1 + 2 e2:", Multivector.vector([3, 0], [1, 2, 0]).inverse());
+
+const fit = AffineSubspace.fromPoints(2, [0, 0.1, 1, 0.9, 2, 2.1, 3, 2.9], 1);
+print("best-fit line through", fit.origin, "projection of (3,0):", fit.project([3, 0]));
+
+const w = WittConverter.create(2, 1);
+print("Witt coordinates of (1,2,3):", w.metricToWittVector([1, 2, 3]));
+</script></div>
+
+<h2 id="matrices">Matrices and batch data</h2>
+<p><code>Matrix</code> is a thin row-major wrapper over a <code>Float64Array</code> (<code>.rows</code>, <code>.cols</code>, <code>.data</code>).
+Anything that takes a matrix also accepts nested arrays. <code>toColumnMajor()</code> and <code>toHomogeneous4()</code>
+hand matrices to WebGL-style libraries without copying element by element.</p>
+<div class="play"><script type="text/plain">
+const m = Matrix.from([[1, 2], [3, 4]]);
+print(m.multiply(Matrix.identity(2)).toArray(), m.transpose().data);
+const R3 = Space.euclidean(3);
+const rot = R3.rotation(R3.subspace([[1, 0], [0, 1], [0, 0]]), Math.PI / 2);
+print("for THREE.Matrix4.fromArray:", rot.isometryMatrix().toHomogeneous4());
+
+// 100k points through one similitude, in one call:
+const pts = new Float64Array(3 * 100000).map(() => Math.random() - 0.5);
+let t = performance.now();
+const out = rot.mapVectors(pts);
+print(`mapped ${pts.length / 3} points in ${(performance.now() - t).toFixed(2)} ms`);
+</script></div>
+
+<h2 id="integrations">Using it with other libraries</h2>
+<h3>Three.js / Babylon.js</h3>
+<pre><code>const pos = geometry.attributes.position;           // Float32Array, xyz per vertex
+const src = Float64Array.from(pos.array);           // keep the original points in doubles
+function frame(t) {
+  pos.array.set(bivector.applyExponentialBatch(t, src));   // one WebAssembly call
+  pos.needsUpdate = true;
+}
+// or move the whole object: mesh.matrix.fromArray(sim.isometryMatrix().toHomogeneous4())
+// Babylon: BABYLON.Matrix.FromArray(sim.isometryMatrix().toHomogeneous4())</code></pre>
+<h3>D3.js</h3>
+<pre><code>const pts = Float64Array.from(data.flatMap(d => [d.x, d.y]));
+const out = boost.mapVectors(pts);                  // [x0', y0', x1', y1', ...]
+d3.selectAll("circle").attr("cx", (_, i) => x(out[2*i])).attr("cy", (_, i) => y(out[2*i + 1]));</code></pre>
+<h3>TensorFlow.js</h3>
+<pre><code>const P = sub.projectionMatrix();                   // row-major n×n
+const Pt = tf.tensor2d(P.data, [P.rows, P.cols], "float32");
+const projected = tf.matMul(batch, Pt, false, true); // project a whole tensor on the GPU</code></pre>
+
+<h2 id="memory">Memory and errors</h2>
+<p>Every object holds a little WebAssembly memory. It is freed automatically when the JavaScript object is garbage
+collected; in tight animation loops, call <code>dispose()</code> to free it right away. Errors raised by the Rust core
+carry NuGApy's exception names and messages, and numerical-accuracy warnings are collected by <code>takeWarnings()</code>.</p>
+<div class="play"><script type="text/plain">
+const R3 = Space.euclidean(3);
+try {
+  R3.subspace([[1, 0], [0, 1]]);                   // wrong number of rows
+} catch (e) { print("caught:", e.message); }
+for (let i = 0; i < 1000; i++) {
+  const s = R3.vector([i, 1, 0]);
+  s.dispose();                                      // free immediately
+}
+print("ok, warnings:", takeWarnings());
+</script></div>
+
+<h2 id="update">Updating from your Python code</h2>
+<p>When you change NuGApy, run one command in the <code>nuga-rs</code> folder:</p>
+<pre><code>./port.sh --src /path/to/NuGApy</code></pre>
+<p>It finds which Python modules changed, has Claude Code update the matching Rust, regenerates the
+Python fixtures, runs the equivalence tests (and repairs failures), rebuilds the WebAssembly, the TypeScript package
+and this site, and writes <code>port-report.md</code>. See the README for details.</p>
+</div>
+</div>
+</main>
+</body>
+</html>

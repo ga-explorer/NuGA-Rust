@@ -1,0 +1,24 @@
+{
+  "description": "Shared benchmark definitions. Each runner (Python, Rust native, WebAssembly) implements every op with its own API and reports median nanoseconds per call.",
+  "spaces": [
+    {"key": "E3", "family": "euclidean", "n": 3},
+    {"key": "E5", "family": "euclidean", "n": 5},
+    {"key": "M5", "family": "canonical", "eta": [1, 1, 1, 1, -1]},
+    {"key": "E8", "family": "euclidean", "n": 8},
+    {"key": "S6", "family": "canonical", "eta": [1, 1, 1, -1, -1, -1]}
+  ],
+  "ops": [
+    {"op": "subspace", "label": "Blade from k random vectors (k = n/2)"},
+    {"op": "outer_product", "label": "Outer product of a vector and a k-blade"},
+    {"op": "left_contraction", "label": "Left contraction (vector ⌋ blade)"},
+    {"op": "dual", "label": "Dual of a k-blade"},
+    {"op": "project_vector", "label": "Project a vector onto a k-blade"},
+    {"op": "principal_angles", "label": "Principal angles between two k-blades"},
+    {"op": "bivector_exp", "label": "Bivector exponential (rotor matrix)"},
+    {"op": "bivector_blades", "label": "Decompose a bivector into commuting blades"},
+    {"op": "similitude_map_vector", "label": "Apply a 4-reflection versor to one vector"},
+    {"op": "similitude_from_isometry", "label": "Factor an isometry into reflections"},
+    {"op": "map_10k_points", "label": "Apply a versor to 10,000 points (batch, compensated reflections)"},
+    {"op": "map_10k_points_matrix", "label": "Apply a versor to 10,000 points (batch, via its matrix)"}
+  ]
+}

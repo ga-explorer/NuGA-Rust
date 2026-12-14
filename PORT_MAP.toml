@@ -1,0 +1,58 @@
+# Which Rust file(s) carry each NuGApy module. `./port.sh` hashes every Python module listed
+# here, compares with `port-manifest.json` (the hashes at the last successful port) and hands
+# the changed modules, with their diffs and these Rust targets, to the porting step.
+# status: "ported" | "pending" (not yet in Rust) | "skip" (intentionally not ported)
+
+[modules]
+"tolerances.py"                = { rust = ["crates/nuga/src/tolerances.rs"], status = "ported" }
+"_clifford_tolerances.py"      = { rust = ["crates/nuga/src/tolerances.rs"], status = "ported" }
+"kernels/utils.py"             = { rust = ["crates/nuga/src/kernels/utils.rs"], status = "ported" }
+"kernels/accuracy.py"          = { rust = ["crates/nuga/src/kernels/accuracy.rs"], status = "ported" }
+"kernels/reflections.py"       = { rust = ["crates/nuga/src/kernels/reflections.rs"], status = "ported" }
+"kernels/linalg.py"            = { rust = ["crates/nuga/src/kernels/linalg.rs", "crates/nuga/src/kernels/schur.rs", "crates/nuga/src/mat.rs"], status = "ported" }
+"spaces/grassmann.py"          = { rust = ["crates/nuga/src/spaces/mod.rs", "crates/nuga/src/spaces/base.rs", "crates/nuga/src/spaces/spectral.rs"], status = "ported" }
+"spaces/_factories.py"         = { rust = ["crates/nuga/src/spaces/factories.rs"], status = "ported" }
+"spaces/quadratic_base.py"     = { rust = ["crates/nuga/src/spaces/base.rs"], status = "ported" }
+"spaces/quadratic.py"          = { rust = ["crates/nuga/src/spaces/mod.rs", "crates/nuga/src/spaces/base.rs"], status = "ported" }
+"spaces/euclidean.py"          = { rust = ["crates/nuga/src/spaces/mod.rs", "crates/nuga/src/spaces/base.rs"], status = "ported" }
+"spaces/canonical.py"          = { rust = ["crates/nuga/src/spaces/mod.rs", "crates/nuga/src/spaces/base.rs"], status = "ported" }
+"spaces/sylvester.py"          = { rust = ["crates/nuga/src/spaces/mod.rs", "crates/nuga/src/spaces/base.rs"], status = "ported" }
+"spaces/witt.py"               = { rust = ["crates/nuga/src/spaces/mod.rs", "crates/nuga/src/spaces/base.rs"], status = "ported" }
+"subspaces/grassmann.py"       = { rust = ["crates/nuga/src/subspaces/mod.rs"], status = "ported" }
+"subspaces/quadratic.py"       = { rust = ["crates/nuga/src/subspaces/mod.rs"], status = "ported" }
+"subspaces/euclidean.py"       = { rust = ["crates/nuga/src/subspaces/mod.rs"], status = "ported" }
+"subspaces/canonical.py"       = { rust = ["crates/nuga/src/subspaces/canonical.rs"], status = "ported" }
+"subspaces/sylvester.py"       = { rust = ["crates/nuga/src/subspaces/canonical.rs"], status = "ported" }
+"subspaces/witt.py"            = { rust = ["crates/nuga/src/subspaces/mod.rs"], status = "ported" }
+"bivectors/plane_exponential.py" = { rust = ["crates/nuga/src/bivectors/plane_exponential.rs"], status = "ported" }
+"bivectors/grassmann.py"       = { rust = ["crates/nuga/src/bivectors/mod.rs"], status = "ported" }
+"bivectors/quadratic.py"       = { rust = ["crates/nuga/src/bivectors/mod.rs"], status = "ported" }
+"bivectors/euclidean.py"       = { rust = ["crates/nuga/src/bivectors/mod.rs"], status = "ported" }
+"bivectors/canonical.py"       = { rust = ["crates/nuga/src/bivectors/canonical.rs"], status = "ported" }
+"bivectors/sylvester.py"       = { rust = ["crates/nuga/src/bivectors/mod.rs"], status = "ported" }
+"bivectors/witt.py"            = { rust = ["crates/nuga/src/bivectors/mod.rs"], status = "ported" }
+"similitudes/grassmann.py"     = { rust = ["crates/nuga/src/similitudes/mod.rs"], status = "ported" }
+"similitudes/quadratic.py"     = { rust = ["crates/nuga/src/similitudes/mod.rs"], status = "ported" }
+"similitudes/euclidean.py"     = { rust = ["crates/nuga/src/similitudes/mod.rs"], status = "ported" }
+"similitudes/canonical.py"     = { rust = ["crates/nuga/src/similitudes/mod.rs"], status = "ported" }
+"similitudes/sylvester.py"     = { rust = ["crates/nuga/src/similitudes/mod.rs"], status = "ported" }
+"similitudes/witt.py"          = { rust = ["crates/nuga/src/similitudes/mod.rs"], status = "ported" }
+"converters/bilinear.py"       = { rust = ["crates/nuga/src/converters/mod.rs"], status = "ported" }
+"converters/symmetric_to_diagonal.py"  = { rust = ["crates/nuga/src/converters/mod.rs"], status = "ported" }
+"converters/symmetric_to_euclidean.py" = { rust = ["crates/nuga/src/converters/mod.rs"], status = "ported" }
+"converters/symmetric_to_inertia.py"   = { rust = ["crates/nuga/src/converters/mod.rs"], status = "ported" }
+"converters/witt_metric.py"    = { rust = ["crates/nuga/src/converters/witt_metric.rs"], status = "ported" }
+"geometry/enums.py"            = { rust = ["crates/nuga/src/geometry/mod.rs"], status = "ported" }
+"geometry/_vectors.py"         = { rust = ["crates/nuga/src/geometry/vectors.rs"], status = "ported" }
+"geometry/affine.py"           = { rust = ["crates/nuga/src/geometry/affine.rs"], status = "ported" }
+"geometry/pga.py"              = { rust = ["crates/nuga/src/geometry/pga.rs"], status = "ported" }
+"geometry/cga_components.py"   = { rust = ["crates/nuga/src/geometry/cga_components.rs"], status = "ported" }
+"geometry/canonical_cga.py"    = { rust = ["crates/nuga/src/geometry/cga.rs"], status = "ported" }
+"geometry/witt_cga.py"         = { rust = ["crates/nuga/src/geometry/cga.rs"], status = "ported" }
+"clifford/form.py"             = { rust = ["crates/nuga/src/clifford/form.rs"], status = "ported" }
+"clifford/multivector.py"      = { rust = ["crates/nuga/src/clifford/multivector.rs"], status = "ported" }
+
+# Files that are watched but never ported. A change to them is reported (it may mean the
+# fixtures generator should cover something new) but does not trigger a Rust update.
+[ignore]
+globs = ["__init__.py", "*/__init__.py", "validations/*"]

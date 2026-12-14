@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NuGA for the web · Demos</title>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%227%22 fill=%22%232370cd%22/%3E%3C/svg%3E">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }</script>
+<script src="vendor/d3.min.js"></script>
+<script type="module" src="assets/common.js"></script>
+<script type="module" src="assets/demos.js"></script>
+</head>
+<body>
+<main>
+<h1>Demos</h1>
+<p class="lead">Each frame below is computed by the WebAssembly port in one batch call, then handed to Three.js or D3 as a packed array.</p>
+
+<h2 id="rot4d">A 4D rotation with Three.js</h2>
+<p>Points on a Clifford torus in ℝ⁴ are rotated by <code>exp(tB)</code> for the bivector <code>B</code> set by the sliders,
+then shown in perspective from the fourth axis. <code>B.decomposeToBlades()</code> splits B into two orthogonal rotation planes.</p>
+<div class="demo">
+  <div class="view" id="rot4d-view" aria-label="4D rotating point cloud"></div>
+  <div class="panel">
+    <label for="b-xy">Plane e₁e₂ rate <span id="b-xy-v"></span></label><input id="b-xy" type="range" min="-2" max="2" step="0.05" value="0.6">
+    <label for="b-zw">Plane e₃e₄ rate <span id="b-zw-v"></span></label><input id="b-zw" type="range" min="-2" max="2" step="0.05" value="0.35">
+    <label for="b-xw">Plane e₁e₄ rate <span id="b-xw-v"></span></label><input id="b-xw" type="range" min="-2" max="2" step="0.05" value="0.25">
+    <label for="npts">Points <span id="npts-v"></span></label><input id="npts" type="range" min="10000" max="300000" step="10000" value="60000">
+    <div class="read" id="rot4d-read"></div>
+  </div>
+</div>
+
+<h2 id="boost">Lorentz boosts with D3</h2>
+<p>In the Minkowski plane ℝ¹,¹ a bivector generates boosts. Events slide along hyperbolas of constant interval
+x² − t², which the similitude preserves to rounding error. Hover a point to read its coordinates.</p>
+<div class="demo">
+  <div class="view" id="boost-view" aria-label="Minkowski diagram"></div>
+  <div class="panel">
+    <label for="rap">Bivector coefficient φ <span id="rap-v"></span></label><input id="rap" type="range" min="-1.5" max="1.5" step="0.01" value="0.4">
+    <div class="legend"><span><i style="background:var(--series-1)"></i>time-like events</span><span><i style="background:var(--series-2)"></i>space-like events</span></div>
+    <div class="read" id="boost-read"></div>
+  </div>
+</div>
+
+<h2 id="slerp">Interpolating planes (Grassmannian geodesic)</h2>
+<p><code>A.slerp(B, t)</code> moves along the shortest path between two planes through the origin. The panel shows the principal
+angles between A and B and the geodesic distance, all computed in WebAssembly.</p>
+<div class="demo">
+  <div class="view" id="slerp-view" aria-label="Plane interpolation"></div>
+  <div class="panel">
+    <label for="t">t <span id="t-v"></span></label><input id="t" type="range" min="0" max="1" step="0.01" value="0.35">
+    <label for="tilt">Tilt of plane B <span id="tilt-v"></span></label><input id="tilt" type="range" min="0" max="1.5" step="0.01" value="1.1">
+    <div class="legend"><span><i style="background:var(--series-1)"></i>A</span><span><i style="background:var(--series-2)"></i>B</span><span><i style="background:var(--series-3)"></i>slerp(A, B, t)</span></div>
+    <div class="read" id="slerp-read"></div>
+  </div>
+</div>
+<h2 id="conformal">Conformal maps of the plane with D3</h2>
+<p>A grid of about 10,000 points goes through a CGA versor in one <code>cga.mapPoints</code> call per frame: a spherical inversion,
+a transversion, or a loxodromic spiral. Angles between grid lines are preserved; straight lines become circles.
+The circle drawn on top is a CGA blade built from three points and decoded back to its centre and radius.</p>
+<div class="demo">
+  <div class="view" id="conf-view" aria-label="Conformal map of a square grid"></div>
+  <div class="panel">
+    <label for="conf-kind">Map</label>
+    <select id="conf-kind"><option value="inv">Spherical inversion</option><option value="tv">Transversion</option><option value="lox">Loxodromic</option></select>
+    <label for="conf-s">Strength <span id="conf-s-v"></span></label><input id="conf-s" type="range" min="0" max="1" step="0.01" value="0.6">
+    <label for="conf-cx">Centre x <span id="conf-cx-v"></span></label><input id="conf-cx" type="range" min="-1.5" max="1.5" step="0.01" value="0.35">
+    <div class="legend"><span><i style="background:var(--series-1)"></i>vertical lines</span><span><i style="background:var(--series-2)"></i>horizontal lines</span><span><i style="background:var(--series-3)"></i>decoded circle</span></div>
+    <div class="read" id="conf-read"></div>
+  </div>
+</div>
+</main>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NuGA for the web · Benchmarks</title>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%227%22 fill=%22%232370cd%22/%3E%3C/svg%3E">
+<script src="vendor/d3.min.js"></script>
+<script type="module" src="assets/common.js"></script>
+<style>
+  .controls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
+  .controls button[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+  #chart { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; }
+  #chart svg text { fill: var(--text-2); font-size: 12px; }
+  #chart .row-label { fill: var(--text); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Benchmarks</h1>
+<p class="lead">Time per operation for NuGApy (Python + numpy), the Rust crate compiled natively, and the same Rust compiled to
+WebAssembly. Python and native numbers were recorded on the build machine; press the button to measure WebAssembly in your own browser.</p>
+<div class="cards">
+  <div class="card"><span>Median speed-up, Rust native vs Python</span><div class="stat" id="s-native">–</div></div>
+  <div class="card"><span>Median speed-up, WebAssembly vs Python</span><div class="stat" id="s-wasm">–</div><span id="s-wasm-src">recorded in Node.js</span></div>
+  <div class="card"><span>Your browser</span><div class="progress"><div id="prog"></div></div><button class="primary" id="go">Run in this browser (about 30 s)</button><span id="prog-t" style="display:block;margin-top:6px"></span></div>
+</div>
+
+<div class="controls" role="group" aria-label="Space">
+  <span class="muted">Space:</span>
+</div>
+<div class="legend" id="legend"></div>
+<div id="chart"></div>
+<p class="muted" style="font-size:14px">Log scale: each grid step is 10× faster to the left. Hover a dot for the exact time.</p>
+
+<h2 id="table">All measurements</h2>
+<p class="muted">Time per call. Speed-up is Python time divided by WebAssembly time.</p>
+<table id="tbl"><thead><tr><th>Space</th><th>Operation</th><th class="num">Python</th><th class="num">Rust native</th><th class="num">WebAssembly</th><th class="num">Speed-up</th></tr></thead><tbody></tbody></table>
+
+<h2 id="notes">Reading the results</h2>
+<ul>
+  <li><b>Object operations</b> (creating blades, products, duals, exponentials, decompositions) are where the port shines:
+  Python pays interpreter and numpy-call overhead on every small matrix; Rust does not.</li>
+  <li><b>map_10k_points</b> maps 10,000 points through a similitude with NuGApy's compensated (extra-accurate) reflection
+  kernel, in a single call. <b>map_10k_points_matrix</b> applies the plain n×n matrix instead: numpy hands this to an optimized
+  BLAS library, so Python is already near hardware speed there and WebAssembly (no SIMD BLAS) is about on par.
+  For bulk transforms in the browser, the GPU path (e.g. passing <code>toHomogeneous4()</code> to Three.js) is fastest.</li>
+  <li>Browser timers are coarse (to 0.1 ms in some browsers), so each figure is the median of nine timed runs of many repetitions.</li>
+</ul>
+</main>
+<script type="module">
+import { N, ready } from "./assets/common.js";
+import { runBenchmarks, SPACES } from "./lib/bench/bench.mjs";
+const $ = (id) => document.getElementById(id);
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const load = async (f) => (await (await fetch(f)).json()).results;
+const [py, rs, wn] = await Promise.all(["data/bench-python.json", "data/bench-rust.json", "data/bench-wasm-node.json"].map(load));
+const key = (r) => r.space + "/" + r.op;
+const idx = (rs) => Object.fromEntries(rs.map((r) => [key(r), r.ns]));
+const P = idx(py), R = idx(rs);
+let Wm = idx(wn), wasmLabel = "WebAssembly (recorded in Node.js)";
+const OPS = [...new Set(py.map((r) => r.op))];
+const SPACE_NAMES = { E3: "Euclidean ℝ³", E5: "Euclidean ℝ⁵", M5: "Minkowski ℝ⁴,¹", E8: "Euclidean ℝ⁸", S6: "Split ℝ³,³" };
+let space = "E3";
+const fmtT = (ns) => ns == null ? "–" : ns < 1e3 ? ns.toFixed(0) + " ns" : ns < 1e6 ? (ns / 1e3).toFixed(ns < 1e4 ? 2 : 1) + " µs" : (ns / 1e6).toFixed(2) + " ms";
+const median = (xs) => { xs = xs.filter(Number.isFinite).sort((a, b) => a - b); return xs[xs.length >> 1]; };
+
+function summary() {
+  const ks = Object.keys(P);
+  $("s-native").textContent = median(ks.map((k) => P[k] / R[k])).toFixed(0) + "×";
+  $("s-wasm").textContent = median(ks.map((k) => P[k] / Wm[k])).toFixed(0) + "×";
+}
+function table() {
+  $("tbl").querySelector("tbody").innerHTML = Object.keys(P).map((k) => {
+    const [s, op] = k.split("/");
+    const sp = P[k] / Wm[k];
+    return `<tr><td>${SPACE_NAMES[s]}</td><td><code>${op}</code></td><td class="num">${fmtT(P[k])}</td><td class="num">${fmtT(R[k])}</td><td class="num">${fmtT(Wm[k])}</td><td class="num">${sp ? sp.toFixed(sp < 10 ? 1 : 0) + "×" : "–"}</td></tr>`;
+  }).join("");
+}
+const series = () => [
+  { name: "NuGApy (Python)", color: css("--series-1"), d: P },
+  { name: "Rust native", color: css("--series-2"), d: R },
+  { name: wasmLabel, color: css("--series-3"), d: Wm },
+];
+function legend() {
+  $("legend").innerHTML = series().map((s) => `<span><i style="background:${s.color}"></i>${s.name}</span>`).join("");
+}
+const tip = d3.select("#chart").append("div").attr("class", "tip").style("opacity", 0);
+function chart() {
+  const el = $("chart");
+  d3.select(el).select("svg").remove();
+  const w = el.clientWidth - 24, rowH = 30, m = { l: 190, r: 40, t: 24, b: 8 }, h = m.t + OPS.length * rowH + m.b;
+  const all = OPS.flatMap((op) => series().map((s) => s.d[space + "/" + op])).filter(Boolean);
+  const x = d3.scaleLog([10 ** Math.floor(Math.log10(d3.min(all))), 10 ** Math.ceil(Math.log10(d3.max(all)))], [m.l, w - m.r]);
+  const y = (i) => m.t + i * rowH + rowH / 2;
+  const svg = d3.select(el).insert("svg", ".tip").attr("width", w).attr("height", h);
+  const ticks = x.ticks().filter((t) => Math.abs(Math.log10(t) % 1) < 1e-9);
+  svg.append("g").selectAll("line").data(ticks).join("line").attr("x1", x).attr("x2", x).attr("y1", m.t - 6).attr("y2", h - m.b).attr("stroke", css("--border"));
+  svg.append("g").selectAll("text").data(ticks).join("text").attr("x", x).attr("y", m.t - 10).attr("text-anchor", "middle").text((t) => t < 1e3 ? t + " ns" : t < 1e6 ? t / 1e3 + " µs" : t < 1e9 ? t / 1e6 + " ms" : t / 1e9 + " s");
+  OPS.forEach((op, i) => {
+    svg.append("text").attr("class", "row-label").attr("x", m.l - 12).attr("y", y(i) + 4).attr("text-anchor", "end").text(op);
+    const vals = series().map((s) => s.d[space + "/" + op]).filter(Boolean);
+    svg.append("line").attr("x1", x(d3.min(vals))).attr("x2", x(d3.max(vals))).attr("y1", y(i)).attr("y2", y(i)).attr("stroke", css("--border")).attr("stroke-width", 2);
+  });
+  series().forEach((s) => {
+    svg.append("g").selectAll("circle").data(OPS.map((op, i) => ({ op, i, ns: s.d[space + "/" + op] })).filter((d) => d.ns))
+      .join("circle").attr("cx", (d) => x(d.ns)).attr("cy", (d) => y(d.i)).attr("r", 5.5)
+      .attr("fill", s.color).attr("stroke", css("--surface")).attr("stroke-width", 2)
+      .on("pointerenter", (ev, d) => {
+        const py = P[space + "/" + d.op];
+        tip.style("opacity", 1).html(`<b>${d.op}</b> · ${SPACE_NAMES[space]}<br>${s.name}: ${fmtT(d.ns)}${s.d !== P ? `<br>${(py / d.ns).toFixed(1)}× faster than Python` : ""}`);
+      })
+      .on("pointermove", (ev) => { const [mx, my] = d3.pointer(ev, el); tip.style("left", Math.min(mx + 12, w - 220) + "px").style("top", my + 12 + "px"); })
+      .on("pointerleave", () => tip.style("opacity", 0));
+  });
+}
+const ctl = document.querySelector(".controls");
+for (const [k] of SPACES) {
+  const b = document.createElement("button");
+  b.textContent = SPACE_NAMES[k]; b.setAttribute("aria-pressed", k === space);
+  b.onclick = () => { space = k; ctl.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b)); chart(); };
+  ctl.append(b);
+}
+const redraw = () => { summary(); table(); legend(); chart(); };
+redraw();
+new ResizeObserver(() => chart()).observe($("chart"));
+
+$("go").onclick = async () => {
+  $("go").disabled = true;
+  await ready;
+  const live = {};
+  const total = SPACES.length * OPS.length;
+  let done = 0;
+  const res = await runBenchmarks(N, {
+    budgetMs: 15,
+    onProgress: async (r) => {
+      live[r.space + "/" + r.op] = r.ns; done++;
+      $("prog").style.width = (100 * done) / total + "%";
+      $("prog-t").textContent = `${done} / ${total}: ${r.space} ${r.op}`;
+      await new Promise((ok) => setTimeout(ok, 0));
+    },
+  });
+  Wm = live; wasmLabel = "WebAssembly (your browser)";
+  $("s-wasm-src").textContent = "measured in your browser just now";
+  $("prog-t").textContent = `Done: ${res.results.length} measurements.`;
+  $("go").textContent = "Run again"; $("go").disabled = false;
+  redraw();
+  document.body.dataset.done = "1";
+};
+if (new URLSearchParams(location.search).has("run")) $("go").click();
+</script>
+</body>
+</html>

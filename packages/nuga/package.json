@@ -1,0 +1,21 @@
+{
+  "name": "@nuga/core",
+  "version": "0.5.0",
+  "description": "Numerical geometric algebra in the browser: TypeScript API over the Rust/WebAssembly port of NuGApy",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": ["dist", "wasm"],
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./wasm/nuga_wasm_bg.wasm": "./wasm/nuga_wasm_bg.wasm"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.mjs"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  }
+}
