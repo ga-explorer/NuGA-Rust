@@ -10,19 +10,135 @@ This folder is a port of the NuGApy Python library (numerical geometric algebra)
 | User-guide website | `site` | Live examples, demos, equivalence check and benchmarks, all running locally |
 | Update pipeline | `port.sh` | Bring the port in line with your Python code after you change it |
 
-Everything computes the same numbers as NuGApy: 2,199 fixtures generated from the Python library pass in
+Everything computes the same numbers as NuGApy: 2,325 fixtures generated from the Python library pass in
 Rust and in WebAssembly (median relative error 2.8e-16, largest 2.8e-8).
 
 ## You do not need to know Rust
 
 ### First time on a new computer
 
-```bash
-tools/setup.sh          # installs Rust, the WebAssembly target and wasm-pack if missing
+What you install depends on what you want to do:
+
+| You want to… | You need |
+|---|---|
+| **A. Build single-file HTML pages** with NuGA (no server, shareable by e-mail) | Node.js only |
+| **B. View the user-guide website**, demos and benchmarks | Python 3 (or Node.js) |
+| **C. Update the port after changing NuGApy** (`./port.sh`) | Python 3 + numpy, Rust, wasm-pack, Node.js, Claude Code |
+
+The compiled WebAssembly is already in `packages/nuga/wasm`, so A and B do **not** need Rust.
+
+#### Windows 11
+
+Open **PowerShell** (Start menu → type *PowerShell*). Unzip the project to, for example, `C:\nuga-rs`.
+
+*A. Single-file pages (native Windows)*
+```powershell
+winget install OpenJS.NodeJS.LTS             # then close and reopen PowerShell
+winget install Microsoft.VisualStudioCode    # optional editor
+cd C:\nuga-rs\standalone
+npm install
+npm run build                                # creates dist\demo.html; double-click it
+```
+If PowerShell says *running scripts is disabled on this system*, run once:
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
+
+*B. The website*
+```powershell
+winget install Python.Python.3.12            # then reopen PowerShell
+cd C:\nuga-rs
+py -m http.server -d site 8000               # open http://localhost:8000 ; Ctrl+C to stop
 ```
 
-You also need Python 3 with numpy (to run NuGApy and generate the fixtures), Node.js 18+, and, for the
-automatic porting step, [Claude Code](https://docs.claude.com/en/docs/claude-code) signed in (`claude` on the command line).
+*C. The update pipeline.* `port.sh` is a bash script, so on Windows run it inside **WSL** (a Linux
+environment built into Windows 11). One time, in PowerShell **as Administrator**:
+```powershell
+wsl --install -d Ubuntu                      # restart Windows when asked, then pick a Linux user name
+```
+Then open the **Ubuntu** app and follow the Linux steps below. Your Windows drives are under `/mnt`, e.g.
+`cd /mnt/c/nuga-rs`, and your NuGApy folder e.g. `/mnt/c/Users/<you>/NuGApy`. (Keeping both folders inside
+WSL, e.g. under `~/`, makes builds several times faster.)
+
+#### macOS
+
+Open **Terminal** (Applications → Utilities). Install [Homebrew](https://brew.sh) if you do not have it:
+`/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"`
+
+*A. Single-file pages*
+```bash
+brew install node
+cd ~/nuga-rs/standalone          # wherever you unzipped it
+npm install
+npm run build                    # creates dist/demo.html; open it with: open dist/demo.html
+```
+
+*B. The website*
+```bash
+cd ~/nuga-rs
+python3 -m http.server -d site 8000      # open http://localhost:8000 ; Ctrl+C to stop
+```
+
+*C. The update pipeline*
+```bash
+brew install python node
+python3 -m pip install --user numpy
+npm install -g @anthropic-ai/claude-code && claude      # sign in once, then /exit
+cd ~/nuga-rs
+chmod +x port.sh tools/*.sh
+tools/setup.sh                   # installs Rust, the WebAssembly target and wasm-pack
+./port.sh --src ~/NuGApy         # path to your NuGApy folder (remembered next time)
+```
+
+#### Linux (Ubuntu/Debian; also WSL on Windows)
+
+*A. Single-file pages*
+```bash
+curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -
+sudo apt-get install -y nodejs
+cd ~/nuga-rs/standalone
+npm install
+npm run build                    # creates dist/demo.html; open with: xdg-open dist/demo.html
+```
+(On WSL, open the page from Windows: `explorer.exe dist/demo.html`, or copy it to `/mnt/c/...`.)
+
+*B. The website*
+```bash
+cd ~/nuga-rs
+python3 -m http.server -d site 8000      # open http://localhost:8000 ; Ctrl+C to stop
+```
+
+*C. The update pipeline*
+```bash
+sudo apt-get install -y python3 python3-pip python3-numpy build-essential curl git
+npm install -g @anthropic-ai/claude-code && claude      # sign in once, then /exit
+cd ~/nuga-rs
+chmod +x port.sh tools/*.sh
+tools/setup.sh                   # installs Rust, the WebAssembly target and wasm-pack
+./port.sh --src ~/NuGApy
+```
+On Fedora use `sudo dnf install nodejs python3 python3-numpy gcc git` instead of the apt lines.
+
+`tools/setup.sh --check` lists anything still missing. Without Claude Code, `./port.sh --no-ai` still
+regenerates the fixtures, tests, builds and tells you which modules need updating by hand.
+
+### Single-file HTML pages (no server)
+
+`standalone/` turns your own HTML + TypeScript into **one** `.html` file containing NuGA, its
+WebAssembly binary and any library you import (D3, Three.js…). It opens by double-click, offline, in any
+modern browser; send it to anyone. After the one-time step A above:
+
+1. Copy `standalone/pages/demo.html` and `demo.ts` to `pages/mypage.html` and `pages/mypage.ts`.
+2. Edit the HTML freely; keep the line `<!-- NUGA-SCRIPT -->` just before `</body>`.
+3. Start `mypage.ts` with
+   ```ts
+   import { loadNuga, Space, Cga } from "../src/nuga";
+   await loadNuga();
+   ```
+   then use the NuGA API with the DOM, D3 or Three.js (the demo shows all three).
+4. `npm run build -- mypage` (or `npm run watch` to rebuild on every save; press F5 in the browser).
+5. Share `standalone/dist/mypage.html`.
+
+Other libraries: `npm install <name>` in `standalone/`, then `import` it. `npm run check` type-checks your
+code. Details: `standalone/README.md`.
 
 ### Every time you change NuGApy
 
@@ -71,7 +187,7 @@ mesh.matrix.fromArray(rot.isometryMatrix().toHomogeneous4());  // hand to Three.
 ```
 
 The website's guide (`site/index.html`) has live, editable examples of every part of the API.
-To view it: `tools/build_site.sh && python3 -m http.server -d site 8000`, then open http://localhost:8000.
+To view it, see step B above for your operating system (run `tools/build_site.sh` first if you changed the code).
 
 ## Using the Rust crate
 
