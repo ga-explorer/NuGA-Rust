@@ -33,7 +33,7 @@ pub fn skew_planes(skew: &Mat, frame: Option<&Mat>) -> Result<Vec<SkewPlane>> {
         return Ok(planes);
     }
     let block_tol = 64.0 * MACHINE_EPSILON * scale;
-    let (t, q) = if m == 2 { (k.clone(), mat::eye(2)) } else { real_schur(&k) };
+    let (t, q) = if m == 2 { (k.clone(), mat::eye(2)) } else { real_schur(&k)? };
     let mut i = 0;
     while i < m {
         if i + 1 < m && t[(i + 1, i)].abs() > block_tol {
@@ -84,7 +84,7 @@ pub fn log_of_orthogonal(r: &Mat) -> Result<Mat> {
     if n == 0 {
         return Ok(Mat::zeros(0, 0));
     }
-    let (t, q) = real_schur(r);
+    let (t, q) = real_schur(r)?;
     let mut log_t = Mat::zeros(n, n);
     let mut minus_one = Vec::new();
     let mut i = 0;

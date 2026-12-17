@@ -12,7 +12,7 @@ fn schur_reconstructs_and_reorders() {
     for n in 2..12 {
         for _ in 0..20 {
             let a = rand_mat(&mut rng, n);
-            let (t, q) = schur::real_schur(&a);
+            let (t, q) = schur::real_schur(&a).unwrap();
             let rec = &q * &t * q.transpose();
             assert!(mat::fro(&(rec - &a)) < 1e-12 * mat::fro(&a).max(1.0), "n={n}");
             // standard form

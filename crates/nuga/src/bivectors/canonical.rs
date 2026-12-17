@@ -233,7 +233,10 @@ pub(crate) fn eigenvalues(a: &Mat) -> Vec<(f64, f64)> {
     if a.nrows() == 0 {
         return vec![];
     }
-    let (t, _) = schur::real_schur(a);
+    let (t, _) = match schur::real_schur(a) {
+        Ok(x) => x,
+        Err(_) => return vec![], // no Schur form -> no eigenvalues; callers treat this as "cannot decompose"
+    };
     let mut out = vec![];
     let mut k = 0;
     for s in schur::block_sizes(&t) {

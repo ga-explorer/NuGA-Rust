@@ -103,7 +103,7 @@ pub fn analyze_spectrum(linear_map: &Mat, tol: &Tolerances) -> Result<SpectralAn
             base_tolerance: 0.0,
         });
     }
-    let (t, q) = schur::real_schur(&a);
+    let (t, q) = schur::real_schur(&a)?;
     let t_scale = mat::max_abs(&t);
     let sizes = schur::block_sizes(&t);
     let mut starts = Vec::with_capacity(sizes.len());

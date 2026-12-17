@@ -399,7 +399,10 @@ impl Space {
             return false;
         }
         let a_norm = mat::fro(a);
-        let (t, _) = la::real_schur(a);
+        let (t, _) = match la::real_schur(a) {
+            Ok(x) => x,
+            Err(_) => return false, // no Schur form -> cannot certify membership in the exp image
+        };
         let sizes = la::elementary_block_sizes(&t);
         let mut determinant_sign = 1;
         let mut negatives: Vec<f64> = Vec::new();

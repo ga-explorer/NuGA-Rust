@@ -138,16 +138,45 @@ fn standardize_block(t: &mut Mat, q: &mut Mat, k: usize) {
 
 /// Real Schur form `a = q t q^T` with LAPACK conventions: t quasi upper triangular,
 /// 2x2 blocks only for complex pairs and in standard form (equal diagonal, b c < 0).
-pub fn real_schur(a: &Mat) -> (Mat, Mat) {
+///
+/// nalgebra's double-shift QR iteration has no iteration cap of its own when `max_niter`
+/// is 0, and on nearly-block-diagonal inputs (e.g. rotations whose fixed subspace is the
+/// identity plus rounding noise) the subdiagonal entries can hover just above the
+/// deflation threshold forever, so an unlimited call can spin without returning. To keep
+/// that from happening, each attempt gets a finite iteration budget; if it runs out, the
+/// deflation tolerance is relaxed and the attempt is retried, which deflates exactly the
+/// rounding-noise entries the iteration was stalling on.
+pub fn real_schur(a: &Mat) -> Result<(Mat, Mat)> {
     let n = a.nrows();
     if n == 0 {
-        return (Mat::zeros(0, 0), Mat::zeros(0, 0));
+        return Ok((Mat::zeros(0, 0), Mat::zeros(0, 0)));
     }
     if n == 1 {
-        return (a.clone(), Mat::identity(1, 1));
+        return Ok((a.clone(), Mat::identity(1, 1)));
     }
-    let schur = nalgebra::linalg::Schur::try_new(a.clone(), MACHINE_EPSILON * 0.5, 0)
-        .unwrap_or_else(|| nalgebra::linalg::Schur::new(a.clone()));
+    // 40 n^2 sweeps is far above what a converging input needs (the whole test suite
+    // stays below ~n iterations) and still bounded, so a pathological input errors
+    // out instead of hanging.
+    let max_niter = 40 * n * n;
+    let mut last_eps = MACHINE_EPSILON * 0.5;
+    let mut schur = None;
+    for &eps_mult in &[0.5, 1.0, 2.0, 4.0, 8.0] {
+        let eps = MACHINE_EPSILON * eps_mult;
+        last_eps = eps;
+        if let Some(s) = nalgebra::linalg::Schur::try_new(a.clone(), eps, max_niter) {
+            schur = Some(s);
+            break;
+        }
+    }
+    let schur = match schur {
+        Some(s) => s,
+        None => {
+            return runtime_err(format!(
+                "Real Schur decomposition did not converge: the QR iteration made no \
+                 progress within {max_niter} iterations, even at tolerance {last_eps}."
+            ));
+        }
+    };
     let (mut q, mut t) = schur.unpack();
     clean_quasi_triangular(&mut t);
     // standardise 2x2 blocks
@@ -164,7 +193,7 @@ pub fn real_schur(a: &Mat) -> (Mat, Mat) {
             i += 1;
         }
     }
-    (t, q)
+    Ok((t, q))
 }
 
 /// Zeroes everything below the first subdiagonal and negligible subdiagonal entries.
@@ -386,7 +415,7 @@ pub fn order_real_schur(t0: &Mat, q0: &Mat, select: &[bool]) -> Result<(Mat, Mat
 
 /// `scipy.linalg.schur(a, output="real", sort=pred)`: returns (t, z, sdim).
 pub fn sorted_real_schur(a: &Mat, pred: impl Fn(f64, f64) -> bool) -> Result<(Mat, Mat, usize)> {
-    let (t, q) = real_schur(a);
+    let (t, q) = real_schur(a)?;
     let n = t.nrows();
     let mut select = vec![false; n];
     let mut i = 0;
