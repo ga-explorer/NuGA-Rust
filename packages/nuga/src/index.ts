@@ -1016,3 +1016,177 @@ export class WittConverter extends Handle<W.WWittConverter> {
     return Float64Array.from(this.raw.metricToWittVector(f64(v)));
   }
 }
+
+// ==========================================================================================
+// Vector-valued signals (Rust module `nuga::signals`, NuGApy `nuga.signals`)
+// ==========================================================================================
+
+/** Status codes of {@link PolarDecomposition.status}. */
+export const POLAR_REGULAR = 0;
+export const POLAR_ZERO = 1;
+export const POLAR_ALIGNED = 2;
+export const POLAR_ANTIPODAL = 3;
+
+/**
+ * Treatment of samples along −e (no unique rotation plane): `"skip"` (contribute nothing; counted),
+ * `"raise"` (throw), or a fallback vector p (rotate by π in the plane e ∧ p).
+ */
+export type AntipodalPolicy = "skip" | "raise" | VectorLike;
+export type ConvolutionMethod = "auto" | "direct" | "fft";
+export interface PolarOptions {
+  /** Index r of the reference axis e = e_r (default 0, Dalal's e₁). */
+  reference?: number;
+  antipodal?: AntipodalPolicy;
+  /** s = sin θ at or below this counts as aligned / antipodal (default 1e-12). */
+  antipodalTolerance?: number;
+  /** |x| at or below this counts as zero (default 0). */
+  zeroTolerance?: number;
+}
+
+const policyArgs = (a: AntipodalPolicy | undefined): [string, Float64Array | undefined] =>
+  a === undefined || a === "skip" ? ["skip", undefined] : a === "raise" ? ["raise", undefined] : ["fallback", f64(a as VectorLike)];
+
+/**
+ * Polar data of a batch of vectors x_k ∈ Rⁿ: |x|, θ = ∠(e, x̂) ∈ [0, π] and the unit plane vector b ⊥ e, so
+ * that the polar rotation M = I + (c−1)(eeᵀ+bbᵀ) + s(beᵀ−ebᵀ) is the smallest rotation taking e to x̂. The
+ * polar similitude v ↦ |x| M v is Dalal's scale-rotation |x| X^{−1/2} v X^{1/2}, X = e x̂.
+ */
+export class PolarDecomposition extends Handle<W.WPolarDecomposition> {
+  get count(): number {
+    return this.raw.count;
+  }
+  get dimensions(): number {
+    return this.raw.dimensions;
+  }
+  get reference(): number {
+    return this.raw.reference;
+  }
+  magnitudes(): Float64Array {
+    return this.raw.magnitudes();
+  }
+  cosines(): Float64Array {
+    return this.raw.cosines();
+  }
+  sines(): Float64Array {
+    return this.raw.sines();
+  }
+  angles(): Float64Array {
+    return this.raw.angles();
+  }
+  /** Plane vectors b, count×n row-major (zero rows where undefined). */
+  planeVectors(): Float64Array {
+    return this.raw.planeVectors();
+  }
+  /** {@link POLAR_REGULAR}, {@link POLAR_ZERO}, {@link POLAR_ALIGNED} or {@link POLAR_ANTIPODAL} per sample. */
+  status(): Int8Array {
+    return this.raw.status();
+  }
+  /** count×n×n row-major rotation matrices M_k (zero for samples that do not contribute). */
+  rotationMatrices(antipodal?: AntipodalPolicy): Float64Array {
+    return this.raw.rotationMatrices(...policyArgs(antipodal));
+  }
+  /** count×n×n similarity matrices |x_k| M_k. */
+  similarityMatrices(antipodal?: AntipodalPolicy): Float64Array {
+    return this.raw.similarityMatrices(...policyArgs(antipodal));
+  }
+  /** Reflection normals [m_k, e] (count×2×n; NuGA column order, e applied first), m = cos(θ/2)e + sin(θ/2)b. */
+  reflectionNormals(antipodal?: AntipodalPolicy): Float64Array {
+    return this.raw.reflectionNormals(...policyArgs(antipodal));
+  }
+  /** 1 where the sample contributes, 0 where it does not. */
+  activeMask(antipodal?: AntipodalPolicy): Uint8Array {
+    return this.raw.activeMask(...policyArgs(antipodal));
+  }
+  /** |x_k| R_{x_k}(v_k) for every sample; `v` is count×n packed, or one n-vector used for all samples. */
+  scaleRotate(v: VectorLike, antipodal?: AntipodalPolicy): Float64Array {
+    return this.raw.scaleRotate(f64(v), ...policyArgs(antipodal));
+  }
+  /** The polar similitudes as {@link Similitude} objects of a Euclidean space (`null` where undefined). */
+  similitudes(space: Space, antipodal?: AntipodalPolicy): (Similitude | null)[] {
+    const arr = this.raw.similitudes(space.raw, ...policyArgs(antipodal)) as (W.WSimilitude | null)[];
+    return arr.map((h) => (h ? new Similitude(h) : null));
+  }
+}
+
+/** Complex planar data: `re`/`im` are rows×cols (plane-major); `omegas` holds the frequencies of a spectrum. */
+export interface PlanarArray {
+  re: Float64Array;
+  im: Float64Array;
+  rows: number;
+  cols: number;
+  omegas: Float64Array;
+}
+
+const takeComplex = (w: W.WComplexArray): PlanarArray => {
+  const out = { re: w.re(), im: w.im(), rows: w.rows, cols: w.cols, omegas: w.omegas() };
+  w.free();
+  return out;
+};
+
+/**
+ * Batched kernels for vector-valued signals over Rⁿ (Euclidean metric). A signal is T vectors packed as one
+ * T×n row-major array; impulse responses are sampled from t = 0; every convolution and transform sum is
+ * multiplied by the sample spacing dt. Transforms use X(ω) = Σ_k z(t_k) e^{−iω t_k} dt, t_k = t0 + k·dt, with
+ * the planar component z = x·u + i x·w of a plane (u, w) (planes packed P×2×n; w = 0 marks a line).
+ */
+export const Signals = {
+  polarDecomposition(x: VectorLike, n: number, opts: PolarOptions = {}): PolarDecomposition {
+    return new PolarDecomposition(W.signalsPolarDecomposition(f64(x), n, opts.reference ?? 0, opts.antipodalTolerance, opts.zeroTolerance));
+  },
+  /** One call: |x_k| R_{x_k}(v_k) for all k (`v` is T×n, or one n-vector). */
+  scaleRotateBatch(x: VectorLike, v: VectorLike, n: number, opts: PolarOptions = {}): Float64Array {
+    return W.signalsScaleRotateBatch(f64(x), f64(v), n, opts.reference ?? 0, ...policyArgs(opts.antipodal), opts.antipodalTolerance, opts.zeroTolerance);
+  },
+  /** One similitude per sample from k reflection normals each (T×k×n; the last normal is applied first). */
+  mapByReflectionsBatch(normals: VectorLike, k: number, scaling: VectorLike | number, v: VectorLike, n: number): Float64Array {
+    return W.signalsMapByReflectionsBatch(f64(normals), k, typeof scaling === "number" ? Float64Array.of(scaling) : f64(scaling), f64(v), n);
+  },
+  /** y_k = dt Σ_j S_j h_{k−j} for any matrix sequence S (T×n×n) — polar, TOP-wise or user-chosen similitudes. */
+  matrixSequenceConvolve(s: VectorLike, h: VectorLike, n: number, dt = 1, method: ConvolutionMethod = "auto"): Float64Array {
+    return W.signalsMatrixSequenceConvolve(f64(s), f64(h), n, dt, method);
+  },
+  /**
+   * Dalal's VV convolution (4.29f), y_k = dt Σ_j |x_j| R_{x_j}(h_{k−j}), on the grid of x. `"direct"` costs
+   * O(T·L·n); `"fft"` evaluates n² scalar convolutions by FFT, O(n²(T+L)log(T+L)); `"auto"` chooses.
+   */
+  vvConvolve(x: VectorLike, h: VectorLike, n: number, dt = 1, opts: PolarOptions & { method?: ConvolutionMethod } = {}): { y: Float64Array; zeroCount: number; antipodalCount: number; method: string } {
+    const w = W.signalsVvConvolve(f64(x), f64(h), n, dt, opts.reference ?? 0, opts.method ?? "auto", ...policyArgs(opts.antipodal), opts.antipodalTolerance, opts.zeroTolerance);
+    const out = { y: w.y(), zeroCount: w.zeroCount, antipodalCount: w.antipodalCount, method: w.method };
+    w.free();
+    return out;
+  },
+  /** The VV convolution at selected output indices only. */
+  vvConvolveAt(x: VectorLike, h: VectorLike, n: number, dt: number, indices: ArrayLike<number>, opts: PolarOptions = {}): Float64Array {
+    return W.signalsVvConvolveAt(f64(x), f64(h), n, dt, Uint32Array.from(indices), opts.reference ?? 0, ...policyArgs(opts.antipodal));
+  },
+  /** Dalal's canonical TOPs e_{2k−1}e_{2k}, packed ⌈n/2⌉×2×n (odd n: the last entry is the line (e_n, 0)). */
+  canonicalPlanes(n: number): Float64Array {
+    return W.signalsCanonicalPlanes(n);
+  },
+  /** Invariant planes (P×2×n) and rates of a bivector, from its decomposition into commuting blades. */
+  invariantPlanes(b: Bivector): { planes: Float64Array; rates: Float64Array } {
+    const w = W.signalsInvariantPlanes(b.raw);
+    const out = { planes: w.planes(), rates: w.rates() };
+    w.free();
+    return out;
+  },
+  planarComponents(x: VectorLike, n: number, planes?: VectorLike): PlanarArray {
+    return takeComplex(W.signalsPlanarComponents(f64(x), n, planes === undefined ? undefined : f64(planes)));
+  },
+  /** Planar spectra (D25 (5.19)) at arbitrary frequencies; canonical TOPs unless `planes` is given. */
+  planarSpectra(x: VectorLike, n: number, dt: number, t0: number, omegas: VectorLike, planes?: VectorLike): PlanarArray {
+    return takeComplex(W.signalsPlanarSpectra(f64(x), n, dt, t0, f64(omegas), planes === undefined ? undefined : f64(planes)));
+  },
+  /** Planar spectra on the DFT grid ω_q = 2πq/(T·dt) (FFT order), by FFT. */
+  planarSpectraDft(x: VectorLike, n: number, dt: number, t0 = 0, planes?: VectorLike): PlanarArray {
+    return takeComplex(W.signalsPlanarSpectraDft(f64(x), n, dt, t0, planes === undefined ? undefined : f64(planes)));
+  },
+  /** Inverse of {@link Signals.planarSpectraDft} (exact when the planes span Rⁿ). */
+  planarInverseDft(re: VectorLike, im: VectorLike, samples: number, dt: number, t0: number, n: number, planes?: VectorLike): Float64Array {
+    return W.signalsPlanarInverseDft(f64(re), f64(im), samples, dt, t0, planes === undefined ? undefined : f64(planes), n);
+  },
+  /** Dalal's sandwich transform (5.1) in the plane j = u ∧ w (`plane` = [u, w], 2n values): W×n vectors. */
+  sandwichFourierTransform(x: VectorLike, n: number, dt: number, t0: number, plane: VectorLike, omegas: VectorLike): Float64Array {
+    return W.signalsSandwichFourierTransform(f64(x), n, dt, t0, f64(plane), f64(omegas));
+  },
+};

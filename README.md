@@ -222,6 +222,22 @@ full encode/decode/versor support) and clifford (quadratic forms, dense multivec
 test-suite itself and is not ported; the equivalence fixtures play its role. Deliberate numerical deviations are
 listed in `PORTING_GUIDE.md`.
 
+`signals` (NuGApy `nuga.signals`) batches whole vector-valued signals. It provides:
+
+- polar scale-rotations `|x| X^{-1/2} v X^{1/2}` for thousands of samples in one call;
+- Dalal and Sandoval's VV convolution, direct or by FFT (`n²` scalar convolutions);
+- the general matrix-sequence convolution;
+- planar spectra in canonical or invariant planes, the DFT and its inverse, and the sandwich transform.
+
+It has its own fixtures, `fixtures/signals.json`, produced by `tools/gen_signal_fixtures.py`, and its own test,
+`--test signals_equivalence`. In TypeScript it is the `Signals` namespace plus the `PolarDecomposition` class:
+
+```ts
+const y = Signals.scaleRotateBatch(x, h0, 3);                   // |x_k| R_{x_k}(h0) for all samples
+const { y: out, method } = Signals.vvConvolve(x, h, 3, dt);     // FFT for long signals
+const spec = Signals.planarSpectraDft(x, 4, dt);                // canonical TOPs e12, e34
+```
+
 In TypeScript the geometry is exposed as `Cga`, `CgaComponents`, `Pga`, `AffineSubspace`, `Multivector` and
 `WittConverter`; `cga.mapPoints(versor, points)` applies a conformal map to a packed batch of Euclidean points.
 
@@ -232,7 +248,7 @@ crates/nuga/src        Rust library (mirrors the Python package layout)
 crates/nuga/tests      Rust tests, including the Python-equivalence test
 crates/nuga-wasm       wasm-bindgen layer (JS names in camelCase)
 packages/nuga          TypeScript wrapper, built JS in dist/, WebAssembly in wasm/
-fixtures/              equivalence.json (from Python) and the latest Rust report
+fixtures/              equivalence.json and signals.json (from Python) and the latest Rust report
 bench/                 benchmark spec and recorded results
 site/                  user-guide website (static files)
 tools/                 setup, fixtures, benchmarks, status, site build

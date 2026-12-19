@@ -19,6 +19,7 @@ pub mod similitudes;
 pub mod converters;
 pub mod clifford;
 pub mod geometry;
+pub mod signals;
 
 pub use bivectors::Bivector;
 pub use similitudes::Similitude;

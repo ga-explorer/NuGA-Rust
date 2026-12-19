@@ -126,6 +126,20 @@ export class WCgaComponents {
 }
 
 /**
+ * Complex result: `re` and `im` each `rows·cols` (plane-major), plus `omegas` for the DFT grid.
+ */
+export class WComplexArray {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    im(): Float64Array;
+    omegas(): Float64Array;
+    re(): Float64Array;
+    readonly cols: number;
+    readonly rows: number;
+}
+
+/**
  * Dense Clifford algebra Cl(p, q, r) multivector (2^n coefficients, bitmask blade order).
  */
 export class WMultivector {
@@ -163,6 +177,56 @@ export class WPga {
     reflection(flat: WSubspace): WSimilitude;
     rotationAroundAxis3d(point: Float64Array | number[], axis: Float64Array | number[], angle: number): WSimilitude;
     translation(t: Float64Array | number[]): WSimilitude;
+}
+
+/**
+ * Invariant planes (`P·2·n`) and rates of a bivector.
+ */
+export class WPlanes {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    planes(): Float64Array;
+    rates(): Float64Array;
+}
+
+/**
+ * Polar data of a batch of vectors (see `nuga::signals::PolarDecomposition`).
+ */
+export class WPolarDecomposition {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * 1 where the sample contributes, 0 where it does not (zero, or skipped antipodal).
+     */
+    activeMask(antipodal: string, fallback?: Float64Array | number[] | null): Uint8Array;
+    angles(): Float64Array;
+    cosines(): Float64Array;
+    magnitudes(): Float64Array;
+    planeVectors(): Float64Array;
+    /**
+     * Reflection normals `[m, e]` per sample (`T·2·n`, NuGA column order: `e` is applied first).
+     */
+    reflectionNormals(antipodal: string, fallback?: Float64Array | number[] | null): Float64Array;
+    rotationMatrices(antipodal: string, fallback?: Float64Array | number[] | null): Float64Array;
+    /**
+     * `|x_k| R_{x_k}(v_k)` for every sample (`v`: `T·n` values, or one `n`-vector for all).
+     */
+    scaleRotate(v: Float64Array | number[], antipodal: string, fallback?: Float64Array | number[] | null): Float64Array;
+    similarityMatrices(antipodal: string, fallback?: Float64Array | number[] | null): Float64Array;
+    /**
+     * The polar similitudes as NuGA similitudes of the Euclidean `space` (`null` where undefined).
+     */
+    similitudes(space: WSpace, antipodal: string, fallback?: Float64Array | number[] | null): Array<any>;
+    sines(): Float64Array;
+    /**
+     * Status codes (0 regular, 1 zero, 2 aligned with e, 3 antipodal).
+     */
+    status(): Int8Array;
+    readonly count: number;
+    readonly dimensions: number;
+    readonly reference: number;
 }
 
 export class WSimilitude {
@@ -333,6 +397,19 @@ export class WSubspace {
 }
 
 /**
+ * Output of `signalsVvConvolve`.
+ */
+export class WVvConvolution {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    y(): Float64Array;
+    readonly antipodalCount: number;
+    readonly method: string;
+    readonly zeroCount: number;
+}
+
+/**
  * Witt (null) basis ↔ metric (orthonormal) basis converter for signature (p, q).
  */
 export class WWittConverter {
@@ -350,6 +427,47 @@ export class WWittConverter {
  */
 export function checkEquivalence(doc_json: string, rtol: number): string;
 
+export function signalsCanonicalPlanes(n: number): Float64Array;
+
+export function signalsInvariantPlanes(bivector: WBivector): WPlanes;
+
+/**
+ * One similitude per sample from `k` reflection normals each (`T·k·n`; the last normal is applied first).
+ */
+export function signalsMapByReflectionsBatch(normals: Float64Array | number[], k: number, scaling: Float64Array | number[], v: Float64Array | number[], n: number): Float64Array;
+
+/**
+ * `y_k = Δt Σ_j S_j h_{k-j}` for `T` matrices `S` (`T·n·n`) and `L` vectors `h` (`L·n`).
+ */
+export function signalsMatrixSequenceConvolve(s: Float64Array | number[], h: Float64Array | number[], n: number, dt: number, method_name: string): Float64Array;
+
+export function signalsPlanarComponents(x: Float64Array | number[], n: number, planes?: Float64Array | number[] | null): WComplexArray;
+
+export function signalsPlanarInverseDft(re: Float64Array | number[], im: Float64Array | number[], t: number, dt: number, t0: number, planes: Float64Array | number[] | null | undefined, n: number): Float64Array;
+
+export function signalsPlanarSpectra(x: Float64Array | number[], n: number, dt: number, t0: number, omegas: Float64Array | number[], planes?: Float64Array | number[] | null): WComplexArray;
+
+export function signalsPlanarSpectraDft(x: Float64Array | number[], n: number, dt: number, t0: number, planes?: Float64Array | number[] | null): WComplexArray;
+
+export function signalsPolarDecomposition(x: Float64Array | number[], n: number, reference: number, antipodal_tolerance?: number | null, zero_tolerance?: number | null): WPolarDecomposition;
+
+export function signalsSandwichFourierTransform(x: Float64Array | number[], n: number, dt: number, t0: number, plane: Float64Array | number[], omegas: Float64Array | number[]): Float64Array;
+
+/**
+ * One-call batched scale-rotation: `|x_k| R_{x_k}(v_k)` (`v` is `T·n` values or one vector).
+ */
+export function signalsScaleRotateBatch(x: Float64Array | number[], v: Float64Array | number[], n: number, reference: number, antipodal: string, fallback?: Float64Array | number[] | null, antipodal_tolerance?: number | null, zero_tolerance?: number | null): Float64Array;
+
+/**
+ * Dalal's VV convolution (4.29f) of `x` (`T·n`) with the impulse response `h` (`L·n`, from `t = 0`).
+ */
+export function signalsVvConvolve(x: Float64Array | number[], h: Float64Array | number[], n: number, dt: number, reference: number, method_name: string, antipodal: string, fallback?: Float64Array | number[] | null, antipodal_tolerance?: number | null, zero_tolerance?: number | null): WVvConvolution;
+
+/**
+ * The VV convolution at selected output indices (`indices.length·n` values).
+ */
+export function signalsVvConvolveAt(x: Float64Array | number[], h: Float64Array | number[], n: number, dt: number, indices: Uint32Array | number[], reference: number, antipodal: string, fallback?: Float64Array | number[] | null): Float64Array;
+
 /**
  * Collect pending numerical-accuracy warnings (Python's `NumericalAccuracyWarning`).
  */
@@ -365,13 +483,30 @@ export interface InitOutput {
     readonly __wbg_wbivector_free: (a: number, b: number) => void;
     readonly __wbg_wcga_free: (a: number, b: number) => void;
     readonly __wbg_wcgacomponents_free: (a: number, b: number) => void;
+    readonly __wbg_wcomplexarray_free: (a: number, b: number) => void;
     readonly __wbg_wmultivector_free: (a: number, b: number) => void;
     readonly __wbg_wpga_free: (a: number, b: number) => void;
+    readonly __wbg_wplanes_free: (a: number, b: number) => void;
+    readonly __wbg_wpolardecomposition_free: (a: number, b: number) => void;
     readonly __wbg_wsimilitude_free: (a: number, b: number) => void;
     readonly __wbg_wspace_free: (a: number, b: number) => void;
     readonly __wbg_wsubspace_free: (a: number, b: number) => void;
+    readonly __wbg_wvvconvolution_free: (a: number, b: number) => void;
     readonly __wbg_wwittconverter_free: (a: number, b: number) => void;
     readonly checkEquivalence: (a: number, b: number, c: number) => [number, number];
+    readonly signalsCanonicalPlanes: (a: number) => [number, number, number, number];
+    readonly signalsInvariantPlanes: (a: number) => [number, number, number];
+    readonly signalsMapByReflectionsBatch: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
+    readonly signalsMatrixSequenceConvolve: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
+    readonly signalsPlanarComponents: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly signalsPlanarInverseDft: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
+    readonly signalsPlanarSpectra: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
+    readonly signalsPlanarSpectraDft: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+    readonly signalsPolarDecomposition: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
+    readonly signalsSandwichFourierTransform: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number, number];
+    readonly signalsScaleRotateBatch: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number) => [number, number, number, number];
+    readonly signalsVvConvolve: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number, q: number) => [number, number, number];
+    readonly signalsVvConvolveAt: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => [number, number, number, number];
     readonly takeWarnings: () => any;
     readonly version: () => [number, number];
     readonly waffine_distanceToPoint: (a: number, b: number, c: number) => [number, number, number];
@@ -449,6 +584,11 @@ export interface InitOutput {
     readonly wcgacomponents_vgaAttitude: (a: number, b: number) => [number, number, number];
     readonly wcgacomponents_vgaNormal: (a: number, b: number) => [number, number, number];
     readonly wcgacomponents_weight: (a: number) => number;
+    readonly wcomplexarray_cols: (a: number) => number;
+    readonly wcomplexarray_im: (a: number) => [number, number];
+    readonly wcomplexarray_omegas: (a: number) => [number, number];
+    readonly wcomplexarray_re: (a: number) => [number, number];
+    readonly wcomplexarray_rows: (a: number) => number;
     readonly wmultivector_coefficients: (a: number) => [number, number];
     readonly wmultivector_fromCoefficients: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly wmultivector_gp: (a: number, b: number) => [number, number, number];
@@ -471,6 +611,23 @@ export interface InitOutput {
     readonly wpga_reflection: (a: number, b: number) => [number, number, number];
     readonly wpga_rotationAroundAxis3d: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly wpga_translation: (a: number, b: number, c: number) => [number, number, number];
+    readonly wplanes_planes: (a: number) => [number, number];
+    readonly wplanes_rates: (a: number) => [number, number];
+    readonly wpolardecomposition_activeMask: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly wpolardecomposition_angles: (a: number) => [number, number];
+    readonly wpolardecomposition_cosines: (a: number) => [number, number];
+    readonly wpolardecomposition_count: (a: number) => number;
+    readonly wpolardecomposition_dimensions: (a: number) => number;
+    readonly wpolardecomposition_magnitudes: (a: number) => [number, number];
+    readonly wpolardecomposition_planeVectors: (a: number) => [number, number];
+    readonly wpolardecomposition_reference: (a: number) => number;
+    readonly wpolardecomposition_reflectionNormals: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly wpolardecomposition_rotationMatrices: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly wpolardecomposition_scaleRotate: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
+    readonly wpolardecomposition_similarityMatrices: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly wpolardecomposition_similitudes: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly wpolardecomposition_sines: (a: number) => [number, number];
+    readonly wpolardecomposition_status: (a: number) => [number, number];
     readonly wsimilitude_compose: (a: number, b: number) => [number, number, number];
     readonly wsimilitude_count: (a: number) => number;
     readonly wsimilitude_hasBivectorLogarithm: (a: number) => number;
@@ -584,6 +741,10 @@ export interface InitOutput {
     readonly wsubspace_vectorLeftContraction: (a: number, b: number, c: number) => [number, number, number];
     readonly wsubspace_weight: (a: number) => number;
     readonly wsubspace_withWeight: (a: number, b: number) => [number, number, number];
+    readonly wvvconvolution_antipodalCount: (a: number) => number;
+    readonly wvvconvolution_method: (a: number) => [number, number];
+    readonly wvvconvolution_y: (a: number) => [number, number];
+    readonly wvvconvolution_zeroCount: (a: number) => number;
     readonly wwittconverter_create: (a: number, b: number) => [number, number, number];
     readonly wwittconverter_metricToWittVector: (a: number, b: number, c: number) => [number, number, number, number];
     readonly wwittconverter_wittToMetricMatrix: (a: number, b: number, c: number, d: number) => [number, number, number, number];

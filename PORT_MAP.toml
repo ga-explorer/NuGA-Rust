@@ -51,6 +51,7 @@
 "geometry/witt_cga.py"         = { rust = ["crates/nuga/src/geometry/cga.rs"], status = "ported" }
 "clifford/form.py"             = { rust = ["crates/nuga/src/clifford/form.rs"], status = "ported" }
 "clifford/multivector.py"      = { rust = ["crates/nuga/src/clifford/multivector.rs"], status = "ported" }
+"signals/vector_signals.py"    = { rust = ["crates/nuga/src/signals/mod.rs", "crates/nuga/src/kernels/fft.rs"], status = "ported" }
 
 # Files that are watched but never ported. A change to them is reported (it may mean the
 # fixtures generator should cover something new) but does not trigger a Rust update.

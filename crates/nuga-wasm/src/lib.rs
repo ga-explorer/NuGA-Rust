@@ -2,7 +2,9 @@
 //! package wraps them in idiomatic classes. All matrices cross the boundary as row-major
 //! `Float64Array`s plus explicit row/column counts; batch methods (`mapVectors`,
 //! `projectVectors`, `applyExponentialBatch`) take N points packed as an N×n row-major array
-//! so that a whole D3/Three.js buffer is transformed in one call.
+//! so that a whole D3/Three.js buffer is transformed in one call. The `signals*` functions
+//! (module `signals`) batch whole vector-valued signals: polar scale-rotations, VV convolution
+//! and planar Fourier transforms.
 use js_sys::{Array, Float64Array};
 use nuga::rng::Rng;
 use nuga::{Bivector, Mat, NugaError, Similitude, Space, Subspace, Vector};
@@ -10,6 +12,8 @@ use wasm_bindgen::prelude::*;
 
 mod geometry;
 pub use geometry::*;
+mod signals;
+pub use signals::*;
 
 type JsResult<T> = Result<T, JsError>;
 

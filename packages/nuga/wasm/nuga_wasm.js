@@ -1070,6 +1070,70 @@ export class WCgaComponents {
 if (Symbol.dispose) WCgaComponents.prototype[Symbol.dispose] = WCgaComponents.prototype.free;
 
 /**
+ * Complex result: `re` and `im` each `rows·cols` (plane-major), plus `omegas` for the DFT grid.
+ */
+export class WComplexArray {
+    static __wrap(ptr) {
+        const obj = Object.create(WComplexArray.prototype);
+        obj.__wbg_ptr = ptr;
+        WComplexArrayFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WComplexArrayFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wcomplexarray_free(ptr, 0);
+    }
+    /**
+     * @returns {number}
+     */
+    get cols() {
+        const ret = wasm.wcomplexarray_cols(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    im() {
+        const ret = wasm.wcomplexarray_im(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    omegas() {
+        const ret = wasm.wcomplexarray_omegas(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    re() {
+        const ret = wasm.wcomplexarray_re(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {number}
+     */
+    get rows() {
+        const ret = wasm.wcomplexarray_rows(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+}
+if (Symbol.dispose) WComplexArray.prototype[Symbol.dispose] = WComplexArray.prototype.free;
+
+/**
  * Dense Clifford algebra Cl(p, q, r) multivector (2^n coefficients, bitmask blade order).
  */
 export class WMultivector {
@@ -1414,6 +1478,304 @@ export class WPga {
     }
 }
 if (Symbol.dispose) WPga.prototype[Symbol.dispose] = WPga.prototype.free;
+
+/**
+ * Invariant planes (`P·2·n`) and rates of a bivector.
+ */
+export class WPlanes {
+    static __wrap(ptr) {
+        const obj = Object.create(WPlanes.prototype);
+        obj.__wbg_ptr = ptr;
+        WPlanesFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WPlanesFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wplanes_free(ptr, 0);
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    planes() {
+        const ret = wasm.wplanes_planes(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    rates() {
+        const ret = wasm.wplanes_rates(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+}
+if (Symbol.dispose) WPlanes.prototype[Symbol.dispose] = WPlanes.prototype.free;
+
+/**
+ * Polar data of a batch of vectors (see `nuga::signals::PolarDecomposition`).
+ */
+export class WPolarDecomposition {
+    static __wrap(ptr) {
+        const obj = Object.create(WPolarDecomposition.prototype);
+        obj.__wbg_ptr = ptr;
+        WPolarDecompositionFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WPolarDecompositionFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wpolardecomposition_free(ptr, 0);
+    }
+    /**
+     * 1 where the sample contributes, 0 where it does not (zero, or skipped antipodal).
+     * @param {string} antipodal
+     * @param {Float64Array | number[] | null} [fallback]
+     * @returns {Uint8Array}
+     */
+    activeMask(antipodal, fallback) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(antipodal, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = isLikeNone(fallback) ? 0 : passArrayF64ToWasm0(fallback, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.wpolardecomposition_activeMask(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v3 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v3;
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    angles() {
+        const ret = wasm.wpolardecomposition_angles(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    cosines() {
+        const ret = wasm.wpolardecomposition_cosines(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {number}
+     */
+    get count() {
+        const ret = wasm.wpolardecomposition_count(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    get dimensions() {
+        const ret = wasm.wpolardecomposition_dimensions(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    magnitudes() {
+        const ret = wasm.wpolardecomposition_magnitudes(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    planeVectors() {
+        const ret = wasm.wpolardecomposition_planeVectors(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {number}
+     */
+    get reference() {
+        const ret = wasm.wpolardecomposition_reference(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * Reflection normals `[m, e]` per sample (`T·2·n`, NuGA column order: `e` is applied first).
+     * @param {string} antipodal
+     * @param {Float64Array | number[] | null} [fallback]
+     * @returns {Float64Array}
+     */
+    reflectionNormals(antipodal, fallback) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(antipodal, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = isLikeNone(fallback) ? 0 : passArrayF64ToWasm0(fallback, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.wpolardecomposition_reflectionNormals(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v3;
+    }
+    /**
+     * @param {string} antipodal
+     * @param {Float64Array | number[] | null} [fallback]
+     * @returns {Float64Array}
+     */
+    rotationMatrices(antipodal, fallback) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(antipodal, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = isLikeNone(fallback) ? 0 : passArrayF64ToWasm0(fallback, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.wpolardecomposition_rotationMatrices(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v3;
+    }
+    /**
+     * `|x_k| R_{x_k}(v_k)` for every sample (`v`: `T·n` values, or one `n`-vector for all).
+     * @param {Float64Array | number[]} v
+     * @param {string} antipodal
+     * @param {Float64Array | number[] | null} [fallback]
+     * @returns {Float64Array}
+     */
+    scaleRotate(v, antipodal, fallback) {
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passArrayF64ToWasm0(v, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(antipodal, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = isLikeNone(fallback) ? 0 : passArrayF64ToWasm0(fallback, wasm.__wbindgen_malloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 8, 8); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+            throw e;
+        }
+        const ret = wasm.wpolardecomposition_scaleRotate(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v4 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v4;
+    }
+    /**
+     * @param {string} antipodal
+     * @param {Float64Array | number[] | null} [fallback]
+     * @returns {Float64Array}
+     */
+    similarityMatrices(antipodal, fallback) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(antipodal, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = isLikeNone(fallback) ? 0 : passArrayF64ToWasm0(fallback, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.wpolardecomposition_similarityMatrices(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v3;
+    }
+    /**
+     * The polar similitudes as NuGA similitudes of the Euclidean `space` (`null` where undefined).
+     * @param {WSpace} space
+     * @param {string} antipodal
+     * @param {Float64Array | number[] | null} [fallback]
+     * @returns {Array<any>}
+     */
+    similitudes(space, antipodal, fallback) {
+        _assertClass(space, WSpace);
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(antipodal, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = isLikeNone(fallback) ? 0 : passArrayF64ToWasm0(fallback, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.wpolardecomposition_similitudes(this.__wbg_ptr, space.__wbg_ptr, ptr0, len0, ptr1, len1);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    sines() {
+        const ret = wasm.wpolardecomposition_sines(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * Status codes (0 regular, 1 zero, 2 aligned with e, 3 antipodal).
+     * @returns {Int8Array}
+     */
+    status() {
+        const ret = wasm.wpolardecomposition_status(this.__wbg_ptr);
+        var v1 = getArrayI8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+}
+if (Symbol.dispose) WPolarDecomposition.prototype[Symbol.dispose] = WPolarDecomposition.prototype.free;
 
 export class WSimilitude {
     static __wrap(ptr) {
@@ -2806,6 +3168,67 @@ export class WSubspace {
 if (Symbol.dispose) WSubspace.prototype[Symbol.dispose] = WSubspace.prototype.free;
 
 /**
+ * Output of `signalsVvConvolve`.
+ */
+export class WVvConvolution {
+    static __wrap(ptr) {
+        const obj = Object.create(WVvConvolution.prototype);
+        obj.__wbg_ptr = ptr;
+        WVvConvolutionFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WVvConvolutionFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wvvconvolution_free(ptr, 0);
+    }
+    /**
+     * @returns {number}
+     */
+    get antipodalCount() {
+        const ret = wasm.wvvconvolution_antipodalCount(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {string}
+     */
+    get method() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.wvvconvolution_method(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    y() {
+        const ret = wasm.wvvconvolution_y(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {number}
+     */
+    get zeroCount() {
+        const ret = wasm.wvvconvolution_zeroCount(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+}
+if (Symbol.dispose) WVvConvolution.prototype[Symbol.dispose] = WVvConvolution.prototype.free;
+
+/**
  * Witt (null) basis ↔ metric (orthonormal) basis converter for signature (p, q).
  */
 export class WWittConverter {
@@ -2910,6 +3333,424 @@ export function checkEquivalence(doc_json, rtol) {
 }
 
 /**
+ * @param {number} n
+ * @returns {Float64Array}
+ */
+export function signalsCanonicalPlanes(n) {
+    const ret = wasm.signalsCanonicalPlanes(n);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v1;
+}
+
+/**
+ * @param {WBivector} bivector
+ * @returns {WPlanes}
+ */
+export function signalsInvariantPlanes(bivector) {
+    _assertClass(bivector, WBivector);
+    const ret = wasm.signalsInvariantPlanes(bivector.__wbg_ptr);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return WPlanes.__wrap(ret[0]);
+}
+
+/**
+ * One similitude per sample from `k` reflection normals each (`T·k·n`; the last normal is applied first).
+ * @param {Float64Array | number[]} normals
+ * @param {number} k
+ * @param {Float64Array | number[]} scaling
+ * @param {Float64Array | number[]} v
+ * @param {number} n
+ * @returns {Float64Array}
+ */
+export function signalsMapByReflectionsBatch(normals, k, scaling, v, n) {
+    const val4 = +k;
+    const val5 = +n;
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passArrayF64ToWasm0(normals, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(scaling, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passArrayF64ToWasm0(v, wasm.__wbindgen_malloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 8, 8); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.signalsMapByReflectionsBatch(ptr0, len0, val4, ptr1, len1, ptr2, len2, val5);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v6 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v6;
+}
+
+/**
+ * `y_k = Δt Σ_j S_j h_{k-j}` for `T` matrices `S` (`T·n·n`) and `L` vectors `h` (`L·n`).
+ * @param {Float64Array | number[]} s
+ * @param {Float64Array | number[]} h
+ * @param {number} n
+ * @param {number} dt
+ * @param {string} method_name
+ * @returns {Float64Array}
+ */
+export function signalsMatrixSequenceConvolve(s, h, n, dt, method_name) {
+    const val4 = +n;
+    const val5 = +dt;
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passArrayF64ToWasm0(s, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(h, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passStringToWasm0(method_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.signalsMatrixSequenceConvolve(ptr0, len0, ptr1, len1, val4, val5, ptr2, len2);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v6 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v6;
+}
+
+/**
+ * @param {Float64Array | number[]} x
+ * @param {number} n
+ * @param {Float64Array | number[] | null} [planes]
+ * @returns {WComplexArray}
+ */
+export function signalsPlanarComponents(x, n, planes) {
+    const val3 = +n;
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(x, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = isLikeNone(planes) ? 0 : passArrayF64ToWasm0(planes, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.signalsPlanarComponents(ptr0, len0, val3, ptr1, len1);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return WComplexArray.__wrap(ret[0]);
+}
+
+/**
+ * @param {Float64Array | number[]} re
+ * @param {Float64Array | number[]} im
+ * @param {number} t
+ * @param {number} dt
+ * @param {number} t0
+ * @param {Float64Array | number[] | null | undefined} planes
+ * @param {number} n
+ * @returns {Float64Array}
+ */
+export function signalsPlanarInverseDft(re, im, t, dt, t0, planes, n) {
+    const val4 = +t;
+    const val5 = +dt;
+    const val6 = +t0;
+    const val7 = +n;
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passArrayF64ToWasm0(re, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(im, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = isLikeNone(planes) ? 0 : passArrayF64ToWasm0(planes, wasm.__wbindgen_malloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 8, 8); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.signalsPlanarInverseDft(ptr0, len0, ptr1, len1, val4, val5, val6, ptr2, len2, val7);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v8 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v8;
+}
+
+/**
+ * @param {Float64Array | number[]} x
+ * @param {number} n
+ * @param {number} dt
+ * @param {number} t0
+ * @param {Float64Array | number[]} omegas
+ * @param {Float64Array | number[] | null} [planes]
+ * @returns {WComplexArray}
+ */
+export function signalsPlanarSpectra(x, n, dt, t0, omegas, planes) {
+    const val4 = +n;
+    const val5 = +dt;
+    const val6 = +t0;
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passArrayF64ToWasm0(x, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(omegas, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = isLikeNone(planes) ? 0 : passArrayF64ToWasm0(planes, wasm.__wbindgen_malloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 8, 8); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.signalsPlanarSpectra(ptr0, len0, val4, val5, val6, ptr1, len1, ptr2, len2);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return WComplexArray.__wrap(ret[0]);
+}
+
+/**
+ * @param {Float64Array | number[]} x
+ * @param {number} n
+ * @param {number} dt
+ * @param {number} t0
+ * @param {Float64Array | number[] | null} [planes]
+ * @returns {WComplexArray}
+ */
+export function signalsPlanarSpectraDft(x, n, dt, t0, planes) {
+    const val3 = +n;
+    const val4 = +dt;
+    const val5 = +t0;
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(x, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = isLikeNone(planes) ? 0 : passArrayF64ToWasm0(planes, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.signalsPlanarSpectraDft(ptr0, len0, val3, val4, val5, ptr1, len1);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return WComplexArray.__wrap(ret[0]);
+}
+
+/**
+ * @param {Float64Array | number[]} x
+ * @param {number} n
+ * @param {number} reference
+ * @param {number | null} [antipodal_tolerance]
+ * @param {number | null} [zero_tolerance]
+ * @returns {WPolarDecomposition}
+ */
+export function signalsPolarDecomposition(x, n, reference, antipodal_tolerance, zero_tolerance) {
+    const val2 = +n;
+    const val3 = +reference;
+    const val4 = +(isLikeNone(antipodal_tolerance) ? 0 : antipodal_tolerance);
+    const val5 = +(isLikeNone(zero_tolerance) ? 0 : zero_tolerance);
+    const ptr0 = passArrayF64ToWasm0(x, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.signalsPolarDecomposition(ptr0, len0, val2, val3, !isLikeNone(antipodal_tolerance), val4, !isLikeNone(zero_tolerance), val5);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return WPolarDecomposition.__wrap(ret[0]);
+}
+
+/**
+ * @param {Float64Array | number[]} x
+ * @param {number} n
+ * @param {number} dt
+ * @param {number} t0
+ * @param {Float64Array | number[]} plane
+ * @param {Float64Array | number[]} omegas
+ * @returns {Float64Array}
+ */
+export function signalsSandwichFourierTransform(x, n, dt, t0, plane, omegas) {
+    const val4 = +n;
+    const val5 = +dt;
+    const val6 = +t0;
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passArrayF64ToWasm0(x, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(plane, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passArrayF64ToWasm0(omegas, wasm.__wbindgen_malloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 8, 8); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.signalsSandwichFourierTransform(ptr0, len0, val4, val5, val6, ptr1, len1, ptr2, len2);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v7 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v7;
+}
+
+/**
+ * One-call batched scale-rotation: `|x_k| R_{x_k}(v_k)` (`v` is `T·n` values or one vector).
+ * @param {Float64Array | number[]} x
+ * @param {Float64Array | number[]} v
+ * @param {number} n
+ * @param {number} reference
+ * @param {string} antipodal
+ * @param {Float64Array | number[] | null} [fallback]
+ * @param {number | null} [antipodal_tolerance]
+ * @param {number | null} [zero_tolerance]
+ * @returns {Float64Array}
+ */
+export function signalsScaleRotateBatch(x, v, n, reference, antipodal, fallback, antipodal_tolerance, zero_tolerance) {
+    const val5 = +n;
+    const val6 = +reference;
+    const val7 = +(isLikeNone(antipodal_tolerance) ? 0 : antipodal_tolerance);
+    const val8 = +(isLikeNone(zero_tolerance) ? 0 : zero_tolerance);
+    let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+    try {
+        ptr0 = passArrayF64ToWasm0(x, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(v, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passStringToWasm0(antipodal, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
+        ptr3 = isLikeNone(fallback) ? 0 : passArrayF64ToWasm0(fallback, wasm.__wbindgen_malloc);
+        len3 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 8, 8); }
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.signalsScaleRotateBatch(ptr0, len0, ptr1, len1, val5, val6, ptr2, len2, ptr3, len3, !isLikeNone(antipodal_tolerance), val7, !isLikeNone(zero_tolerance), val8);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v9 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v9;
+}
+
+/**
+ * Dalal's VV convolution (4.29f) of `x` (`T·n`) with the impulse response `h` (`L·n`, from `t = 0`).
+ * @param {Float64Array | number[]} x
+ * @param {Float64Array | number[]} h
+ * @param {number} n
+ * @param {number} dt
+ * @param {number} reference
+ * @param {string} method_name
+ * @param {string} antipodal
+ * @param {Float64Array | number[] | null} [fallback]
+ * @param {number | null} [antipodal_tolerance]
+ * @param {number | null} [zero_tolerance]
+ * @returns {WVvConvolution}
+ */
+export function signalsVvConvolve(x, h, n, dt, reference, method_name, antipodal, fallback, antipodal_tolerance, zero_tolerance) {
+    const val6 = +n;
+    const val7 = +dt;
+    const val8 = +reference;
+    const val9 = +(isLikeNone(antipodal_tolerance) ? 0 : antipodal_tolerance);
+    const val10 = +(isLikeNone(zero_tolerance) ? 0 : zero_tolerance);
+    let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4;
+    try {
+        ptr0 = passArrayF64ToWasm0(x, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(h, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passStringToWasm0(method_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
+        ptr3 = passStringToWasm0(antipodal, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len3 = WASM_VECTOR_LEN;
+        ptr4 = isLikeNone(fallback) ? 0 : passArrayF64ToWasm0(fallback, wasm.__wbindgen_malloc);
+        len4 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr4) { wasm.__wbindgen_free(ptr4, len4 * 8, 8); }
+        if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.signalsVvConvolve(ptr0, len0, ptr1, len1, val6, val7, val8, ptr2, len2, ptr3, len3, ptr4, len4, !isLikeNone(antipodal_tolerance), val9, !isLikeNone(zero_tolerance), val10);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return WVvConvolution.__wrap(ret[0]);
+}
+
+/**
+ * The VV convolution at selected output indices (`indices.length·n` values).
+ * @param {Float64Array | number[]} x
+ * @param {Float64Array | number[]} h
+ * @param {number} n
+ * @param {number} dt
+ * @param {Uint32Array | number[]} indices
+ * @param {number} reference
+ * @param {string} antipodal
+ * @param {Float64Array | number[] | null} [fallback]
+ * @returns {Float64Array}
+ */
+export function signalsVvConvolveAt(x, h, n, dt, indices, reference, antipodal, fallback) {
+    const val6 = +n;
+    const val7 = +dt;
+    const val8 = +reference;
+    let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4;
+    try {
+        ptr0 = passArrayF64ToWasm0(x, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(h, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passArray32ToWasm0(indices, wasm.__wbindgen_malloc);
+        len2 = WASM_VECTOR_LEN;
+        ptr3 = passStringToWasm0(antipodal, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len3 = WASM_VECTOR_LEN;
+        ptr4 = isLikeNone(fallback) ? 0 : passArrayF64ToWasm0(fallback, wasm.__wbindgen_malloc);
+        len4 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr4) { wasm.__wbindgen_free(ptr4, len4 * 8, 8); }
+        if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 4, 4); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.signalsVvConvolveAt(ptr0, len0, ptr1, len1, val6, val7, ptr2, len2, val8, ptr3, len3, ptr4, len4);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v9 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v9;
+}
+
+/**
  * Collect pending numerical-accuracy warnings (Python's `NumericalAccuracyWarning`).
  * @returns {Array<any>}
  */
@@ -2955,6 +3796,10 @@ function __wbg_get_imports() {
             const ret = arg0.push(arg1);
             return ret;
         },
+        __wbg_wsimilitude_new: function(arg0) {
+            const ret = WSimilitude.__wrap(arg0);
+            return ret;
+        },
         __wbg_wsubspace_new: function(arg0) {
             const ret = WSubspace.__wrap(arg0);
             return ret;
@@ -2996,12 +3841,21 @@ const WCgaFinalization = (typeof FinalizationRegistry === 'undefined')
 const WCgaComponentsFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wcgacomponents_free(ptr, 1));
+const WComplexArrayFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wcomplexarray_free(ptr, 1));
 const WMultivectorFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wmultivector_free(ptr, 1));
 const WPgaFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wpga_free(ptr, 1));
+const WPlanesFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wplanes_free(ptr, 1));
+const WPolarDecompositionFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wpolardecomposition_free(ptr, 1));
 const WSimilitudeFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wsimilitude_free(ptr, 1));
@@ -3011,6 +3865,9 @@ const WSpaceFinalization = (typeof FinalizationRegistry === 'undefined')
 const WSubspaceFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wsubspace_free(ptr, 1));
+const WVvConvolutionFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wvvconvolution_free(ptr, 1));
 const WWittConverterFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wwittconverter_free(ptr, 1));
@@ -3026,9 +3883,19 @@ function getArrayF64FromWasm0(ptr, len) {
     return getFloat64ArrayMemory0().subarray(ptr / 8, ptr / 8 + len);
 }
 
+function getArrayI8FromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    return getInt8ArrayMemory0().subarray(ptr / 1, ptr / 1 + len);
+}
+
 function getArrayU32FromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     return getUint32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
+}
+
+function getArrayU8FromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    return getUint8ArrayMemory0().subarray(ptr / 1, ptr / 1 + len);
 }
 
 let cachedFloat64ArrayMemory0 = null;
@@ -3037,6 +3904,14 @@ function getFloat64ArrayMemory0() {
         cachedFloat64ArrayMemory0 = new Float64Array(wasm.memory.buffer);
     }
     return cachedFloat64ArrayMemory0;
+}
+
+let cachedInt8ArrayMemory0 = null;
+function getInt8ArrayMemory0() {
+    if (cachedInt8ArrayMemory0 === null || cachedInt8ArrayMemory0.byteLength === 0) {
+        cachedInt8ArrayMemory0 = new Int8Array(wasm.memory.buffer);
+    }
+    return cachedInt8ArrayMemory0;
 }
 
 function getStringFromWasm0(ptr, len) {
@@ -3156,6 +4031,7 @@ function __wbg_finalize_init(instance, module) {
     wasm = instance.exports;
     wasmModule = module;
     cachedFloat64ArrayMemory0 = null;
+    cachedInt8ArrayMemory0 = null;
     cachedUint32ArrayMemory0 = null;
     cachedUint8ArrayMemory0 = null;
     wasm.__wbindgen_start();

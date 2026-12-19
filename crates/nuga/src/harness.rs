@@ -477,6 +477,120 @@ fn extended(op: &str, inp: &Value, n: usize) -> Result<Value> {
                    "w2q": jv(&w.witt_to_quadratic_vector(&x)), "q2w": jv(&w.quadratic_to_witt_vector(&x)),
                    "w2m_mat": jm(&w.witt_to_metric_matrix(&mm)?), "m2w_mat": jm(&w.metric_to_witt_matrix(&mm)?)})
         }
+        other if other.starts_with("signals.") => return signals_case(other, inp, n),
+        other => return Err(crate::NugaError::NotImplemented(format!("fixture op {other}"))),
+    })
+}
+
+// ============================================================================ nuga.signals
+fn flat(v: &Value) -> Vec<f64> {
+    match v {
+        Value::Array(a) => a.iter().flat_map(flat).collect(),
+        Value::Null => vec![],
+        other => vec![num(other)],
+    }
+}
+fn fv(v: &[f64]) -> Value {
+    Value::Array(v.iter().map(|&x| fnum(x)).collect())
+}
+/// Flat row-major data → nested lists with the given shape.
+fn shaped(v: &[f64], shape: &[usize]) -> Value {
+    if shape.len() <= 1 {
+        return fv(v);
+    }
+    let step: usize = shape[1..].iter().product();
+    Value::Array((0..shape[0]).map(|i| shaped(&v[i * step..(i + 1) * step], &shape[1..])).collect())
+}
+fn antipodal_of(v: &Value) -> crate::signals::Antipodal {
+    use crate::signals::Antipodal;
+    match v.as_str() {
+        Some("raise") => Antipodal::Raise,
+        Some(_) => Antipodal::Skip,
+        None => Antipodal::Fallback(flat(v)),
+    }
+}
+
+fn signals_case(op: &str, inp: &Value, n: usize) -> Result<Value> {
+    use crate::signals::*;
+    let usz = |k: &str| inp[k].as_u64().unwrap_or(0) as usize;
+    let x = flat(&inp["x"]);
+    let t = if n > 0 { x.len() / n } else { 0 };
+    let r = usz("reference");
+    let tol = DEFAULT_ANTIPODAL_TOLERANCE;
+    let planes = if inp["planes"].is_null() { None } else { Some(flat(&inp["planes"])) };
+    Ok(match op {
+        "signals.polar" => {
+            let pd = polar_decomposition(&x, n, r, tol, 0.0)?;
+            json!({"magnitudes": fv(&pd.magnitudes), "cosines": fv(&pd.cosines), "sines": fv(&pd.sines), "angles": fv(&pd.angles),
+                   "plane_vectors": shaped(&pd.plane_vectors, &[t, n]), "status": pd.status.iter().map(|&s| json!(s)).collect::<Vec<_>>()})
+        }
+        "signals.matrices" => {
+            let pd = polar_decomposition(&x, n, r, tol, 0.0)?;
+            let a = antipodal_of(&inp["antipodal"]);
+            json!({"rotation": shaped(&polar_rotation_matrices(&pd, &a)?, &[t, n, n]), "similarity": shaped(&polar_similarity_matrices(&pd, &a)?, &[t, n, n])})
+        }
+        "signals.normals" => {
+            let pd = polar_decomposition(&x, n, r, tol, 0.0)?;
+            let (nm, sc, act) = polar_reflection_normals(&pd, &antipodal_of(&inp["antipodal"]))?;
+            json!({"normals": shaped(&nm, &[t, 2, n]), "scaling": fv(&sc), "active": act})
+        }
+        "signals.scale_rotate" => {
+            let pd = polar_decomposition(&x, n, r, tol, 0.0)?;
+            json!({"y": shaped(&scale_rotate_batch(&pd, &flat(&inp["v"]), &antipodal_of(&inp["antipodal"]))?, &[t, n])})
+        }
+        "signals.vv_convolve" => {
+            let m = ConvMethod::parse(inp["method"].as_str().unwrap_or("auto"))?;
+            let out = vv_convolve(&x, &flat(&inp["h"]), n, num(&inp["dt"]), r, m, &antipodal_of(&inp["antipodal"]), tol, 0.0)?;
+            json!({"y": shaped(&out.y, &[t, n]), "zero_count": out.zero_count, "antipodal_count": out.antipodal_count, "method": out.method.name()})
+        }
+        "signals.vv_convolve_at" => {
+            let idx: Vec<usize> = inp["indices"].as_array().map(|a| a.iter().map(|v| v.as_u64().unwrap_or(0) as usize).collect()).unwrap_or_default();
+            let y = vv_convolve_at(&x, &flat(&inp["h"]), n, num(&inp["dt"]), &idx, r, &Antipodal::Skip, tol, 0.0)?;
+            json!({"y": shaped(&y, &[idx.len(), n])})
+        }
+        "signals.map_reflections" => {
+            let v = flat(&inp["v"]);
+            let tv = v.len() / n;
+            let normals = flat(&inp["normals"]);
+            let k = if tv > 0 { normals.len() / (tv * n) } else { 0 };
+            json!({"y": shaped(&map_vectors_by_reflections_batch(&normals, k, &flat(&inp["scaling"]), &v, n)?, &[tv, n])})
+        }
+        "signals.matrix_convolve" => {
+            let s = flat(&inp["s"]);
+            let m = ConvMethod::parse(inp["method"].as_str().unwrap_or("auto"))?;
+            let (y, _) = matrix_sequence_convolve(&s, &flat(&inp["h"]), n, num(&inp["dt"]), m)?;
+            json!({"y": shaped(&y, &[s.len() / (n * n), n])})
+        }
+        "signals.planar_spectra" => {
+            let om = flat(&inp["omegas"]);
+            let (re, im) = planar_spectra(&x, n, num(&inp["dt"]), num(&inp["t0"]), &om, planes.as_deref())?;
+            let p = re.len() / om.len().max(1);
+            json!({"re": shaped(&re, &[p, om.len()]), "im": shaped(&im, &[p, om.len()])})
+        }
+        "signals.planar_dft" => {
+            let (dt, t0) = (num(&inp["dt"]), num(&inp["t0"]));
+            let (om, re, im) = planar_spectra_dft(&x, n, dt, t0, planes.as_deref())?;
+            let back = planar_inverse_dft(&re, &im, t, dt, t0, planes.as_deref(), n)?;
+            let p = re.len() / t.max(1);
+            json!({"omegas": fv(&om), "re": shaped(&re, &[p, t]), "im": shaped(&im, &[p, t]), "inverse": shaped(&back, &[t, n])})
+        }
+        "signals.sandwich" => {
+            let om = flat(&inp["omegas"]);
+            let f = sandwich_fourier_transform(&x, n, num(&inp["dt"]), num(&inp["t0"]), &flat(&inp["plane"]), &om)?;
+            json!({"f": shaped(&f, &[om.len(), n])})
+        }
+        "signals.invariant_planes" => {
+            let space = Space::euclidean(n)?;
+            let (pl, rates) = invariant_planes(&space.bivector(&matv(&inp["c"], n))?)?;
+            let mut order: Vec<usize> = (0..rates.len()).collect();
+            order.sort_by(|&a, &b| rates[a].abs().partial_cmp(&rates[b].abs()).unwrap());
+            let projections: Vec<Value> = order.iter().map(|&i| {
+                let (u, w) = (&pl[i * 2 * n..i * 2 * n + n], &pl[i * 2 * n + n..(i + 1) * 2 * n]);
+                let m: Vec<f64> = (0..n * n).map(|q| u[q / n] * u[q % n] + w[q / n] * w[q % n]).collect();
+                shaped(&m, &[n, n])
+            }).collect();
+            json!({"rates": order.iter().map(|&i| fnum(rates[i].abs())).collect::<Vec<_>>(), "projections": projections})
+        }
         other => return Err(crate::NugaError::NotImplemented(format!("fixture op {other}"))),
     })
 }
