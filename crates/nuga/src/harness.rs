@@ -8,6 +8,8 @@ use crate::spaces::factories::combinations;
 use crate::{Mat, Result, Space, Subspace, Vector};
 use serde_json::{json, Map, Value};
 
+mod operators;
+
 /// Default relative tolerance: `|rust - python| <= RTOL * max(1, max|python|)`.
 pub const RTOL: f64 = 1e-8;
 
@@ -160,7 +162,7 @@ pub fn evaluate(case: &Value) -> Value {
                 let rot = space.bivector(&matv(&inp["c"], n))?.exp_as_matrix()?;
                 json!({"iso": jm(&space.similitude_from_isometry_matrix(&rot, 1.0)?.get_isometry_matrix())})
             }
-            other => return extended(other, inp, n),
+            other => return operators::evaluate(other, inp, &space).unwrap_or_else(|| extended(other, inp, n)),
         })
     })();
     wrap(r)
@@ -303,7 +305,7 @@ pub fn check_document(doc_json: &str, rtol: f64) -> String {
 }
 
 // ============================================================================ extended modules
-use crate::clifford::{Multivector, QuadraticForm};
+use crate::algebra::{Multivector, QuadraticForm};
 use crate::converters::witt_metric::WittMetricConverter;
 use crate::converters::{BilinearSpaceConverter, SymmetricToDiagonalConverter, SymmetricToEuclideanConverter, SymmetricToInertiaConverter};
 use crate::geometry::{AffineSubspace, CGaBladeComponents, CGaBladeKind, CGaGeometricSpace, CanonicalCGaGeometricSpace, PGaGeometricSpace, PolarAngle, WittCGaGeometricSpace};
@@ -434,10 +436,10 @@ fn extended(op: &str, inp: &Value, n: usize) -> Result<Value> {
             let (u, v) = (vs(&inp["u"]), vs(&inp["v"]));
             let (uu, vv) = (Multivector::vector(&f, &u)?, Multivector::vector(&f, &v)?);
             let sig = f.signature();
-            json!({"gp": jf(a.geometric_product(&b)?.coefficients()), "op": jf(a.outer_product(&b)?.coefficients()),
-                   "lc": jf(a.left_contraction(&b)?.coefficients()), "rc": jf(a.right_contraction(&b)?.coefficients()),
-                   "rev": jf(a.reverse().coefficients()), "sp": fnum(a.scalar_product(&b)?),
-                   "versor_inv": wrap(uu.geometric_product(&vv).and_then(|w| w.inverse()).map(|w| jf(w.coefficients()))),
+            json!({"gp": jf(&a.geometric_product(&b)?.coefficients()?), "op": jf(&a.outer_product(&b)?.coefficients()?),
+                   "lc": jf(&a.left_contraction(&b)?.coefficients()?), "rc": jf(&a.right_contraction(&b)?.coefficients()?),
+                   "rev": jf(&a.reverse().coefficients()?), "sp": fnum(a.scalar_product(&b)?),
+                   "versor_inv": wrap(uu.geometric_product(&vv).and_then(|w| w.inverse()?.coefficients()).map(|c| jf(&c))),
                    "signature": [sig.p, sig.q, sig.r], "norm_uv": fnum(f.bilinear_form(&u, &v)?)})
         }
         "converters.eigen" => {

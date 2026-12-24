@@ -31,6 +31,14 @@ test("blades, duals and text", () => {
   close(ab.projectVector([1, 1, 1]), [1, 1, 0]);
 });
 
+test("an isometry matrix gives the smallest number of reflections", () => {
+  const G = Space.fromSignature(3, 0, 1);
+  const translation = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0.5, -2, 1, 1]];
+  const s = G.similitudeFromIsometryMatrix(translation);
+  assert.equal(s.count, 2);
+  close(s.isometryMatrix().data, translation.flat());
+});
+
 test("Minkowski boost via bivector exponential", () => {
   const M = Space.fromSignature(1, 1);
   const B = M.bivector([[0, 0.5], [-0.5, 0]]);

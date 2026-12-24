@@ -5,6 +5,31 @@
       "max_rel_error": 1.5294561035760405e-15,
       "passed": 9
     },
+    "algebra.bivectors": {
+      "cases": 3,
+      "max_rel_error": 1.1346449400956456e-15,
+      "passed": 3
+    },
+    "algebra.conformal": {
+      "cases": 3,
+      "max_rel_error": 4.339893219285663e-16,
+      "passed": 3
+    },
+    "algebra.frames": {
+      "cases": 3,
+      "max_rel_error": 1.7268159490210139e-16,
+      "passed": 3
+    },
+    "algebra.functions": {
+      "cases": 15,
+      "max_rel_error": 1.078845581498503e-15,
+      "passed": 15
+    },
+    "algebra.products": {
+      "cases": 15,
+      "max_rel_error": 8.023854439787684e-16,
+      "passed": 15
+    },
     "bivector.basic": {
       "cases": 63,
       "max_rel_error": 3.041480303613629e-14,
@@ -22,17 +47,22 @@
     },
     "cga.decode": {
       "cases": 18,
-      "max_rel_error": 5.257283685518632e-15,
+      "max_rel_error": 2.531284737471929e-15,
       "passed": 18
     },
     "cga.encode": {
       "cases": 18,
-      "max_rel_error": 3.217722555685546e-15,
+      "max_rel_error": 1.934982001113143e-15,
       "passed": 18
+    },
+    "cga.far_round": {
+      "cases": 6,
+      "max_rel_error": 2.6381050883345323e-10,
+      "passed": 6
     },
     "cga.support": {
       "cases": 6,
-      "max_rel_error": 2.7089441800853818e-15,
+      "max_rel_error": 8.881784197001252e-16,
       "passed": 6
     },
     "cga.versor": {
@@ -65,6 +95,21 @@
       "max_rel_error": 2.3595884561898193e-16,
       "passed": 9
     },
+    "linalg.dual_quaternions": {
+      "cases": 6,
+      "max_rel_error": 3.532542287145034e-15,
+      "passed": 6
+    },
+    "linalg.maps": {
+      "cases": 12,
+      "max_rel_error": 2.864375403532904e-15,
+      "passed": 12
+    },
+    "linalg.quaternions": {
+      "cases": 6,
+      "max_rel_error": 2.3962553056286387e-16,
+      "passed": 6
+    },
     "pga.basic": {
       "cases": 6,
       "max_rel_error": 4.631351007242685e-16,
@@ -72,17 +117,17 @@
     },
     "similitude.basic": {
       "cases": 63,
-      "max_rel_error": 1.0769163338864018e-14,
+      "max_rel_error": 1.0547118733938987e-14,
       "passed": 63
     },
     "similitude.log": {
       "cases": 63,
-      "max_rel_error": 5.773159728050814e-15,
+      "max_rel_error": 3.4416913763379853e-15,
       "passed": 63
     },
     "space.from_isometry": {
       "cases": 63,
-      "max_rel_error": 6.106226635438361e-15,
+      "max_rel_error": 5.773159728050814e-15,
       "passed": 63
     },
     "space.inner_product": {
@@ -92,8 +137,18 @@
     },
     "space.inverse_pseudoscalar_weight": {
       "cases": 21,
-      "max_rel_error": 9.43689570931383e-16,
+      "max_rel_error": 8.881784197001252e-16,
       "passed": 21
+    },
+    "space.reciprocal_frame": {
+      "cases": 15,
+      "max_rel_error": 9.656589851236317e-14,
+      "passed": 15
+    },
+    "specs.text": {
+      "cases": 2,
+      "max_rel_error": 0.0,
+      "passed": 2
     },
     "subspace.angles": {
       "cases": 126,
@@ -115,6 +170,11 @@
       "max_rel_error": 7.303477801658717e-15,
       "passed": 297
     },
+    "subspace.hyper_plane": {
+      "cases": 18,
+      "max_rel_error": 2.9159483215034474e-14,
+      "passed": 18
+    },
     "subspace.project": {
       "cases": 297,
       "max_rel_error": 2.3890636754717777e-14,
@@ -124,11 +184,26 @@
       "cases": 297,
       "max_rel_error": 0.0,
       "passed": 297
+    },
+    "symmetry.groups": {
+      "cases": 9,
+      "max_rel_error": 3.6031187401619183e-16,
+      "passed": 9
+    },
+    "symmetry.phasors": {
+      "cases": 9,
+      "max_rel_error": 1.3560521980293988e-15,
+      "passed": 9
+    },
+    "symmetry.signals": {
+      "cases": 9,
+      "max_rel_error": 5.480063427535107e-16,
+      "passed": 9
     }
   },
-  "cases": 2325,
+  "cases": 2456,
   "failures": [],
   "max_rel_error": 2.8121832711573868e-8,
-  "median_rel_error": 2.775557561562891e-16,
-  "passed": 2325
+  "median_rel_error": 2.853801008600128e-16,
+  "passed": 2456
 }

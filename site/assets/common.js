@@ -45,6 +45,8 @@ export function show(v, depth = 0) {
   if (v instanceof N.Similitude) return `Similitude(${v.count} reflection${v.count === 1 ? "" : "s"}, scale ${num(v.scalingFactor)})\n${v.similarityMatrix().toString()}`;
   if (v instanceof N.CgaComponents) return `${v.kind}: center ${show(v.center, 1)}, squared radius ${num(v.squaredRadius)}, attitude ${v.attitude().toString()}`;
   if (v instanceof N.Multivector) return v.toString();
+  if (v instanceof N.Quaternion) return `Quaternion(${Array.from(v.toArray(), num).join(", ")})`;
+  if (v instanceof N.DualQuaternion) return `DualQuaternion(${Array.from(v.toArray(), num).join(", ")})`;
   if (v instanceof N.Space) return `Space(${v.family}, n=${v.dimensions}, signature ${JSON.stringify(v.signature)})`;
   if (ArrayBuffer.isView(v) || Array.isArray(v)) {
     const items = Array.from(v, (x) => show(x, depth + 1));
@@ -52,14 +54,16 @@ export function show(v, depth = 0) {
     return flat.length < 100 || depth > 0 ? flat : `[\n  ${items.join(",\n  ")}\n]`;
   }
   if (typeof v === "object") {
-    try { return JSON.stringify(v, (_, x) => (typeof x === "number" ? +num(x) : x), 2); } catch { return String(v); }
+    return `{ ${Object.entries(v).map(([k, x]) => `${k}: ${show(x, depth + 1)}`).join(", ")} }`;
   }
   return String(v);
 }
 
 // ---------------------------------------------------------------- playgrounds
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-const NAMES = ["Space", "Subspace", "Bivector", "Similitude", "Matrix", "Cga", "Pga", "Multivector", "AffineSubspace", "WittConverter", "takeWarnings", "version"];
+const NAMES = ["Space", "Subspace", "Bivector", "Similitude", "Matrix", "Cga", "Pga", "GeometricAlgebra", "Multivector", "Versor", "Outermorphism", "VectorFrame",
+  "ConformalSpace", "BasisSpecs", "Quaternion", "DualQuaternion", "MapSequence", "interpolateOrthonormalFrames", "Signals", "SymmetryGroup",
+  "Symmetry", "HarmonicSpectrum", "RotatingFrameOperator", "AffineSubspace", "WittConverter", "takeWarnings", "version"];
 
 export async function runPlayground(el) {
   const code = el.querySelector("textarea").value;

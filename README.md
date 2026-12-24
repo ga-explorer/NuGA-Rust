@@ -10,8 +10,15 @@ This folder is a port of the NuGApy Python library (numerical geometric algebra)
 | User-guide website | `site` | Live examples, demos, equivalence check and benchmarks, all running locally |
 | Update pipeline | `port.sh` | Bring the port in line with your Python code after you change it |
 
-Everything computes the same numbers as NuGApy: 2,325 fixtures generated from the Python library pass in
-Rust and in WebAssembly (median relative error 2.8e-16, largest 2.8e-8).
+Everything computes the same numbers as NuGApy 0.6.2: 2,456 fixtures generated from the Python library pass in
+Rust and in WebAssembly (median relative error 2.9e-16, largest 2.8e-8). Another file of reference values, computed
+by the C# library NuGA.NET, passes in Rust too.
+
+**New in 0.6.2.** A similitude that is built from an isometry matrix has the smallest possible number of reflections, at most
+the dimension n. Before, it could have up to 2n in indefinite and degenerate metrics. The only exception is a translation
+along a null direction in the signature (1, 1, 1), which needs four. Rounding errors can also add reflections for
+translations of a length near 1e6. The kernel is `crates/nuga/src/kernels/reflections.rs`, and
+`crates/nuga/tests/reflection_count.rs` checks it.
 
 ## You do not need to know Rust
 
@@ -152,7 +159,8 @@ What it does, in order:
 2. For each changed, new or deleted module, writes a task file with the diff and the Rust files that carry it
    (mapping in `PORT_MAP.toml`).
 3. Runs Claude Code headless on those tasks, following `PORTING_GUIDE.md`.
-4. Regenerates the equivalence fixtures by running your Python code (`tools/gen_fixtures.py`).
+4. Regenerates the equivalence fixtures by running your Python code (`tools/gen_fixtures.py` and
+   `tools/gen_signal_fixtures.py`).
 5. Runs the Rust tests. If anything fails, feeds the failures back to Claude Code and tries again (4 attempts).
 6. Builds the WebAssembly package and the TypeScript API, and runs the JavaScript tests (which replay the
    same fixtures through WebAssembly).
@@ -218,7 +226,8 @@ fn main() -> nuga::Result<()> {
 Every NuGApy module is ported (see `PORT_MAP.toml`): tolerances, kernels, spaces, subspaces, bivectors,
 similitudes (all five families: Grassmann, Euclidean, canonical, Sylvester, Witt), converters (bilinear,
 symmetric→diagonal/Euclidean/inertia, Witt↔metric), geometry (affine subspaces, PGA, canonical and Witt CGA with
-full encode/decode/versor support) and clifford (quadratic forms, dense multivectors). `validations/` is the Python
+full encode/decode/versor support), algebra (full multivectors), linalg (quaternions and map factorizations), signals
+and symmetry. `validations/` is the Python
 test-suite itself and is not ported; the equivalence fixtures play its role. Deliberate numerical deviations are
 listed in `PORTING_GUIDE.md`.
 
@@ -238,17 +247,39 @@ const { y: out, method } = Signals.vvConvolve(x, h, 3, dt);     // FFT for long 
 const spec = Signals.planarSpectraDft(x, 4, dt);                // canonical TOPs e12, e34
 ```
 
-In TypeScript the geometry is exposed as `Cga`, `CgaComponents`, `Pga`, `AffineSubspace`, `Multivector` and
-`WittConverter`; `cga.mapPoints(versor, points)` applies a conformal map to a packed batch of Euclidean points.
+In TypeScript the geometry is exposed as `Cga`, `CgaComponents`, `Pga`, `AffineSubspace` and `WittConverter`;
+`cga.mapPoints(versor, points)` applies a conformal map to a packed batch of Euclidean points.
+
+### New in 0.6
+
+These modules came with NuGApy 0.6, which has the features of NuGA.NET as of December 2026.
+
+| Rust | TypeScript | What it is |
+|---|---|---|
+| `nuga::algebra` | `GeometricAlgebra`, `Multivector`, `Versor`, `Outermorphism`, `VectorFrame`, `ConformalSpace` | Full multivectors in any metric, also without a fixed dimension, with only the nonzero terms stored |
+| `nuga::spaces::basis_specs` | `BasisSpecs` | Text and LaTeX of multivectors in a named basis |
+| `nuga::linalg` | `Quaternion`, `DualQuaternion`, `MapSequence`, `interpolateOrthonormalFrames` | Rigid motions, points, lines and planes; matrices as products of rotations, reflections and scalings |
+| `nuga::symmetry` | `SymmetryGroup`, `Symmetry`, `HarmonicSpectrum`, `RotatingFrameOperator` | Operators that commute with a symmetry group, and the transforms that diagonalize them |
+
+- `nuga::clifford` is now a deprecated alias of `nuga::algebra`. `Multivector::coefficients()` returns a `Result`, because a
+  sparse multivector does not always have a dense array. In TypeScript the old `Multivector` methods still work.
+- A blade can use at most 128 basis vectors. Python and C# have no limit.
+- **Sign of quaternions.** `linalg::Quaternion` and the TypeScript `Quaternion` follow `LinFloat64Quaternion` of NuGA.NET: a
+  rotation by θ about n is `cos(θ/2) - sin(θ/2) n`. The Rust geometry methods, such as `euclidean_rotation_from_quaternion_3d`,
+  take a plain `[w, x, y, z]` array with `+ sin(θ/2) n`, as NuGApy does. `From` and `Into` convert between the two types, and
+  in TypeScript `conjugate()` gives the other convention, which Three.js uses.
+- The accuracy fixes of NuGApy 0.6 are included: frames and projections near a degenerate position, logarithms of small
+  isometries, and rounds far from the origin. The weights of frame alignment now enter as `w`, not `w²`.
 
 ## Layout
 
 ```
 crates/nuga/src        Rust library (mirrors the Python package layout)
-crates/nuga/tests      Rust tests, including the Python-equivalence test
+crates/nuga/tests      Rust tests, including the Python-equivalence and C# reference tests
 crates/nuga-wasm       wasm-bindgen layer (JS names in camelCase)
 packages/nuga          TypeScript wrapper, built JS in dist/, WebAssembly in wasm/
-fixtures/              equivalence.json and signals.json (from Python) and the latest Rust report
+fixtures/              equivalence.json and signals.json (from Python), reference-values.json (from NuGA.NET) and the
+                       latest Rust report
 bench/                 benchmark spec and recorded results
 site/                  user-guide website (static files)
 tools/                 setup, fixtures, benchmarks, status, site build

@@ -1,12 +1,10 @@
 //! Real quadratic spaces: ℝⁿ with a symmetric bilinear form stored as its metric matrix M,
-//! B(u, v) = uᵀ M v (port of `clifford/form.py`).
-use std::sync::{Arc, OnceLock};
+//! B(u, v) = uᵀ M v (port of `algebra/form.py`).
+use std::sync::Arc;
 
 use crate::error::{NugaError, Result};
 use crate::mat::{self, Mat, Vector};
 use crate::tolerances::CliffordTolerances as Tolerances;
-
-use super::multivector::Algebra;
 
 /// Inertia of the metric: counts of positive, negative and zero eigenvalues.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,7 +24,6 @@ pub(crate) struct FormInner {
     pub tolerances: Tolerances,
     pub signature: Signature,
     pub is_diagonal: bool,
-    pub algebra: OnceLock<std::result::Result<Arc<Algebra>, NugaError>>,
 }
 
 /// A real vector space with a symmetric bilinear form. Immutable and cheap to clone.
@@ -82,7 +79,7 @@ impl QuadraticForm {
             }
         }
         let signature = Self::compute_signature(&m, is_diagonal, &tol);
-        Ok(QuadraticForm(Arc::new(FormInner { metric: m, tolerances: tol, signature, is_diagonal, algebra: OnceLock::new() })))
+        Ok(QuadraticForm(Arc::new(FormInner { metric: m, tolerances: tol, signature, is_diagonal })))
     }
 
     // factories

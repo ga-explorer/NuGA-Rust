@@ -210,7 +210,7 @@ def decode_record(cga, comp, m):
 
 
 def extended_cases(rng, trials):
-    from nuga.clifford import Multivector, QuadraticForm
+    from nuga.algebra import Multivector, QuadraticForm
     from nuga.converters.bilinear import BilinearSpaceConverter
     from nuga.converters.symmetric_to_diagonal import SymmetricToDiagonalConverter
     from nuga.converters.symmetric_to_euclidean import SymmetricToEuclideanConverter
@@ -401,6 +401,251 @@ def extended_cases(rng, trials):
     return out
 
 
+def operator_cases(rng, trials):
+    """Full multivectors, linear maps, quaternions, symmetry operators and the accuracy-critical space functions."""
+    from nuga import algebra, linalg, symmetry
+    from nuga.algebra import bivectors, convert, maps
+    from nuga.geometry.canonical_cga import CanonicalCGaGeometricSpace
+    from nuga.geometry.witt_cga import WittCGaGeometricSpace
+    from nuga.linalg import quaternions as quat
+    from nuga.spaces.basis_specs import QuadraticSpaceBasisSpecs
+    from nuga.spaces.euclidean import EuclideanQuadraticSpace
+    from nuga.symmetry import dihedral, dual_polarization, groups, operators, passivity, polarization, steered, time_frequency, transforms
+
+    out = []
+    normal = rng.standard_normal
+
+    def add(op, inputs, fn, spec=None):
+        out.append({"id": f"{op}-{len(out)}", "space": spec or {"family": "euclidean", "n": 3}, "op": op, "in": enc(inputs), "out": enc(run(fn))})
+
+    def cnormal(*shape):
+        return normal(shape) + 1j * normal(shape)
+
+    # ---- quadratic spaces: frames, hyperplanes, reciprocals, far rounds
+    specs = [{"family": "grassmann", "n": 4}, {"family": "euclidean", "n": 4}, {"family": "canonical", "eta": [1, 1, 1, -1]},
+             {"family": "canonical", "eta": [1, -1, 1, 0]}, {"family": "witt", "p": 3, "q": 1},
+             {"family": "sylvester", "metric": [[2.0, 0.3, 0.0, 0.1], [0.3, 1.0, 0.2, 0.0], [0.0, 0.2, -1.5, 0.4], [0.1, 0.0, 0.4, 1.0]]}]
+    for spec in specs:
+        space = build_space(spec)
+        n = space.dimensions
+        for k in (1, 2, 3):
+            b, nv, w = normal((n, k)), normal(n), float(rng.uniform(0.5, 2.0))
+
+            def hyper(b=b, nv=nv, w=w):
+                s = space.subspace(b, w)
+                return {"reflect": plucker(s.reflect_in_hyper_plane(nv), n), "project": plucker(s.project_on_hyper_plane(nv), n),
+                        "reciprocal": run(lambda: plucker(s.get_reciprocal_subspace(), n))}
+            add("subspace.hyper_plane", {"basis": b, "weight": w, "normal": nv}, hyper, spec)
+            if spec["family"] != "grassmann":
+                add("space.reciprocal_frame", {"frame": b}, lambda b=b: {"reciprocal": space.get_reciprocal_frame(b)}, spec)
+    for layout, cls in (("canonical", CanonicalCGaGeometricSpace), ("witt", WittCGaGeometricSpace)):
+        cga = cls.create(3)
+        for distance in (1.0, 1e3, 1e5):
+            c, att, r2 = normal(3) * distance, normal((3, 2)), float(rng.uniform(0.5, 3.0))
+
+            def far(c=c, att=att, r2=r2):
+                d = cga.decode_opns_round(cga.opns_round(c, EuclideanQuadraticSpace.euclidean(3).subspace(att), r2))
+                # the coordinates of the blade grow like distance², which limits the digits of the radius
+                return {"center": d.center / distance, "squared_radius": d.squared_radius / distance}
+            add("cga.far_round", {"layout": layout, "c": c, "att": att, "r2": r2, "distance": distance}, far)
+
+    # ---- full multivectors
+    metrics = [np.eye(3), np.diag([1.0, 1, -1]), np.diag([1.0, 1, 1, 0]), np.diag([1.0, 1, 1, 1, -1]),
+               np.array([[2.0, 0.3, 0.1], [0.3, 1.0, -0.4], [0.1, -0.4, -1.5]])]
+    for metric in metrics:
+        ga, n = algebra.GeometricAlgebra.from_metric(metric), len(metric)
+        size = 1 << n
+        for _ in range(trials):
+            a, b, u, v = normal(size), normal(size), normal(n), normal(n)
+
+            def products(a=a, b=b):
+                A, B = algebra.Multivector(ga, a), algebra.Multivector(ga, b)
+                r = {name: getattr(A, name)(B).to_array(n) for name in
+                     ("gp", "op", "lcp", "rcp", "fdp", "hip", "cp", "acp", "egp", "elcp", "ercp", "efdp", "ehip", "ecp", "eacp")}
+                r |= {"sp": A.sp(B), "esp": A.esp(B), "norm_squared": A.norm_squared(), "enorm": A.enorm(),
+                      "involution": A.grade_involution().to_array(n), "conjugate": A.clifford_conjugate().to_array(n),
+                      "even": A.even_part().to_array(n), "grade2": A.grade(2).to_array(n), "edual": A.edual(n).to_array(n),
+                      "dual": run(lambda: A.dual(n).to_array(n)), "undual": run(lambda: A.undual(n).to_array(n)),
+                      "inverse": run(lambda: A.inverse().to_array(n)), "power": (A * A * A).to_array(n)}
+                return r
+            add("algebra.products", {"metric": metric, "a": a, "b": b}, products)
+            c = normal((n, n)) * 0.5
+            c = c - c.T
+            matrix, x = normal((n, n)), normal(size)
+
+            def functions(c=c, u=u, v=v, matrix=matrix, x=x):
+                B, X = ga.bivector(c), algebra.Multivector(ga, x)
+                U, V = ga.vector(*u), ga.vector(*v)
+                f = algebra.Outermorphism(ga, matrix)
+                r = {"exp": B.exp().to_array(n), "sin": B.sin().to_array(n), "cosh": B.cosh().to_array(n),
+                     "sandwich": algebra.Versor(U * V)(X).to_array(n),
+                     "reflect": algebra.Reflector(U)(X).to_array(n), "project": algebra.BladeSubspace(U ^ V).project(X).to_array(n),
+                     "outermorphism": f(X).to_array(n), "determinant": f.determinant(n), "compound": f.compound_matrix(2, n),
+                     "left_matrix": U.left_product_matrix("gp", n), "right_matrix": U.right_product_matrix("lcp", n)}
+                return r
+            add("algebra.functions", {"metric": metric, "c": c, "u": u, "v": v, "matrix": matrix, "x": x}, functions)
+
+    ga3, ga4 = algebra.GeometricAlgebra.euclidean(3), algebra.GeometricAlgebra.euclidean(4)
+    for _ in range(trials):
+        frame, target, x, angle = normal((4, 3)), normal((4, 3)), normal(4), float(rng.uniform(-3, 3))
+
+        q, qt = np.linalg.qr(frame)[0], np.linalg.qr(target)[0]
+
+        def frames(frame=frame, target=target, x=x, angle=angle, q=q, qt=qt):
+            F, G = algebra.VectorFrame.from_matrix(ga4, frame), algebra.VectorFrame.from_matrix(ga4, target)
+            gs, X = F.gram_schmidt(), ga4.vector(*x)
+            rotors = algebra.VectorFrame.from_matrix(ga4, q).rotors_to(algebra.VectorFrame.from_matrix(ga4, qt))
+            two = algebra.Rotor.from_two_vectors(ga4.vector(*q[:, 0]), ga4.vector(*q[:, 1]))
+            return {"gram": F.gram_matrix(), "angles": F.euclidean_angles(), "reciprocal": F.reciprocal().to_matrix(4),
+                    "curvatures": gs.curvatures(), "darboux": gs.darboux_bivector().to_skew_matrix(4),
+                    "directions": np.column_stack([d.to_vector(4) for d in gs.directions()]),
+                    "frame_image": rotors.to_matrix(4) @ q, "two_vectors": two.to_matrix(4),
+                    "two_vectors_fixed": algebra.Rotor.from_two_vectors(ga4.vector(*q[:, 0]), ga4.vector(*q[:, 1]), ga4.vector(*q[:, 2])).to_matrix(4),
+                    "givens": algebra.Rotor.givens(ga4, 0, 2, angle).to_matrix(4),
+                    "scaling_rotor": algebra.ScalingRotor.from_vectors_pair(X, G.vectors[0]).to_matrix(4),
+                    "normal": abs(maps.euclidean_unit_normal([ga4.vector(*c) for c in q.T]).to_vector(4))}
+        add("algebra.frames", {"frame": frame, "target": target, "q": q, "qt": qt, "x": x, "angle": angle}, frames)
+        c, d = normal((4, 4)), normal((4, 4))
+        c, d = c - c.T, d - d.T
+
+        def planes(c=c, d=d):
+            B, D = ga4.bivector(c), ga4.bivector(d)
+            sizes = sorted(p.angle if hasattr(p, "angle") else p[-1] for p in bivectors.invariant_planes(B))
+            return {"sizes": sizes, "exp4": bivectors.exp_bivector_4d(B).to_array(4), "index": bivectors.clustering_index(B),
+                    "from_bivector": convert.from_bivector(EuclideanQuadraticSpace.euclidean(4).bivector(c)).to_array(4)}
+        add("algebra.bivectors", {"c": c, "d": d}, planes)
+        pts, r2 = normal((4, 3)), float(rng.uniform(0.5, 2.0))
+
+        def conformal(pts=pts, r2=r2):
+            cs = algebra.ConformalSpace(3)
+            s = cs.sphere(pts[0], r2)
+            through = cs.to_ipns(cs.round_through(*pts))
+            plane = cs.to_ipns(cs.flat_through(*pts[:3]))
+            return {"point": cs.point(pts[0]).to_array(5), "sphere": s.to_array(5), "center": cs.center(s), "squared_radius": cs.squared_radius(s),
+                    "through_center": cs.center(through), "through_radius": cs.squared_radius(through),
+                    "plane_distance": abs(cs.distance_from_origin(plane)), "distance": cs.squared_distance(cs.point(pts[0]), cs.point(pts[1]))}
+        add("algebra.conformal", {"pts": pts, "r2": r2}, conformal)
+
+    # ---- named bases
+    for n in (5, 6):
+        x, vector = normal(1 << n) * (rng.random(1 << n) < 0.2), normal(n)
+
+        def text(x=x, n=n):
+            r = {}
+            for name, s in (("cga", QuadraticSpaceBasisSpecs.cga(n)), ("orthogonal", QuadraticSpaceBasisSpecs.cga(n, orthogonal=True)), ("vga", QuadraticSpaceBasisSpecs.vga(n))):
+                m = algebra.GeometricAlgebra.euclidean(n).multivector(np.round(x, 3))
+                r[name] = {"text": s.to_text(m, 1e-12), "latex": s.to_latex(m, 1e-12)}
+            return r
+        add("specs.text", {"n": n, "x": np.round(x, 3)}, text)
+
+    # ---- maps of R^n
+    for n in (2, 3, 4, 6):
+        for _ in range(trials):
+            a, b, x, m, t = normal(n), normal(n), normal(n), normal((n, n)), float(rng.uniform(0, 1))
+            q, _ = np.linalg.qr(m)
+            f1, f2 = np.linalg.qr(normal((n, n - 1)))[0], np.linalg.qr(normal((n, n - 1)))[0]
+
+            def directed(a=a, b=b, x=x, m=m, q=q, t=t, f1=f1, f2=f2):
+                r = linalg.PlanarRotation.from_spanning_vectors(a, b)
+                return {"angle": linalg.angle_between(a, b), "rotation": r.to_matrix(), "apply": r.with_angle(1.2).apply(x), "project": r.project(x),
+                        "reflections": r.reflections().to_matrix(), "scaling": linalg.DirectionalScaling(a, 2.5).to_matrix(),
+                        "scalings": linalg.MapSequence.scalings(m).to_matrix(), "symmetric": linalg.MapSequence.scalings(m + m.T).to_matrix(),
+                        "angles": sorted(p.angle for p in linalg.OrthogonalMatrixDecomposition(q).planes),
+                        "reflection_count": len(linalg.MapSequence.reflections(q)), "swaps": bool(linalg.MapSequence.orthogonal(q).swaps_handedness),
+                        "frame": linalg.interpolate_orthonormal_frames(f1, f2, t)}
+            add("linalg.maps", {"a": a, "b": b, "x": x, "m": m, "q": q, "t": t, "f1": f1, "f2": f2}, directed)
+
+    # ---- quaternions and dual quaternions
+    def dq(q):
+        return [q.real.to_array(), q.dual.to_array()]
+    for _ in range(2 * trials):
+        a1, a2, v, t1, t2, p = (normal(3) for _ in range(6))
+        h1, h2, t = float(rng.uniform(-6, 6)), float(rng.uniform(-3, 3)), float(rng.uniform(0, 1))
+
+        def quaternion(a1=a1, a2=a2, v=v, h1=h1, h2=h2, t=t):
+            q, r = linalg.Quaternion.from_axis_angle(a1, h1), linalg.Quaternion.from_axis_angle(a2, h2)
+            angle, axis = q.angle_and_axis()
+            return {"q": q.to_array(), "matrix": q.to_matrix(), "product": (q * r).to_array(), "inverse": (q * 1.7).inverse().to_array(), "rotate": q.rotate(v),
+                    "angle": angle, "axis": axis, "vector": q.to_rotation_vector(), "from_vector": linalg.Quaternion.from_rotation_vector(v).to_array(),
+                    "from_matrix": linalg.Quaternion.from_matrix(q.to_matrix()).to_array(), "between": linalg.Quaternion.between(a1, a2).to_array(),
+                    "lerp": q.lerp(r, t).to_array(), "slerp": q.slerp(r, t).to_array(), "ypr": linalg.Quaternion.from_yaw_pitch_roll(h1, h2, t).to_array(),
+                    "multivector": q.to_multivector(ga3).to_array(3),
+                    "cga_rotation": CanonicalCGaGeometricSpace.create(3).euclidean_rotation_from_quaternion_3d(q).get_isometry_matrix()}
+        add("linalg.quaternions", {"a1": a1, "a2": a2, "v": v, "h1": h1, "h2": h2, "t": t}, quaternion)
+
+        def dual(a1=a1, a2=a2, v=v, t1=t1, t2=t2, p=p, h1=h1, h2=h2, t=t):
+            m, k = linalg.DualQuaternion.motion(t1, linalg.Quaternion.from_axis_angle(a1, h1)), linalg.DualQuaternion.screw(a2, h2, 0.3, t2)
+            s = m.screw_parameters()
+            line, plane, point = linalg.DualQuaternion.line_through(p, v), linalg.DualQuaternion.plane(a1, h2), linalg.DualQuaternion.point(t2, 1.5)
+            line2 = linalg.DualQuaternion.line_through(t1, t2)
+            return {"motion": dq(m), "screw": dq(k), "matrix": m.to_matrix(), "log": dq(m.log()), "power": dq(m.power(t)), "sclerp": dq(m.sclerp(k, t)),
+                    "lerp": dq(m.lerp(k, t)), "inverse": dq(m.inverse()), "point": m.transform_points(p), "from_matrix": dq(linalg.DualQuaternion.from_matrix(m.to_matrix())),
+                    "parameters": [s.axis, [s.angle, s.pitch, s.distance], s.point], "line": dq(m.transform_line(line)), "plane": dq(m.transform_plane(plane)),
+                    "weighted_point": dq(m.transform_point(point)), "reflect_point": dq(plane.reflect_point(point)), "reflect_line": dq(plane.reflect_line(line)),
+                    "reflect_plane": dq(plane.reflect_plane(linalg.DualQuaternion.plane(a2, 0.4))),
+                    "join": dq(quat.join_line_point(line, point)), "meet_planes": dq(quat.meet_planes(plane, linalg.DualQuaternion.plane(a2, 0.4))),
+                    "meet": quat.meet_line_plane(line, plane).position(), "perpendicular": dq(quat.perpendicular_line(point, plane)),
+                    "perpendicular_plane": dq(quat.perpendicular_plane(point, line)), "closest": quat.closest_point_to_origin(line).position(),
+                    "distances": [quat.distance_point_line(point, line), quat.distance_point_plane(point, plane), quat.distance_line_line(line, line2), quat.distance_line_line(line, line)]}
+        add("linalg.dual_quaternions", {"a1": a1, "a2": a2, "v": v, "t1": t1, "t2": t2, "p": p, "h1": h1, "h2": h2, "t": t}, dual)
+
+    # ---- symmetry operators
+    for n in (3, 4, 5):
+        for _ in range(trials):
+            a, z, d = normal((2 * n, 2 * n)), cnormal(n), normal((4, 4))
+            named = {"cyclic": groups.cyclic_phase_shift(n), "cyclic_quarter": groups.cyclic_phase_shift_with_quarter_turn(n),
+                     "cyclic_conjugation": groups.cyclic_phase_shift_with_quarter_turn_and_conjugation(n), "quarter": groups.quarter_turn(n),
+                     "conjugation": groups.phasor_conjugation(n), "torus": groups.tops_torus(n), "rotations": groups.special_orthogonal(2 * n),
+                     "dihedral": dihedral.dihedral_phase_shift(n), "dihedral_quarter": dihedral.dihedral_phase_shift_with_quarter_turn(n),
+                     "twisted": groups.twisted_time_shift(n, 1), "lifted": groups.channel_and_time(groups.cyclic_channel_shift(n), 2)}
+
+            def averages(a=a, d=d, named=named, n=n):
+                r = {k: {"name": g.name, "average": g.average(a), "rho": operators.rho(a, g)} for k, g in named.items()}
+                r["su2"] = dual_polarization.special_unitary().average(d)
+                r["u2"] = dual_polarization.unitary().average(d)
+                r["quaternion"] = dual_polarization.to_quaternion(d)
+                r["nested"] = [getattr(operators.nested_residual(a, named["cyclic"], named["cyclic_quarter"]), k) for k in ("to_small", "to_large", "between")]
+                r["blocks"] = dihedral.transfer_blocks(named["dihedral"].average(a), n, 2)
+                c = passivity.certify_passivity(a, named["cyclic"])
+                r["certificate"] = [c.margin, c.residual, c.frobenius_residual]
+                r["rho_j"] = operators.rho_j(a, groups.quarter_turn_matrix(n))
+                return r
+            add("symmetry.groups", {"n": n, "a": a, "d": d}, averages)
+
+            def phasors(z=z, n=n):
+                p = polarization.polarization(z)
+                return {"sequences": transforms.SequenceTransform(n).analyze(z), "clarke": transforms.ClarkeTransform(n).analyze(z),
+                        "sparse": transforms.SparseSequenceRealization(n).analyze(z), "labels": [transforms.SequenceTransform.label(n, k).value for k in range(n)],
+                        "plus": p.plus.phasor, "minus": p.minus.phasor, "axes": [p.semi_major, p.semi_minor], "energy": p.energy,
+                        "semi_axes": list(time_frequency.semi_axes(z)), "point": p.plus.evaluate(0.7),
+                        "circulant": operators.CirculantOperator(z).eigenvalues, "stability": passivity.BalancedStability(z).margin,
+                        "abscissa": passivity.BalancedStability(z).spectral_abscissa(np.diag(z) * 0.1)}
+            add("symmetry.phasors", {"n": n, "z": z}, phasors)
+    for period, n in ((8, 3), (9, 4), (12, 2)):
+        for _ in range(trials):
+            x, kernel, z, ka, kb = normal((period, n)), normal((n, period)), cnormal(period, 1), cnormal(period), cnormal(period)
+            window = np.abs(normal(4)) + 0.1
+            t = float(rng.uniform(0, 1))
+
+            def signals(x=x, kernel=kernel, z=z, ka=ka, kb=kb, window=window, t=t, period=period, n=n):
+                fixed, adaptive = (symmetry.PolarizedHarmonicSpectrum.analyze(x, m) for m in polarization.PlaneMode)
+                conv, frame = operators.ConvolutionOperator.from_circulant_kernel(kernel), operators.RotatingFrameOperator(2, ka, kb)
+                h, structure = steered.SteeredConvolution(x[::-1]), transforms.DftCartanStructure(period)
+                surface = passivity.symmetrize_surface(conv.transfer_surface() + 0.1j)
+                stft = time_frequency.ChannelUniformAnalysis.stft(window, 2, period)
+                return {"joint": transforms.joint_dft(x), "analytic_map": transforms.analytic_map(x), "phasor": transforms.phasor(x, 1), "analytic": time_frequency.analytic_signal(x),
+                        "hilbert": operators.hilbert(x), "hilbert_matrix": operators.hilbert_matrix(period), "convolution": conv.apply(x), "surface": conv.transfer_surface(),
+                        "frame": frame.apply(z), "frame_matrix": frame.to_real_matrix(), "frame_margin": frame.min_augmented_hermitian_eigenvalue(), "pair_rho": frame.pair_rho(3),
+                        "steered": h.apply(x), "linear_part": h.linear_part(x), "nonlinear_part": h.nonlinear_part(x), "wiener": h.wiener_kernel(),
+                        "sizes": [c.size for c in fixed.components], "harmonics": [c.harmonic for c in fixed.components], "adaptive": [c.size for c in adaptive.components],
+                        "energy": fixed.energy, "surface_operator": passivity.operator_from_surface(surface), "fractional": structure.fractional_power(t),
+                        "multiplicities": list(structure.multiplicities), "logarithm": structure.logarithm, "stft": stft.apply(x),
+                        "bounds": list(time_frequency.circular_stft_frame_bounds(window, 2, period)),
+                        "components": time_frequency.instantaneous_symmetrical_components(time_frequency.analytic_signal(x))}
+            add("symmetry.signals", {"x": x, "kernel": kernel, "z": z[:, 0], "ka": ka, "kb": kb, "window": window, "t": t}, signals)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--nugapy", required=True, help="path that contains the `nuga` package (NuGApy/src)")
@@ -416,6 +661,7 @@ def main():
     for spec in space_specs(rng, args.trials):
         cases.extend(cases_for_space(spec, rng, args.trials))
     cases.extend(extended_cases(rng, args.trials))
+    cases.extend(operator_cases(rng, args.trials))
     doc = {"nugapy_version": nuga.__version__, "numpy": np.__version__, "seed": args.seed, "cases": cases}
     with open(args.out, "w") as fh:
         json.dump(doc, fh, allow_nan=False)

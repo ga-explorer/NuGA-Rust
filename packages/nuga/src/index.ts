@@ -21,7 +21,13 @@
  *   packed as one N×n row-major array — e.g. a Three.js `BufferAttribute.array` when n = 3 —
  *   and transform all of them in a single WebAssembly call.
  * - Objects hold WebAssembly memory. It is released automatically when they are garbage
- *   collected; call `dispose()` to release it immediately in hot loops.
+ *   collected; call `dispose()` to release it immediately in hot loops. {@link Quaternion} and
+ *   {@link DualQuaternion} are plain values and need no release.
+ *
+ * Besides subspaces, bivectors and similitudes ({@link Space}) and conformal and projective geometry
+ * ({@link Cga}, {@link Pga}) the package has full multivectors ({@link GeometricAlgebra}), quaternions and
+ * matrix factorizations ({@link MapSequence}), vector signals ({@link Signals}) and symmetry-equivariant
+ * operators ({@link SymmetryGroup}, {@link Symmetry}).
  */
 import init, * as W from "../wasm/nuga_wasm.js";
 
@@ -330,7 +336,10 @@ export class Space extends Handle<W.WSpace> {
   identity(scalingFactor = 1): Similitude {
     return new Similitude(this.raw.identitySimilitude(scalingFactor));
   }
-  /** Factor a metric isometry matrix into reflections. */
+  /**
+   * Factor a metric isometry matrix into the smallest number of reflections. This is at most the dimension, except for a
+   * translation along a null direction in the signature (1, 1, 1), which needs four.
+   */
   similitudeFromIsometryMatrix(isometry: MatrixLike, scalingFactor = 1): Similitude {
     return new Similitude(this.raw.similitudeFromIsometryMatrix(sq(isometry, this.dimensions), scalingFactor));
   }
@@ -357,6 +366,20 @@ export class Space extends Handle<W.WSpace> {
     const out = [];
     for (let i = 0; i < flat.length; i += 3) out.push({ re: flat[i] as number, im: flat[i + 1] as number, subspace: new Subspace(flat[i + 2] as W.WSubspace) });
     return out;
+  }
+  /** Reciprocal frame of the columns of an n×k matrix: its columns r_i satisfy r_i · a_j = δ_ij. */
+  reciprocalFrame(frame: MatrixLike): Matrix {
+    const F = Matrix.from(frame);
+    return mat(this.raw.reciprocalFrame(F.data, F.cols), this.dimensions, F.cols);
+  }
+  /** Whether a linear map preserves the metric. */
+  isIsometry(m: MatrixLike): boolean {
+    return this.raw.isIsometry(sq(m, this.dimensions));
+  }
+  /** Whether a linear map multiplies the metric by a constant σ, and that constant (the squared scale). */
+  similarityRatio(m: MatrixLike): { isSimilarity: boolean; squaredScale: number } {
+    const [yes, squaredScale] = this.raw.similarityRatio(sq(m, this.dimensions));
+    return { isSimilarity: yes !== 0, squaredScale };
   }
   /** Metric rotation best aligning frame A to frame B (both n×k, columns = vectors). */
   optimalFrameRotation(a: MatrixLike, b: MatrixLike): Matrix {
@@ -958,9 +981,104 @@ export class AffineSubspace extends Handle<W.WAffine> {
   }
 }
 
-// ------------------------------------------------------------------------------------------
-// Dense Clifford algebra and basis converters
-/** Multivector of Cl(p, q, r): 2^n coefficients, blade e_I at index bitmask(I). */
+// ==========================================================================================
+// Full multivectors (Rust module `nuga::algebra`, NuGApy `nuga.algebra`)
+// ==========================================================================================
+/** Terms of a multivector: `[basis vector indices (0-based), coefficient]`. */
+export type BladeTerms = [number[], number][];
+
+const packTerms = (terms: Record<string, number> | BladeTerms): Float64Array => {
+  const entries: BladeTerms = Array.isArray(terms) ? terms : Object.entries(terms).map(([k, c]) => [k === "" ? [] : k.split(",").map(Number), c]);
+  return Float64Array.from(entries.flatMap(([idx, c]) => [idx.length, ...idx, c]));
+};
+const unpackTerms = (f: Float64Array): BladeTerms => {
+  const out: BladeTerms = [];
+  for (let i = 0; i < f.length; i += f[i] + 2) out.push([Array.from(f.subarray(i + 1, i + 1 + f[i])), f[i + 1 + f[i]]]);
+  return out;
+};
+const packVectors = (vectors: VectorLike[]): [Float64Array, number] => {
+  if (vectors.some((v) => v.length !== vectors[0].length)) throw new Error("The vectors must have equal lengths.");
+  const M = Matrix.from(vectors.map((v) => Array.from(v)));
+  return [M.data, M.cols];
+};
+
+/** Bilinear products of {@link Multivector.product}. */
+export type ProductName = "gp" | "op" | "lcp" | "rcp" | "sp" | "fdp" | "hip";
+
+/**
+ * A geometric algebra whose elements are full multivectors. The metric is a fixed quadratic form, or
+ * open-dimensional: a multivector then may use any basis vector up to e₁₂₈. Only nonzero terms are stored.
+ */
+export class GeometricAlgebra extends Handle<W.WAlgebra> {
+  /** Open-dimensional algebra: the first `q` basis vectors square to −1, the next `r` to 0, all others to +1. */
+  static open(q = 0, r = 0): GeometricAlgebra {
+    return new GeometricAlgebra(W.WAlgebra.open(q, r));
+  }
+  /** Cl(p, q, r): p basis vectors square to +1, then q to −1, then r to 0. */
+  static fromSignature(p: number, q = 0, r = 0): GeometricAlgebra {
+    return new GeometricAlgebra(W.WAlgebra.fromSignature(p, q, r));
+  }
+  /** The algebra of any symmetric metric matrix. */
+  static fromMetric(metric: MatrixLike): GeometricAlgebra {
+    const M = Matrix.from(metric);
+    return new GeometricAlgebra(W.WAlgebra.fromMetric(M.data, M.rows));
+  }
+  /** The algebra with the metric of a {@link Space}. */
+  static fromSpace(space: Space): GeometricAlgebra {
+    return new GeometricAlgebra(W.WAlgebra.fromSpace(space.raw));
+  }
+  /** Number of basis vectors; `undefined` for an open-dimensional algebra. */
+  get dimension(): number | undefined {
+    return this.raw.dimension();
+  }
+  /** True when the basis vectors are mutually orthogonal. */
+  get isOrthogonal(): boolean {
+    return this.raw.isOrthogonal();
+  }
+  /** Multivector of dense coefficients, blade e_I at index bitmask(I). */
+  multivector(coefficients: VectorLike): Multivector {
+    return new Multivector(this.raw.multivector(f64(coefficients)));
+  }
+  /** Multivector of its nonzero terms, e.g. `{ "": 1, "0,2": -3 }` for 1 − 3 e₁∧e₃. */
+  fromTerms(terms: Record<string, number> | BladeTerms): Multivector {
+    return new Multivector(this.raw.fromTerms(packTerms(terms)));
+  }
+  scalar(value: number): Multivector {
+    return new Multivector(this.raw.scalar(value));
+  }
+  vector(coordinates: VectorLike): Multivector {
+    return new Multivector(this.raw.vector(f64(coordinates)));
+  }
+  /** `value` e_{i₁} ∧ … ∧ e_{i_k}; a permutation of the indices changes the sign. */
+  blade(indices: number[], value = 1): Multivector {
+    return new Multivector(this.raw.bladeTerm(Uint32Array.from(indices) as never, value));
+  }
+  /** Bivector Σ_{i<j} B_ij e_i ∧ e_j of a skew matrix. */
+  bivector(matrix: MatrixLike): Multivector {
+    const M = Matrix.from(matrix);
+    return new Multivector(this.raw.bivector(M.data, M.rows));
+  }
+  /** Unit pseudoscalar of the first `n` basis vectors (all of them when omitted). */
+  pseudoscalar(n?: number): Multivector {
+    return new Multivector(this.raw.pseudoscalar(n));
+  }
+  /** v₁ ∧ v₂ ∧ … of vectors of equal length. */
+  outerProduct(...vectors: VectorLike[]): Multivector {
+    return new Multivector(this.raw.outerProductOfVectors(...packVectors(vectors)));
+  }
+  /** v₁ v₂ … of vectors of equal length: a versor when no factor is null. */
+  geometricProduct(...vectors: VectorLike[]): Multivector {
+    return new Multivector(this.raw.geometricProductOfVectors(...packVectors(vectors)));
+  }
+  randomMultivector(seed: number, n?: number): Multivector {
+    return new Multivector(this.raw.randomMultivector(BigInt(seed), n));
+  }
+  randomBlade(grade: number, seed: number, n?: number): Multivector {
+    return new Multivector(this.raw.randomBlade(BigInt(seed), grade, n));
+  }
+}
+
+/** Full multivector: a sum of terms of any grade. Create one with {@link GeometricAlgebra} or from the library's other objects. */
 export class Multivector extends Handle<W.WMultivector> {
   static fromCoefficients(signature: [number, number, number?], coefficients: VectorLike): Multivector {
     const [p, q, r = 0] = signature;
@@ -970,8 +1088,66 @@ export class Multivector extends Handle<W.WMultivector> {
     const [p, q, r = 0] = signature;
     return new Multivector(W.WMultivector.vector(p, q, r, f64(coordinates)));
   }
+  /** The weighted blade of a subspace. */
+  static fromSubspace(s: Subspace): Multivector {
+    return new Multivector(W.WMultivector.fromSubspace(s.raw));
+  }
+  static fromBivector(b: Bivector): Multivector {
+    return new Multivector(W.WMultivector.fromBivector(b.raw));
+  }
+  /** The product of the normals of a similitude; the scaling factor is not included. */
+  static fromSimilitude(s: Similitude): Multivector {
+    return new Multivector(W.WMultivector.fromSimilitude(s.raw));
+  }
+  algebra(): GeometricAlgebra {
+    return new GeometricAlgebra(this.raw.algebra());
+  }
+  /** All 2ⁿ coefficients, blade e_I at index bitmask(I). Fails for an open-dimensional algebra; use {@link toArray}. */
   get coefficients(): Float64Array {
-    return Float64Array.from(this.raw.coefficients());
+    return this.raw.coefficients();
+  }
+  /** The 2ⁿ coefficients on the first `n` basis vectors. */
+  toArray(n?: number): Float64Array {
+    return this.raw.toArray(n);
+  }
+  /** The stored terms. */
+  get terms(): BladeTerms {
+    return unpackTerms(this.raw.terms());
+  }
+  get scalarPart(): number {
+    return this.raw.scalarPart();
+  }
+  /** Coordinates of the grade-1 part. */
+  vectorPart(n?: number): Float64Array {
+    return this.raw.vectorPart(n);
+  }
+  /** Skew matrix B of a bivector Σ_{i<j} B_ij e_i ∧ e_j. */
+  toSkewMatrix(n?: number): Matrix {
+    const data = this.raw.toSkewMatrix(n);
+    const size = Math.round(Math.sqrt(data.length));
+    return mat(data, size, size);
+  }
+  /** Grades with a coefficient larger than `tolerance`. */
+  grades(tolerance = 0): number[] {
+    return Array.from(this.raw.grades(tolerance));
+  }
+  grade(k: number): Multivector {
+    return new Multivector(this.raw.grade(k));
+  }
+  evenPart(): Multivector {
+    return new Multivector(this.raw.evenPart());
+  }
+  oddPart(): Multivector {
+    return new Multivector(this.raw.oddPart());
+  }
+  add(o: Multivector): Multivector {
+    return new Multivector(this.raw.add(o.raw));
+  }
+  subtract(o: Multivector): Multivector {
+    return new Multivector(this.raw.subtract(o.raw));
+  }
+  times(s: number): Multivector {
+    return new Multivector(this.raw.times(s));
   }
   /** Geometric product. */
   gp(o: Multivector): Multivector {
@@ -981,29 +1157,546 @@ export class Multivector extends Handle<W.WMultivector> {
   op(o: Multivector): Multivector {
     return new Multivector(this.raw.op(o.raw));
   }
+  /** Left contraction. */
   lc(o: Multivector): Multivector {
     return new Multivector(this.raw.lc(o.raw));
   }
+  /** Right contraction. */
   rc(o: Multivector): Multivector {
     return new Multivector(this.raw.rc(o.raw));
   }
-  reverse(): Multivector {
-    return new Multivector(this.raw.reverse());
+  /** Any product by name; `euclidean` replaces the metric by the Euclidean one. */
+  product(name: ProductName, o: Multivector, euclidean = false): Multivector {
+    return new Multivector(this.raw.product(name, o.raw, euclidean));
   }
-  inverse(): Multivector {
-    return new Multivector(this.raw.inverse());
+  /** ½(ab − ba). */
+  commutator(o: Multivector): Multivector {
+    return new Multivector(this.raw.commutator(o.raw));
   }
-  grade(k: number): Multivector {
-    return new Multivector(this.raw.grade(k));
+  /** ½(ab + ba). */
+  antiCommutator(o: Multivector): Multivector {
+    return new Multivector(this.raw.antiCommutator(o.raw));
   }
   scalarProduct(o: Multivector): number {
     return this.raw.scalarProduct(o.raw);
   }
+  reverse(): Multivector {
+    return new Multivector(this.raw.reverse());
+  }
+  gradeInvolution(): Multivector {
+    return new Multivector(this.raw.gradeInvolution());
+  }
+  cliffordConjugate(): Multivector {
+    return new Multivector(this.raw.cliffordConjugate());
+  }
+  /** Inverse for the geometric product. */
+  inverse(): Multivector {
+    return new Multivector(this.raw.inverse());
+  }
+  /** Scalar part of a ã; negative for some elements of an indefinite metric. */
+  normSquared(): number {
+    return this.raw.normSquared();
+  }
+  /** Euclidean norm of the coefficients. */
+  euclideanNorm(): number {
+    return this.raw.enorm();
+  }
+  normalized(): Multivector {
+    return new Multivector(this.raw.normalized());
+  }
+  /** Contraction into the inverse pseudoscalar of the first `n` basis vectors. */
+  dual(n?: number): Multivector {
+    return new Multivector(this.raw.dual(n));
+  }
+  /** Inverse of {@link dual}. */
+  undual(n?: number): Multivector {
+    return new Multivector(this.raw.undual(n));
+  }
+  exp(): Multivector {
+    return new Multivector(this.raw.exp());
+  }
+  dropSmallTerms(tolerance = 1e-12): Multivector {
+    return new Multivector(this.raw.dropSmallTerms(tolerance));
+  }
+  isClose(o: Multivector, rtol = 1e-9, atol = 1e-12): boolean {
+    return this.raw.isClose(o.raw, rtol, atol);
+  }
+  isBlade(tolerance = 1e-10): boolean {
+    return this.raw.isBlade(tolerance);
+  }
+  isVersor(tolerance = 1e-10): boolean {
+    return this.raw.isVersor(tolerance);
+  }
+  /** Orthonormal pairs (u, v) with this Euclidean bivector equal to Σ weight · u ∧ v. */
+  invariantPlanes(): { weight: number; u: Float64Array; v: Float64Array }[] {
+    const f = this.raw.invariantPlanes();
+    const n = this.toSkewMatrix().rows;
+    const out = [];
+    for (let i = 0; i < f.length; i += 2 * n + 1) out.push({ weight: f[i], u: f.slice(i + 1, i + 1 + n), v: f.slice(i + 1 + n, i + 1 + 2 * n) });
+    return out;
+  }
+  /** Orthogonal projection of `x` on this blade. */
+  project(x: Multivector): Multivector {
+    return new Multivector(W.algebraProject(this.raw, x.raw));
+  }
+  /** Reflection v x v⁻¹ of `x` in the line of this vector v. For the hyperplane normal to v use `Versor.from(v).apply(x)`. */
+  reflect(x: Multivector): Multivector {
+    return new Multivector(W.algebraReflect(this.raw, x.raw));
+  }
+  toSubspace(space: Space): Subspace {
+    return new Subspace(this.raw.toSubspace(space.raw));
+  }
+  toBivector(space: Space): Bivector {
+    return new Bivector(this.raw.toBivector(space.raw));
+  }
+  toSimilitude(space: Space, scalingFactor = 1): Similitude {
+    return new Similitude(this.raw.toSimilitude(space.raw, scalingFactor));
+  }
   toString(): string {
     return this.raw.toString();
   }
+  toLatex(): string {
+    return this.raw.toLatex();
+  }
 }
 
+/** A product of non-null vectors, acting as an orthogonal map on the whole algebra. */
+export class Versor extends Handle<W.WVersor> {
+  static from(multivector: Multivector): Versor {
+    return new Versor(W.WVersor.create(multivector.raw));
+  }
+  /** A unit even versor. */
+  static rotor(multivector: Multivector): Versor {
+    return new Versor(W.WVersor.rotor(multivector.raw));
+  }
+  /** The versor of a matrix that preserves the metric. */
+  static fromMatrix(algebra: GeometricAlgebra, matrix: MatrixLike): Versor {
+    const M = Matrix.from(matrix);
+    return new Versor(W.WVersor.fromMatrix(algebra.raw, M.data, M.rows));
+  }
+  /** The rotor exp(B/2): the isometry generated by B, the same map as `bivector.exp()` of a {@link Bivector}. */
+  static fromBivector(bivector: Multivector): Versor {
+    return new Versor(W.WVersor.fromBivector(bivector.raw));
+  }
+  /** Rotation by `angle` in the plane of a 2-blade; for the plane v ∧ u it turns u towards v. */
+  static fromAngle(angle: number, plane: Multivector): Versor {
+    return new Versor(W.WVersor.fromAngle(angle, plane.raw));
+  }
+  /** The shortest rotation that takes the direction of one vector to the other. */
+  static between(source: Multivector, target: Multivector): Versor {
+    return new Versor(W.WVersor.betweenVectors(source.raw, target.raw));
+  }
+  multivector(): Multivector {
+    return new Multivector(this.raw.multivector());
+  }
+  get kind(): "versor" | "scaling-rotor" | "rotor" {
+    return this.raw.kind() as "versor" | "scaling-rotor" | "rotor";
+  }
+  inverse(): Versor {
+    return new Versor(this.raw.inverse());
+  }
+  apply(x: Multivector): Multivector {
+    return new Multivector(this.raw.apply(x.raw));
+  }
+  mapVector(v: VectorLike): Float64Array {
+    return this.raw.mapVector(f64(v));
+  }
+  toMatrix(n?: number): Matrix {
+    const data = this.raw.toMatrix(n);
+    const size = Math.round(Math.sqrt(data.length));
+    return mat(data, size, size);
+  }
+  /** Angle and unit plane of a rotor. */
+  angleAndPlane(): { angle: number; plane: Multivector } {
+    return { angle: this.raw.rotationAngle(), plane: new Multivector(this.raw.rotationPlane()) };
+  }
+}
+
+/** A linear map of vectors extended to all multivectors: f(a ∧ b) = f(a) ∧ f(b). */
+export class Outermorphism extends Handle<W.WOutermorphism> {
+  static fromMatrix(algebra: GeometricAlgebra, matrix: MatrixLike): Outermorphism {
+    const M = Matrix.from(matrix);
+    return new Outermorphism(W.WOutermorphism.create(algebra.raw, M.data, M.rows));
+  }
+  apply(x: Multivector): Multivector {
+    return new Multivector(this.raw.apply(x.raw));
+  }
+  transpose(): Outermorphism {
+    return new Outermorphism(this.raw.transpose());
+  }
+  determinant(n?: number): number {
+    return this.raw.determinant(n);
+  }
+  /** Matrix of the map on the grade-`k` blades (all k×k minors). */
+  compoundMatrix(k: number, n?: number): Matrix {
+    const data = this.raw.compoundMatrix(k, n);
+    const size = Math.round(Math.sqrt(data.length));
+    return mat(data, size, size);
+  }
+}
+
+/** Independent vectors, in order. */
+export class VectorFrame extends Handle<W.WVectorFrame> {
+  private rows = 0;
+  private static wrap(handle: W.WVectorFrame, rows: number): VectorFrame {
+    const f = new VectorFrame(handle);
+    f.rows = rows;
+    return f;
+  }
+  /** The frame of the columns of an n×k matrix. */
+  static fromMatrix(algebra: GeometricAlgebra, matrix: MatrixLike): VectorFrame {
+    const M = Matrix.from(matrix);
+    return VectorFrame.wrap(W.WVectorFrame.fromMatrix(algebra.raw, M.data, M.rows, M.cols), M.rows);
+  }
+  get length(): number {
+    return this.raw.count();
+  }
+  toMatrix(): Matrix {
+    return mat(this.raw.toMatrix(this.rows), this.rows, this.length);
+  }
+  gramMatrix(): Matrix {
+    return mat(this.raw.gramMatrix(), this.length, this.length);
+  }
+  /** Outer product of the vectors. */
+  blade(): Multivector {
+    return new Multivector(this.raw.blade());
+  }
+  reciprocal(): VectorFrame {
+    return VectorFrame.wrap(this.raw.reciprocal(), this.rows);
+  }
+  /** Unit vectors of the Gram–Schmidt process. */
+  gramSchmidt(): VectorFrame {
+    return VectorFrame.wrap(this.raw.gramSchmidt(), this.rows);
+  }
+  /** Curvatures of a curve whose first derivatives are the vectors of this frame. */
+  curvatures(): Float64Array {
+    return this.raw.curvatures();
+  }
+  /** The Darboux bivector of that curve. */
+  darbouxBivector(): Multivector {
+    return new Multivector(this.raw.darbouxBivector());
+  }
+  /** The blades that the Darboux bivector is the sum of. */
+  darbouxBlades(): Multivector[] {
+    return (W.algebraDarbouxBlades(this.raw) as W.WMultivector[]).map((h) => new Multivector(h));
+  }
+}
+
+/**
+ * Conformal space of ℝⁿ in full multivectors, with the basis order (e₋, e₊, e₁, …, e_n). {@link Cga} offers the same
+ * objects as subspaces, with more operations, and orders the basis as (e₁, …, e_n, e₊, e₋).
+ */
+export class ConformalSpace extends Handle<W.WConformalSpace> {
+  static create(n: number): ConformalSpace {
+    return new ConformalSpace(W.WConformalSpace.create(n));
+  }
+  point(position: VectorLike): Multivector {
+    return new Multivector(this.raw.point(f64(position)));
+  }
+  /** IPNS vector of a sphere. */
+  sphere(center: VectorLike, squaredRadius: number): Multivector {
+    return new Multivector(this.raw.sphere(f64(center), squaredRadius));
+  }
+  /** IPNS vector of a hyperplane. */
+  hyperplane(normal: VectorLike, distance: number): Multivector {
+    return new Multivector(this.raw.hyperplane(f64(normal), distance));
+  }
+  /** OPNS blade of the round (point pair, circle, sphere, …) through the points. */
+  roundThrough(...points: VectorLike[]): Multivector {
+    return new Multivector(this.raw.roundThrough(...packVectors(points)));
+  }
+  /** OPNS blade of the flat (line, plane, …) through the points. */
+  flatThrough(...points: VectorLike[]): Multivector {
+    return new Multivector(this.raw.flatThrough(...packVectors(points)));
+  }
+  toOpns(ipns: Multivector): Multivector {
+    return new Multivector(this.raw.toOpns(ipns.raw));
+  }
+  toIpns(opns: Multivector): Multivector {
+    return new Multivector(this.raw.toIpns(opns.raw));
+  }
+  /** Centre of an IPNS sphere, or the position of a point. */
+  center(sphere: Multivector): Float64Array {
+    return this.raw.center(sphere.raw);
+  }
+  squaredRadius(sphere: Multivector): number {
+    return this.raw.squaredRadius(sphere.raw);
+  }
+  normal(hyperplane: Multivector): Float64Array {
+    return this.raw.normal(hyperplane.raw);
+  }
+  distanceFromOrigin(hyperplane: Multivector): number {
+    return this.raw.distanceFromOrigin(hyperplane.raw);
+  }
+  squaredDistance(a: Multivector, b: Multivector): number {
+    return this.raw.squaredDistance(a.raw, b.raw);
+  }
+}
+
+/** The basis and the names in which multivectors of ℝⁿ or of its conformal space are printed. */
+export class BasisSpecs extends Handle<W.WBasisSpecs> {
+  static vga(n: number): BasisSpecs {
+    return new BasisSpecs(W.WBasisSpecs.vga(n));
+  }
+  /**
+   * Conformal space of `n` ≥ 4 dimensions (n − 2 Euclidean ones), shown in the null basis (e_o, …, e_∞), or in
+   * (…, e₊, e₋) when `orthogonal`. For multivectors in the basis order of `Cga.canonical`, not of {@link ConformalSpace}.
+   */
+  static cga(n: number, orthogonal = false): BasisSpecs {
+    return new BasisSpecs(W.WBasisSpecs.cga(n, orthogonal));
+  }
+  /** Coefficients in the display basis; those up to `tolerance` times the largest are left out. */
+  displayTerms(x: Multivector, tolerance = 1e-12): BladeTerms {
+    return unpackTerms(this.raw.displayTerms(x.raw, tolerance));
+  }
+  toText(x: Multivector, tolerance = 1e-12): string {
+    return this.raw.toText(x.raw, tolerance);
+  }
+  toLatex(x: Multivector, tolerance = 1e-12): string {
+    return this.raw.toLatex(x.raw, tolerance);
+  }
+}
+
+// ==========================================================================================
+// Quaternions, dual quaternions and elementary maps (Rust module `nuga::linalg`, NuGApy `nuga.linalg`)
+// ==========================================================================================
+/**
+ * Quaternion w + x i + y j + z k, a plain value without WebAssembly memory.
+ *
+ * A rotation by θ about the unit axis n is cos(θ/2) − sin(θ/2) n, as in NuGA.NET's `LinFloat64Quaternion`. Other
+ * software (Three.js for example) uses + sin(θ/2) n: convert with {@link conjugate}.
+ */
+export class Quaternion {
+  constructor(public readonly w: number, public readonly x: number, public readonly y: number, public readonly z: number) {}
+  static fromArray(v: VectorLike): Quaternion {
+    return new Quaternion(v[0], v[1], v[2], v[3]);
+  }
+  static identity(): Quaternion {
+    return new Quaternion(1, 0, 0, 0);
+  }
+  static fromAxisAngle(axis: VectorLike, angle: number): Quaternion {
+    return Quaternion.fromArray(W.quaternionFromAxisAngle(f64(axis), angle));
+  }
+  static fromMatrix(rotation: MatrixLike): Quaternion {
+    return Quaternion.fromArray(W.quaternionFromMatrix(sq(rotation, 3)));
+  }
+  /** Roll about z first, then pitch about x, then yaw about y. */
+  static fromYawPitchRoll(yaw: number, pitch: number, roll: number): Quaternion {
+    return Quaternion.fromArray(W.quaternionFromYawPitchRoll(yaw, pitch, roll));
+  }
+  /** The shortest rotation from the direction of `source` to that of `target`. */
+  static between(source: VectorLike, target: VectorLike): Quaternion {
+    return Quaternion.fromArray(W.quaternionBetween(f64(source), f64(target)));
+  }
+  toArray(): Float64Array {
+    return Float64Array.of(this.w, this.x, this.y, this.z);
+  }
+  conjugate(): Quaternion {
+    return new Quaternion(this.w, -this.x, -this.y, -this.z);
+  }
+  /** The quaternion product `this · o`. For rotations this applies `this` first; see {@link then}. */
+  multiply(o: Quaternion): Quaternion {
+    return Quaternion.fromArray(W.quaternionMultiply(this.toArray(), o.toArray()));
+  }
+  /** This rotation followed by `next`. */
+  then(next: Quaternion): Quaternion {
+    return this.multiply(next);
+  }
+  inverse(): Quaternion {
+    return Quaternion.fromArray(W.quaternionInverse(this.toArray()));
+  }
+  normalized(): Quaternion {
+    return Quaternion.fromArray(W.quaternionNormalized(this.toArray()));
+  }
+  /** Rotate one 3-vector, or N packed 3-vectors. */
+  rotate(points: VectorLike): Float64Array {
+    return W.quaternionRotate(this.toArray(), f64(points));
+  }
+  toMatrix(): Matrix {
+    return mat(W.quaternionToMatrix(this.toArray()), 3, 3);
+  }
+  angleAndAxis(): { angle: number; axis: Float64Array } {
+    const f = W.quaternionAngleAxis(this.toArray());
+    return { angle: f[0], axis: f.slice(1) };
+  }
+  slerp(o: Quaternion, t: number): Quaternion {
+    return Quaternion.fromArray(W.quaternionSlerp(this.toArray(), o.toArray(), t));
+  }
+}
+
+/**
+ * Dual quaternion `real + ε dual`, a plain value: a rigid motion of space, or a point, a line or a plane.
+ */
+export class DualQuaternion {
+  constructor(public readonly real: Quaternion, public readonly dual: Quaternion) {}
+  /** From eight numbers, real part first. */
+  static fromArray(v: VectorLike): DualQuaternion {
+    return new DualQuaternion(new Quaternion(v[0], v[1], v[2], v[3]), new Quaternion(v[4], v[5], v[6], v[7]));
+  }
+  static point(position: VectorLike): DualQuaternion {
+    return DualQuaternion.fromArray(W.dualQuaternionPoint(f64(position)));
+  }
+  static lineThrough(p: VectorLike, q: VectorLike): DualQuaternion {
+    return DualQuaternion.fromArray(W.dualQuaternionLineThrough(f64(p), f64(q)));
+  }
+  /** The plane {x : n · x + d = 0}. */
+  static plane(normal: VectorLike, d: number): DualQuaternion {
+    return DualQuaternion.fromArray(W.dualQuaternionPlane(f64(normal), d));
+  }
+  /** Rotate, then translate. */
+  static motion(translation: VectorLike, rotation: Quaternion = Quaternion.identity()): DualQuaternion {
+    return DualQuaternion.fromArray(W.dualQuaternionMotion(f64(translation), rotation.toArray()));
+  }
+  /** From a 4×4 rigid motion matrix. */
+  static fromMatrix(m: MatrixLike): DualQuaternion {
+    return DualQuaternion.fromArray(W.dualQuaternionFromMatrix(sq(m, 4)));
+  }
+  /** Rotation about an axis through `point`, with a shift of `pitch · angle` along it. */
+  static screw(axis: VectorLike, angle: number, pitch: number, point: VectorLike): DualQuaternion {
+    return DualQuaternion.fromArray(W.dualQuaternionScrew(f64(axis), angle, pitch, f64(point)));
+  }
+  /** Weighted blend of motions, as used for skinning. */
+  static blend(motions: DualQuaternion[], weights: VectorLike): DualQuaternion {
+    return DualQuaternion.fromArray(W.dualQuaternionBlend(Float64Array.from(motions.flatMap((m) => Array.from(m.toArray()))), f64(weights)));
+  }
+  toArray(): Float64Array {
+    return Float64Array.of(...this.real.toArray(), ...this.dual.toArray());
+  }
+  multiply(o: DualQuaternion): DualQuaternion {
+    return DualQuaternion.fromArray(W.dualQuaternionMultiply(this.toArray(), o.toArray()));
+  }
+  inverse(): DualQuaternion {
+    return DualQuaternion.fromArray(W.dualQuaternionInverse(this.toArray()));
+  }
+  normalized(): DualQuaternion {
+    return DualQuaternion.fromArray(W.dualQuaternionNormalized(this.toArray()));
+  }
+  log(): DualQuaternion {
+    return DualQuaternion.fromArray(W.dualQuaternionLog(this.toArray()));
+  }
+  exp(): DualQuaternion {
+    return DualQuaternion.fromArray(W.dualQuaternionExp(this.toArray()));
+  }
+  /** The fraction `t` of a motion along its screw axis. */
+  power(t: number): DualQuaternion {
+    return DualQuaternion.fromArray(W.dualQuaternionPower(this.toArray(), t));
+  }
+  /** Screw interpolation between two motions. */
+  sclerp(o: DualQuaternion, t: number): DualQuaternion {
+    return DualQuaternion.fromArray(W.dualQuaternionSclerp(this.toArray(), o.toArray(), t));
+  }
+  rotation(): Quaternion {
+    return Quaternion.fromArray(W.dualQuaternionRotation(this.toArray()));
+  }
+  translation(): Float64Array {
+    return W.dualQuaternionTranslation(this.toArray());
+  }
+  /** The 4×4 matrix of a rigid motion. */
+  toMatrix(): Matrix {
+    return mat(W.dualQuaternionToMatrix(this.toArray()), 4, 4);
+  }
+  /** Move one position, or N packed positions. */
+  transformPositions(points: VectorLike): Float64Array {
+    return W.dualQuaternionTransformPositions(this.toArray(), f64(points));
+  }
+  transformLine(line: DualQuaternion): DualQuaternion {
+    return DualQuaternion.fromArray(W.dualQuaternionTransformLine(this.toArray(), line.toArray()));
+  }
+  transformPlane(plane: DualQuaternion): DualQuaternion {
+    return DualQuaternion.fromArray(W.dualQuaternionTransformPlane(this.toArray(), plane.toArray()));
+  }
+  screwParameters(): { axis: Float64Array; angle: number; pitch: number; point: Float64Array; distance: number } {
+    const f = W.dualQuaternionScrewParameters(this.toArray());
+    return { axis: f.slice(0, 3), angle: f[3], pitch: f[4], point: f.slice(5, 8), distance: f[8] };
+  }
+  /** Position of a point. */
+  position(): Float64Array {
+    return W.dualQuaternionPosition(this.toArray());
+  }
+  /** The line in which this plane meets another one. */
+  meetPlane(o: DualQuaternion): DualQuaternion {
+    return DualQuaternion.fromArray(W.dualQuaternionMeetPlanes(this.toArray(), o.toArray()));
+  }
+  /** The point in which this line meets a plane. */
+  meetLineWithPlane(plane: DualQuaternion): DualQuaternion {
+    return DualQuaternion.fromArray(W.dualQuaternionMeetLinePlane(this.toArray(), plane.toArray()));
+  }
+  /** The plane that contains this line and a point. */
+  joinLineWithPoint(point: DualQuaternion): DualQuaternion {
+    return DualQuaternion.fromArray(W.dualQuaternionJoinLinePoint(this.toArray(), point.toArray()));
+  }
+  /** Distance between flats; `kind` says what this object and `o` are. */
+  distanceTo(o: DualQuaternion, kind: "point-point" | "point-line" | "point-plane" | "line-line"): number {
+    return W.dualQuaternionDistance(kind, this.toArray(), o.toArray());
+  }
+}
+
+/** One factor of a {@link MapSequence}. */
+export type ElementaryMap =
+  | { type: "rotation"; angle: number; u: Float64Array; v: Float64Array }
+  | { type: "scaling"; factor: number; direction: Float64Array };
+
+/** An ordered product of plane rotations and scalings along a direction (−1 is a reflection); the first is applied first. */
+export class MapSequence extends Handle<W.WMapSequence> {
+  /** Factor a rotation matrix into rotations in mutually orthogonal planes. */
+  static rotations(matrix: MatrixLike, tolerance?: number): MapSequence {
+    return MapSequence.factor("rotations", matrix, tolerance);
+  }
+  /** Factor an orthogonal matrix into plane rotations and at most one reflection. */
+  static orthogonal(matrix: MatrixLike, tolerance?: number): MapSequence {
+    return MapSequence.factor("orthogonal", matrix, tolerance);
+  }
+  /** Factor an orthogonal matrix into reflections. */
+  static reflections(matrix: MatrixLike, tolerance?: number): MapSequence {
+    return MapSequence.factor("reflections", matrix, tolerance);
+  }
+  /** Factor a matrix into directional scalings. */
+  static scalings(matrix: MatrixLike): MapSequence {
+    return MapSequence.factor("scalings", matrix);
+  }
+  private static factor(kind: string, matrix: MatrixLike, tolerance?: number): MapSequence {
+    const M = Matrix.from(matrix);
+    return new MapSequence(W.WMapSequence.factor(kind, M.data, M.rows, tolerance));
+  }
+  get dimension(): number {
+    return this.raw.dimension();
+  }
+  get length(): number {
+    return this.raw.count();
+  }
+  maps(): ElementaryMap[] {
+    const n = this.dimension;
+    return Array.from({ length: this.length }, (_, i) => {
+      const f = this.raw.item(i);
+      return f[0] === 0
+        ? { type: "rotation", angle: f[1], u: f.slice(2, 2 + n), v: f.slice(2 + n) }
+        : { type: "scaling", factor: f[1], direction: f.slice(2) };
+    });
+  }
+  toMatrix(): Matrix {
+    return mat(this.raw.toMatrix(), this.dimension, this.dimension);
+  }
+  inverse(): MapSequence {
+    return new MapSequence(this.raw.inverse());
+  }
+  /** The same map with every rotation written as two reflections. */
+  toReflections(): MapSequence {
+    return new MapSequence(this.raw.toReflections());
+  }
+  /** The same orthogonal map with the fewest planes: at most n/2 rotations and one reflection. */
+  reduced(): MapSequence {
+    return new MapSequence(this.raw.reduced());
+  }
+}
+
+/** The frame a fraction `t` of the way between two orthonormal frames (n×k), along the shortest rotation. */
+export function interpolateOrthonormalFrames(a: MatrixLike, b: MatrixLike, t: number): Matrix {
+  const A = Matrix.from(a);
+  return mat(W.interpolateOrthonormalFrames(A.data, Matrix.from(b).data, A.rows, A.cols, t), A.rows, A.cols);
+}
+
+// ------------------------------------------------------------------------------------------
+// Basis converters
 /** Witt (null) basis ↔ orthonormal metric basis for signature (p, q). */
 export class WittConverter extends Handle<W.WWittConverter> {
   static create(p: number, q: number): WittConverter {
@@ -1188,5 +1881,245 @@ export const Signals = {
   /** Dalal's sandwich transform (5.1) in the plane j = u ∧ w (`plane` = [u, w], 2n values): W×n vectors. */
   sandwichFourierTransform(x: VectorLike, n: number, dt: number, t0: number, plane: VectorLike, omegas: VectorLike): Float64Array {
     return W.signalsSandwichFourierTransform(f64(x), n, dt, t0, f64(plane), f64(omegas));
+  },
+};
+
+// ==========================================================================================
+// Symmetry-equivariant operators (Rust module `nuga::symmetry`, NuGApy `nuga.symmetry`)
+// ==========================================================================================
+/** Complex data: `re` and `im` are rows×cols, row-major. */
+export interface ComplexArray {
+  re: Float64Array;
+  im: Float64Array;
+  rows: number;
+  cols: number;
+}
+export type ComplexLike = { re: VectorLike; im: VectorLike };
+
+const plainComplex = (w: W.WComplexArray): ComplexArray => {
+  const { re, im, rows, cols } = takeComplex(w);
+  return { re, im, rows, cols };
+};
+
+/** Groups of {@link SymmetryGroup.named}; the argument is the number of phases, channels, planes or modes. */
+export type SymmetryGroupName =
+  | "cyclic-channel-shift"
+  | "cyclic-phase-shift"
+  | "quarter-turn"
+  | "phasor-conjugation"
+  | "cyclic-phase-shift-with-quarter-turn"
+  | "cyclic-phase-shift-with-quarter-turn-and-conjugation"
+  | "special-orthogonal"
+  | "tops-torus"
+  | "dihedral"
+  | "dihedral-phase-shift"
+  | "dihedral-phase-shift-with-quarter-turn"
+  | "special-unitary"
+  | "unitary";
+
+/**
+ * A compact group of real orthogonal matrices. Its average projects any operator on the operators that commute with
+ * the group, and {@link rho} measures how far an operator is from that class.
+ */
+export class SymmetryGroup extends Handle<W.WSymmetryGroup> {
+  static named(name: SymmetryGroupName, n: number): SymmetryGroup {
+    return new SymmetryGroup(W.WSymmetryGroup.named(name, n));
+  }
+  /** The finite group generated by orthogonal matrices. */
+  static finite(name: string, generators: MatrixLike[]): SymmetryGroup {
+    const items = generators.map(Matrix.from);
+    return new SymmetryGroup(W.WSymmetryGroup.finite(name, Float64Array.from(items.flatMap((m) => Array.from(m.data))), items[0]?.rows ?? 0));
+  }
+  /** This channel symmetry on signals of `period` samples, together with the time shifts when `timeShifts` is true. */
+  onSignals(period: number, timeShifts = true): SymmetryGroup {
+    return new SymmetryGroup(this.raw.onSignals(period, timeShifts));
+  }
+  get name(): string {
+    return this.raw.name();
+  }
+  /** Size of the matrices that the group acts on. */
+  get dimension(): number {
+    return this.raw.dimension();
+  }
+  /** Orthogonal projection of an operator on the commuting operators. */
+  average(a: MatrixLike): Matrix {
+    return mat(this.raw.average(Matrix.from(a).data), this.dimension, this.dimension);
+  }
+  /** Relative distance ‖A − average(A)‖ / ‖A‖ from the commuting operators: 0 inside the class, at most 1. */
+  rho(a: MatrixLike): number {
+    return this.raw.rho(Matrix.from(a).data);
+  }
+  /** Orthonormal basis of the commuting operators. */
+  commutantBasis(): Matrix[] {
+    const d = this.dimension;
+    const f = this.raw.commutantBasis();
+    return Array.from({ length: f.length / (d * d) }, (_, i) => mat(f.slice(i * d * d, (i + 1) * d * d), d, d));
+  }
+  commutantDimension(): number {
+    return this.raw.commutantDimension();
+  }
+  /** Schur type of an irreducible representation. */
+  irreducibleType(): "real" | "complex" | "quaternionic" {
+    return this.raw.irreducibleType() as "real" | "complex" | "quaternionic";
+  }
+  /** Lower bound of the smallest eigenvalue of ½(A + Aᵀ) from the group average of A. */
+  certifyPassivity(a: MatrixLike): PassivityCertificate {
+    const [margin, residual, frobeniusResidual, lowerBound] = this.raw.certifyPassivity(Matrix.from(a).data);
+    return { margin, residual, frobeniusResidual, lowerBound, certified: lowerBound > 0 };
+  }
+}
+
+/** Result of {@link SymmetryGroup.certifyPassivity}. */
+export interface PassivityCertificate {
+  margin: number;
+  residual: number;
+  frobeniusResidual: number;
+  lowerBound: number;
+  certified: boolean;
+}
+
+/** Split of an oscillation Re(z e^{jθ}) into two circular motions of opposite sense. */
+export interface Polarization {
+  semiMajor: number;
+  semiMinor: number;
+  energy: number;
+  isLinear: boolean;
+  /** Norm of the part of z outside the given plane. */
+  outOfPlaneResidual: number;
+  /** Radii of the two circles. */
+  plusRadius: number;
+  minusRadius: number;
+  plus: ComplexArray;
+  minus: ComplexArray;
+}
+
+/** One circle or line of a {@link HarmonicSpectrum}. */
+export interface HarmonicComponent {
+  harmonic: number;
+  /** Channel sequence index; `null` in a signal-adaptive spectrum. */
+  piece: number | null;
+  /** Circle radius, or half the length of a line. */
+  size: number;
+  kind: "circle" | "line";
+  /** Sense of rotation of a circle, 0 for a line. */
+  sense: 1 | -1 | 0;
+  phasor: ComplexArray;
+}
+
+/** A real periodic signal of several channels as a sum of circles and lines. */
+export class HarmonicSpectrum extends Handle<W.WHarmonicSpectrum> {
+  /**
+   * @param x T×n samples (rows = time)
+   * @param plane `"symmetry"` uses the fixed planes of the channel sequences, `"signal"` the plane of each harmonic
+   */
+  static analyze(x: MatrixLike, plane: "symmetry" | "signal" = "symmetry"): HarmonicSpectrum {
+    const X = Matrix.from(x);
+    const s = new HarmonicSpectrum(W.WHarmonicSpectrum.analyze(X.data, X.rows, X.cols, plane === "signal"));
+    s.shape = [X.rows, X.cols];
+    return s;
+  }
+  private shape: [number, number] = [0, 0];
+  components(): HarmonicComponent[] {
+    return Array.from({ length: this.raw.count() }, (_, i) => {
+      const [harmonic, piece, size, sense] = this.raw.component(i);
+      return { harmonic, piece: piece < 0 ? null : piece, size, kind: sense === 0 ? "line" : "circle", sense: sense as 1 | -1 | 0, phasor: plainComplex(this.raw.phasor(i)) };
+    });
+  }
+  /** The signal (T×n) from its components. */
+  reconstruct(): Matrix {
+    return mat(this.raw.reconstruct(), ...this.shape);
+  }
+  /** Equal to the sum of squares of the signal. */
+  energy(): number {
+    return this.raw.energy();
+  }
+}
+
+/** The linear time-periodic operator w = A∗z + e^{j2ω₀t} B∗conj(z), such as different gains on the d and q axes. */
+export class RotatingFrameOperator extends Handle<W.WRotatingFrameOperator> {
+  static fromDqGains(period: number, baseBin: number, dGain: number, qGain: number): RotatingFrameOperator {
+    return new RotatingFrameOperator(W.WRotatingFrameOperator.fromDqGains(period, baseBin, dGain, qGain));
+  }
+  /** From the multipliers A(ν) and B(ν) in the rotating frame. */
+  static fromMultipliers(baseBin: number, a: ComplexLike, b: ComplexLike): RotatingFrameOperator {
+    return new RotatingFrameOperator(W.WRotatingFrameOperator.fromMultipliers(baseBin, f64(a.re), f64(a.im), f64(b.re), f64(b.im)));
+  }
+  /** Apply to T×columns complex samples. */
+  apply(z: ComplexLike, columns = 1): ComplexArray {
+    return plainComplex(this.raw.apply(f64(z.re), f64(z.im), columns));
+  }
+  /** Conjugate-linear share |B|/√(|A|² + |B|²) of the mirror pair through a bin. */
+  pairRho(bin: number): number {
+    return this.raw.pairRho(bin);
+  }
+  /** The bin 2ω₀ − m that bin m is coupled to. */
+  mirrorBin(bin: number): number {
+    return this.raw.mirrorBin(bin);
+  }
+  /** Smallest eigenvalue of the Hermitian part; the operator is passive when it is not negative. */
+  passivityMargin(): number {
+    return this.raw.passivityMargin();
+  }
+}
+
+/** Transforms and operators of multichannel signals. A real signal is a T×n matrix (rows = time, columns = channels). */
+export const Symmetry = {
+  /** Symmetrical components q = Sₙᴴ u of n phase phasors. */
+  sequenceAnalysis(u: ComplexLike): ComplexArray {
+    return plainComplex(W.symmetrySequenceAnalysis(f64(u.re), f64(u.im)));
+  },
+  /** Inverse of {@link Symmetry.sequenceAnalysis}. */
+  sequenceSynthesis(q: ComplexLike): ComplexArray {
+    return plainComplex(W.symmetrySequenceSynthesis(f64(q.re), f64(q.im)));
+  },
+  /** Sequence × harmonic spectrum (n×T) of a real signal. */
+  jointDft(x: MatrixLike): ComplexArray {
+    const X = Matrix.from(x);
+    return plainComplex(W.symmetryJointDft(X.data, X.rows, X.cols));
+  },
+  /** Inverse of {@link Symmetry.jointDft}. */
+  inverseJointDft(s: ComplexArray): Matrix {
+    return mat(W.symmetryInverseJointDft(s.re, s.im, s.rows, s.cols), s.cols, s.rows);
+  },
+  /** Periodic Hilbert transform of every channel. */
+  hilbert(x: MatrixLike): Matrix {
+    const X = Matrix.from(x);
+    return mat(W.symmetryHilbert(X.data, X.rows, X.cols), X.rows, X.cols);
+  },
+  /** x + jHx of every channel. */
+  analyticSignal(x: MatrixLike): ComplexArray {
+    const X = Matrix.from(x);
+    return plainComplex(W.symmetryAnalyticSignal(X.data, X.rows, X.cols));
+  },
+  /** Fractional power Fᵗ of the n-point unitary DFT matrix. */
+  fractionalDft(n: number, t: number, alternativeBranch = false): ComplexArray {
+    return plainComplex(W.symmetryFractionalDft(n, t, alternativeBranch));
+  },
+  /** Short-time DFT of every channel; row = frame · window length + bin. */
+  stft(x: MatrixLike, window: VectorLike, hop: number, circular = true): ComplexArray {
+    const X = Matrix.from(x);
+    return plainComplex(W.symmetryStft(X.data, X.rows, X.cols, f64(window), hop, circular));
+  },
+  /** Circular components and ellipse of a complex amplitude, in the plane (p, q) or in its own plane. */
+  polarization(z: ComplexLike, plane?: [VectorLike, VectorLike]): Polarization {
+    const w = W.WPolarization.create(f64(z.re), f64(z.im), plane && f64(plane[0]), plane && f64(plane[1]));
+    const [plusRadius, minusRadius] = w.radii();
+    const out = {
+      semiMajor: w.semiMajor(), semiMinor: w.semiMinor(), energy: w.energy(), isLinear: w.isLinear(), outOfPlaneResidual: w.outOfPlaneResidual(),
+      plusRadius, minusRadius, plus: plainComplex(w.phasor(true)), minus: plainComplex(w.phasor(false)),
+    };
+    w.free();
+    return out;
+  },
+  /** Convolution whose kernel is turned by the direction of each input sample, or its linear or nonlinear part. */
+  steeredConvolution(kernel: MatrixLike, x: MatrixLike, part: "all" | "linear" | "nonlinear" = "all"): Matrix {
+    const X = Matrix.from(x);
+    return mat(W.symmetrySteeredConvolution(Matrix.from(kernel).data, X.data, X.rows, X.cols, part), X.rows, X.cols);
+  },
+  /** ρ of a 2n×2n phasor operator for every group of the cyclic symmetry ladder. */
+  classify(a: MatrixLike): { name: string; classDimension: number; rho: number }[] {
+    const A = Matrix.from(a);
+    const f = W.symmetryClassify(A.data, A.rows / 2);
+    return W.symmetryRungNames(A.rows / 2).map((name, i) => ({ name, classDimension: f[2 * i], rho: f[2 * i + 1] }));
   },
 };

@@ -39,7 +39,7 @@ impl Tolerances {
     }
 }
 
-/// Port of `nuga/_clifford_tolerances.py`.
+/// Tolerances of the quadratic forms of `nuga/algebra`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CliffordTolerances {
     pub zero: f64,

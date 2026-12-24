@@ -17,9 +17,13 @@ pub mod subspaces;
 pub mod bivectors;
 pub mod similitudes;
 pub mod converters;
+pub mod algebra;
+#[allow(deprecated)]
 pub mod clifford;
 pub mod geometry;
+pub mod linalg;
 pub mod signals;
+pub mod symmetry;
 
 pub use bivectors::Bivector;
 pub use similitudes::Similitude;

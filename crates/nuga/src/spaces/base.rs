@@ -4,6 +4,7 @@
 use super::{Kind, Space};
 use crate::bivectors::{plane_exponential::{PlaneExponential, PlaneExponentialKind}, Bivector};
 use crate::error::{runtime_err, value_err, warn, NugaError, Result};
+use crate::kernels::orthogonal::{log_of_plane_isometry, log_of_small_isometry};
 use crate::kernels::{linalg as la, reflections, utils as U};
 use crate::mat::{self, Mat, Vector};
 use crate::rng::Rng;
@@ -689,8 +690,16 @@ impl Space {
                 if !c.is_pseudo_euclidean {
                     return self.log_of_radical_fixing_isometry(rotor);
                 }
-                let l = log_of_metric_orthogonal(rotor)?;
                 let eta = &c.eta;
+                let mut l = None;
+                if eta.iter().all(|&x| x != 0.0) {
+                    let skew = Mat::from_fn(dim, dim, |i, j| 0.5 * (rotor[(i, j)] - eta[i] * eta[j] * rotor[(j, i)]));
+                    l = log_of_small_isometry(&skew, rotor).or_else(|| log_of_plane_isometry(&skew, rotor));
+                }
+                let l = match l {
+                    Some(l) => l,
+                    None => log_of_metric_orthogonal(rotor)?,
+                };
                 let mut projected = Mat::zeros(dim, dim);
                 for j in 0..dim {
                     let ej = eta[j];
@@ -719,7 +728,26 @@ impl Space {
 
     // ============================================================ frames
     pub fn get_reciprocal_frame(&self, f: &Mat) -> Result<Mat> {
-        Ok(f * la::symmetric_pseudo_inverse(&self.get_metric_gram_matrix(f)?, self.tolerances().rank))
+        let gram = self.get_metric_gram_matrix(f)?;
+        let rank = self.tolerances().rank;
+        let product = |q: &Mat| self.inverse_gram_product(q);
+        let metric_product: Option<&dyn Fn(&Mat) -> Option<Mat>> =
+            if self.is_grassmann() || self.is_euclidean() { None } else { Some(&product) };
+        if let Some(x) = la::reciprocal_frame(f, rank, metric_product) {
+            return Ok(x);
+        }
+        Ok(f * la::symmetric_pseudo_inverse(&gram, rank))
+    }
+    /// `Q (QᵀMQ)⁻¹` for orthonormal Q, or `None` if the Gram matrix is singular to tolerance.
+    fn inverse_gram_product(&self, q: &Mat) -> Option<Mat> {
+        let (lam, v) = mat::eigh(&U::symmetrize(&self.get_metric_gram_matrix(q).ok()?));
+        let largest = lam.iter().fold(0.0, |m: f64, x| m.max(x.abs()));
+        let threshold = self.tolerances().rank * self.metric_entry_scale().max(largest);
+        if !lam.iter().all(|x| x.abs() > threshold) {
+            return None;
+        }
+        let inverse = Vector::from_iterator(lam.len(), lam.iter().map(|x| 1.0 / x));
+        Some(mat::scale_cols(&(q * &v), &inverse) * v.transpose())
     }
 
     pub fn validate_frame_pair(&self, a: &Mat, b: &Mat) -> Result<()> {
@@ -1092,7 +1120,9 @@ impl Space {
             Kind::Canonical(c) => c.eta.iter().copied().collect(),
             _ => vec![1.0; self.dimensions()],
         };
-        let refl = reflections::factorize_isometry_into_reflections(isometry, &eta, self.dimensions())?;
+        // The similitude constructor of a canonical space rejects normals that are null to its tolerance.
+        let null_tolerance = if matches!(self.kind(), Kind::Canonical(_)) { self.tolerances().zero } else { 0.0 };
+        let refl = reflections::factorize_isometry_into_reflections(isometry, &eta, self.dimensions(), null_tolerance)?;
         if refl.is_empty() {
             return self.identity_similitude(scale);
         }
@@ -1107,6 +1137,7 @@ impl Space {
         self.similitude(&self.map_column_vectors_from_base_space(normals), canon.scaling_factor())
     }
 
+    /// Similitude `s·A` of a metric isometry A, with the smallest number of reflections (see `kernels::reflections`).
     pub fn similitude_from_isometry_matrix(&self, a: &Mat, scaling_factor: f64) -> Result<Similitude> {
         let n = self.dimensions();
         if a.shape() != (n, n) {

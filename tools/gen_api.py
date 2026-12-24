@@ -15,7 +15,7 @@ while i < len(lines):
         text = " ".join(re.sub(r"^/?\*+/?", "", b).strip() for b in buf).replace("*/", "").strip()
         doc = None if "@internal" in text else text
         i += 1; continue
-    m = re.match(r"export (?:abstract )?class (\w+)", s)
+    m = re.match(r"export (?:abstract )?class (\w+)", s) or re.match(r"export const (\w+) = \{$", s)
     if m:
         cls = {"kind": "class", "name": m.group(1), "doc": doc or "", "members": []}; out.append(cls); doc = None
     elif re.match(r"export (function|type|interface) ", s):

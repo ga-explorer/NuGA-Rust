@@ -194,6 +194,52 @@ pub fn svd_thin(a: &Mat) -> Svd {
     svd_raw(a)
 }
 
+/// Thin SVD of a square matrix with an error of a few rounding errors of its norm.
+///
+/// The SVD of nalgebra can lose half of the digits, also for matrices of size 2 or 3. Its right singular vectors are only the
+/// start here: one-sided Jacobi rotations then make the columns of `a V` orthogonal. The columns of u that belong to a zero
+/// singular value are zero.
+pub fn svd_accurate(a: &Mat) -> Svd {
+    let n = a.ncols();
+    let mut v = svd_raw(a).vt.transpose();
+    let mut w = a * &v;
+    let negligible = f64::EPSILON * w.norm();
+    for _ in 0..30 {
+        let mut rotated = false;
+        for i in 0..n {
+            for j in (i + 1)..n {
+                let (p, q, r) = (w.column(i).norm_squared(), w.column(j).norm_squared(), w.column(i).dot(&w.column(j)));
+                if r.abs() <= 4.0 * f64::EPSILON * (p * q).sqrt() || p.min(q).sqrt() <= negligible {
+                    continue;
+                }
+                rotated = true;
+                let zeta = (q - p) / (2.0 * r);
+                let t = 1.0f64.copysign(zeta) / (zeta.abs() + zeta.hypot(1.0));
+                let c = 1.0 / t.hypot(1.0);
+                let s = c * t;
+                for m in [&mut w, &mut v] {
+                    for k in 0..m.nrows() {
+                        let (x, y) = (m[(k, i)], m[(k, j)]);
+                        m[(k, i)] = c * x - s * y;
+                        m[(k, j)] = s * x + c * y;
+                    }
+                }
+            }
+        }
+        if !rotated {
+            break;
+        }
+    }
+    let norms: Vec<f64> = w.column_iter().map(|c| c.norm()).collect();
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_by(|&i, &j| norms[j].total_cmp(&norms[i]));
+    Svd {
+        u: Mat::from_fn(a.nrows(), n, |i, j| if norms[order[j]] > 0.0 { w[(i, order[j])] / norms[order[j]] } else { 0.0 }),
+        s: order.iter().map(|&j| norms[j]).collect(),
+        vt: Mat::from_fn(n, n, |i, j| v[(j, order[i])]),
+    }
+}
+
 /// Completes an orthonormal n x r frame to an n x n orthogonal matrix (first r columns kept).
 pub fn complete_orthonormal(frame: &Mat) -> Mat {
     let n = frame.nrows();

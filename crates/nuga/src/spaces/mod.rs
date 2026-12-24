@@ -10,10 +10,12 @@
 //! | `SylvesterQuadraticSpace.sylvester(M)` | `Space::sylvester_from_metric(&m)` |
 //! | `WittQuadraticSpace.witt(p, q)` | `Space::witt(p, q)` |
 pub mod base;
+pub mod basis_specs;
 pub mod factories;
 pub mod spectral;
 
 use crate::error::{value_err, Result};
+use crate::kernels::determinants::DeterminantData;
 use crate::kernels::utils as U;
 use crate::mat::{self, Mat, Vector};
 use crate::tolerances::Tolerances;
@@ -580,40 +582,16 @@ impl Space {
     pub fn get_metric_matrix_inverse(&self) -> Mat {
         self.0.metric_inv.clone()
     }
-    /// (sign, log|det|, value) of the metric matrix.
-    pub fn metric_matrix_determinant(&self) -> (i32, f64, f64) {
+    /// Determinant of the metric matrix, as a mantissa and an exponent.
+    pub fn metric_matrix_determinant(&self) -> DeterminantData {
         match &self.0.kind {
-            Kind::Grassmann | Kind::Euclidean => (1, 0.0, 1.0),
+            Kind::Grassmann | Kind::Euclidean => DeterminantData::ONE,
             Kind::Canonical(c) => {
                 let z = self.0.tol.zero;
-                let mut sign = 1;
-                let mut log_abs = 0.0;
-                for &d in c.eta.iter() {
-                    if d.abs() <= z {
-                        return (0, f64::NEG_INFINITY, 0.0);
-                    }
-                    if d < 0.0 {
-                        sign = -sign;
-                    }
-                    log_abs += d.abs().ln();
-                }
-                (sign, log_abs, sign as f64 * log_abs.exp())
+                DeterminantData::from_product(c.eta.iter().map(|&d| if d.abs() <= z { 0.0 } else { d }))
             }
-            Kind::Sylvester(s) => {
-                let (sign, log_abs, _) = s.base.metric_matrix_determinant();
-                if sign == 0 {
-                    return (0, f64::NEG_INFINITY, 0.0);
-                }
-                let la = log_abs + s.s.iter().map(|x| x.ln()).sum::<f64>();
-                (sign, la, sign as f64 * la.exp())
-            }
-            Kind::Witt(w) => {
-                if w.q % 2 == 0 {
-                    (1, 0.0, 1.0)
-                } else {
-                    (-1, 0.0, -1.0)
-                }
-            }
+            Kind::Sylvester(s) => s.base.metric_matrix_determinant().times(DeterminantData::from_product(s.s.iter().copied())),
+            Kind::Witt(w) => DeterminantData::new(if w.q % 2 == 0 { 1.0 } else { -1.0 }),
         }
     }
     pub fn metric_entry_scale(&self) -> f64 {
@@ -921,7 +899,7 @@ impl Space {
                 }
             }
             _ => {
-                let (_, _, value) = self.metric_matrix_determinant();
+                let value = self.metric_matrix_determinant().value();
                 let det_inverse = if value != 0.0 { 1.0 / value } else { f64::INFINITY };
                 if U::reverse_is_negative_of_grade(n) {
                     -det_inverse

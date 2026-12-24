@@ -1,4 +1,5 @@
 //! Port of `nuga/kernels/linalg.py`.
+use super::determinants::{frexp, ldexp};
 use crate::error::{value_err, Result};
 use crate::mat::{self, Mat, Vector};
 use crate::rng::Rng;
@@ -79,41 +80,7 @@ pub fn exp_of_skew_symmetric(a: &Mat) -> Result<Mat> {
     Ok(exp_matrix_from_skew_planes(&skew_planes(&k, None)?, k.nrows()))
 }
 
-pub fn log_of_orthogonal(r: &Mat) -> Result<Mat> {
-    let n = r.nrows();
-    if n == 0 {
-        return Ok(Mat::zeros(0, 0));
-    }
-    let (t, q) = real_schur(r)?;
-    let mut log_t = Mat::zeros(n, n);
-    let mut minus_one = Vec::new();
-    let mut i = 0;
-    while i < n {
-        if i + 1 < n && t[(i + 1, i)] != 0.0 {
-            let c = 0.5 * (t[(i, i)] + t[(i + 1, i + 1)]);
-            let s = 0.5 * (t[(i + 1, i)] - t[(i, i + 1)]);
-            let theta = s.atan2(c);
-            log_t[(i + 1, i)] = theta;
-            log_t[(i, i + 1)] = -theta;
-            i += 2;
-        } else {
-            if t[(i, i)] < 0.0 {
-                minus_one.push(i);
-            }
-            i += 1;
-        }
-    }
-    if minus_one.len() % 2 == 1 {
-        return value_err("Matrix has an odd number of -1 eigenvalues: not in SO(n), no real logarithm.");
-    }
-    for pair in minus_one.chunks(2) {
-        let (a, b) = (pair[0], pair[1]);
-        log_t[(b, a)] = std::f64::consts::PI;
-        log_t[(a, b)] = -std::f64::consts::PI;
-    }
-    let out = &q * log_t * q.transpose();
-    Ok(enforce_skew_symmetry(&out))
-}
+pub use super::orthogonal::log_of_orthogonal;
 
 pub fn symmetric_pseudo_inverse(g: &Mat, rank_tolerance: f64) -> Mat {
     let g = (g + g.transpose()) * 0.5;
@@ -151,19 +118,139 @@ pub fn orthonormal_frame(a: &Mat, rank_tolerance: Option<f64>) -> Mat {
     svd.u.columns(0, rank).into_owned()
 }
 
-pub fn optimal_euclidean_frame_isometry(frame_a: &Mat, frame_b: &Mat) -> Mat {
-    let svd = mat::svd_full(&(frame_b * frame_a.transpose()));
-    &svd.u * &svd.vt
+/// Newton refinement of a Procrustes solution for frames with small residuals.
+///
+/// The SVD of the cross-covariance `B Aᵀ` loses accuracy in proportion to the square of the condition number of the
+/// frame. A Newton step uses only the residual `E = B - R A` and removes that error: with `A = P Σ Kᵀ` the correction is
+/// `exp(Ω) R`, where in the basis `R P` the skew matrix Ω has the entries `(F_ij σ_j - σ_i F_ji) / (σ_i² + σ_j²)` with
+/// `F = (R P)ᵀ E K`. Frames with large residuals are returned unchanged.
+fn refine_frame_isometry(isometry: Mat, frame_a: &Mat, frame_b: &Mat) -> Mat {
+    let n = frame_a.nrows();
+    if frame_a.ncols() == 0 {
+        return isometry;
+    }
+    let svd = mat::svd_full(frame_a);
+    let s0 = svd.s.first().copied().unwrap_or(0.0);
+    let rank = svd.s.iter().filter(|&&x| x > 1e-12 * s0).count();
+    if rank == 0 {
+        return isometry;
+    }
+    let p = &svd.u;
+    let sigma: Vec<f64> = (0..n).map(|i| if i < rank { svd.s[i] } else { 0.0 }).collect();
+    let k = svd.vt.rows(0, rank).transpose();
+    let mut result = isometry;
+    for _ in 0..2 {
+        let basis = &result * p;
+        let mut f = Mat::zeros(n, n);
+        f.columns_mut(0, rank).copy_from(&(basis.transpose() * ((frame_b - &result * frame_a) * &k)));
+        // Valid only while the residual is small against the length of the frame in each direction.
+        if !(0..rank).all(|j| f.column(j).norm() <= 1e-3 * sigma[j]) {
+            return result;
+        }
+        let omega = Mat::from_fn(n, n, |i, j| {
+            let total = sigma[i] * sigma[i] + sigma[j] * sigma[j];
+            if total > 0.0 {
+                (f[(i, j)] * sigma[j] - f[(j, i)] * sigma[i]) / total
+            } else {
+                0.0
+            }
+        });
+        if !mat::all_finite(&omega) {
+            return result;
+        }
+        let updated = (&basis + &basis * (&omega + &omega * &omega * 0.5)) * p.transpose();
+        // One step back to the nearest orthogonal matrix.
+        result = &updated + &updated * (mat::eye(n) - updated.transpose() * &updated) * 0.5;
+        if mat::max_abs(&omega) <= 1e-9 {
+            break;
+        }
+    }
+    result
 }
 
-pub fn optimal_euclidean_frame_rotation(frame_a: &Mat, frame_b: &Mat) -> Mat {
-    let svd = mat::svd_full(&(frame_b * frame_a.transpose()));
-    let n = svd.u.nrows();
-    let mut d = Vector::from_element(n, 1.0);
-    if mat::det(&(&svd.u * &svd.vt)) < 0.0 {
-        d[n - 1] = -1.0;
+/// One step of inverse iteration, `v ← (AᵀA)⁻¹ v`, for the last right singular vector of `a`.
+///
+/// The SVD finds this vector with an absolute error, which can hide its small components if the columns of A have very
+/// different lengths. The triangular solves with `A = QR` keep them.
+pub fn refine_smallest_singular_vector(a: &Mat, v: &Vector) -> Vector {
+    let k = a.ncols();
+    if a.nrows() < k {
+        return v.clone();
     }
-    mat::scale_cols(&svd.u, &d) * &svd.vt
+    let (_, r) = mat::qr(a);
+    if (0..k).any(|i| r[(i, i)] == 0.0) {
+        return v.clone();
+    }
+    let x = r.transpose().solve_lower_triangular(v).and_then(|y| r.solve_upper_triangular(&y));
+    let Some(mut x) = x else { return v.clone() };
+    let mut norm = x.norm();
+    if !(norm > 0.0) || !norm.is_finite() {
+        let m = mat::vmax_abs(&x);
+        if !(m > 0.0) || !m.is_finite() {
+            return v.clone();
+        }
+        x /= m;
+        norm = x.norm();
+    }
+    x / norm
+}
+
+/// Orthogonal `R` minimising `||R A - B||_F` (orthogonal Procrustes).
+pub fn optimal_euclidean_frame_isometry(frame_a: &Mat, frame_b: &Mat) -> Mat {
+    let svd = mat::svd_full(&(frame_b * frame_a.transpose()));
+    refine_frame_isometry(&svd.u * &svd.vt, frame_a, frame_b)
+}
+
+/// Rotation `R` in SO(n) minimising `||R A - B||_F` (Kabsch).
+pub fn optimal_euclidean_frame_rotation(frame_a: &Mat, frame_b: &Mat) -> Mat {
+    let mut svd = mat::svd_full(&(frame_b * frame_a.transpose()));
+    let r = &svd.u * &svd.vt;
+    if mat::det(&r) < 0.0 {
+        // Not the unconstrained minimum, so the refinement does not apply to it.
+        let n = svd.u.ncols();
+        svd.u.column_mut(n - 1).neg_mut();
+        return &svd.u * &svd.vt;
+    }
+    refine_frame_isometry(r, frame_a, frame_b)
+}
+
+/// `X` with `Xᵀ M F = I` in span(F), or `None` when the frame is not independent enough.
+///
+/// `F = Q R` gives `X = L R⁻ᵀ` with `L = Q (QᵀMQ)⁻¹`, which `inverse_gram_product` computes (`L = Q` for M = I). The Gram
+/// matrix of F itself would square its condition number.
+pub fn reciprocal_frame(frame: &Mat, rank_tolerance: f64, inverse_gram_product: Option<&dyn Fn(&Mat) -> Option<Mat>>) -> Option<Mat> {
+    let (n, k) = frame.shape();
+    if k > n {
+        return None;
+    }
+    if k == 0 {
+        return Some(frame.clone());
+    }
+    let mut scaled = frame.clone();
+    let mut exponents = Vec::with_capacity(k);
+    for mut c in scaled.column_iter_mut() {
+        let norm = c.norm();
+        if !(norm > 0.0) || !norm.is_finite() {
+            return None;
+        }
+        let e = frexp(norm).1;
+        c.apply(|x| *x = ldexp(*x, -e));
+        exponents.push(e);
+    }
+    let (q, r) = mat::qr(&scaled);
+    if !(0..k).all(|i| r[(i, i)].abs() > rank_tolerance) {
+        return None;
+    }
+    let left = match inverse_gram_product {
+        None => q,
+        Some(f) => f(&q)?,
+    };
+    // X Rᵀ = L, so R Xᵀ = Lᵀ.
+    let mut x = r.solve_upper_triangular(&left.transpose())?.transpose();
+    for (mut c, e) in x.column_iter_mut().zip(exponents) {
+        c.apply(|x| *x = ldexp(*x, -e));
+    }
+    Some(x)
 }
 
 pub fn align_orthonormal_frame(source: &Mat, target: &Mat, zero_tolerance: f64) -> Result<(Mat, Mat)> {
@@ -304,16 +391,24 @@ pub fn optimal_euclidean_subspace_rotation(qa: &Mat, qb: &Mat) -> Mat {
     r
 }
 
+/// The rotation `R` that minimises `Σ wᵢ |R aᵢ - bᵢ|²`.
 pub fn optimal_euclidean_frame_rotation_weighted(fa: &Mat, fb: &Mat, weights: Option<&Vector>) -> Mat {
     match weights {
-        Some(w) => optimal_euclidean_frame_rotation(&mat::scale_cols(fa, w), &mat::scale_cols(fb, w)),
+        Some(w) => {
+            let w = w.map(f64::sqrt);
+            optimal_euclidean_frame_rotation(&mat::scale_cols(fa, &w), &mat::scale_cols(fb, &w))
+        }
         None => optimal_euclidean_frame_rotation(fa, fb),
     }
 }
 
+/// The isometry `R` that minimises `Σ wᵢ |R aᵢ - bᵢ|²`.
 pub fn optimal_euclidean_frame_isometry_weighted(fa: &Mat, fb: &Mat, weights: Option<&Vector>) -> Mat {
     match weights {
-        Some(w) => optimal_euclidean_frame_isometry(&mat::scale_cols(fa, w), &mat::scale_cols(fb, w)),
+        Some(w) => {
+            let w = w.map(f64::sqrt);
+            optimal_euclidean_frame_isometry(&mat::scale_cols(fa, &w), &mat::scale_cols(fb, &w))
+        }
         None => optimal_euclidean_frame_isometry(fa, fb),
     }
 }

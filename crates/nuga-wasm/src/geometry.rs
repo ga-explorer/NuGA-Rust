@@ -1,6 +1,5 @@
-//! WASM bindings for geometry (CGA, PGA, affine), Clifford multivectors and converters.
+//! WASM bindings for geometry (CGA, PGA, affine) and basis converters.
 use js_sys::Float64Array;
-use nuga::clifford::{Multivector, QuadraticForm};
 use nuga::converters::witt_metric::WittMetricConverter;
 use nuga::geometry::{
     AffineSubspace, CGaBladeComponents, CGaBladeKind, CGaGeometricSpace, CanonicalCGaGeometricSpace, PGaGeometricSpace, PolarAngle,
@@ -349,58 +348,6 @@ impl WAffine {
     #[wasm_bindgen(js_name = distanceToPoint)]
     pub fn distance_to_point(&self, p: &[f64]) -> JsResult<f64> {
         self.inner.distance_to_point(&vecn(p)).map_err(je)
-    }
-}
-
-// =====================================================================================
-/// Dense Clifford algebra Cl(p, q, r) multivector (2^n coefficients, bitmask blade order).
-#[wasm_bindgen]
-pub struct WMultivector {
-    inner: Multivector,
-}
-
-#[wasm_bindgen]
-impl WMultivector {
-    #[wasm_bindgen(js_name = fromCoefficients)]
-    pub fn from_coefficients(p: usize, q: usize, r: usize, coefficients: &[f64]) -> JsResult<WMultivector> {
-        let f = QuadraticForm::from_signature(p, q, r).map_err(je)?;
-        Ok(WMultivector { inner: Multivector::new(&f, coefficients).map_err(je)? })
-    }
-    pub fn vector(p: usize, q: usize, r: usize, coordinates: &[f64]) -> JsResult<WMultivector> {
-        let f = QuadraticForm::from_signature(p, q, r).map_err(je)?;
-        Ok(WMultivector { inner: Multivector::vector(&f, coordinates).map_err(je)? })
-    }
-    pub fn coefficients(&self) -> Vec<f64> {
-        self.inner.coefficients().to_vec()
-    }
-    pub fn gp(&self, o: &WMultivector) -> JsResult<WMultivector> {
-        Ok(WMultivector { inner: self.inner.geometric_product(&o.inner).map_err(je)? })
-    }
-    pub fn op(&self, o: &WMultivector) -> JsResult<WMultivector> {
-        Ok(WMultivector { inner: self.inner.outer_product(&o.inner).map_err(je)? })
-    }
-    pub fn lc(&self, o: &WMultivector) -> JsResult<WMultivector> {
-        Ok(WMultivector { inner: self.inner.left_contraction(&o.inner).map_err(je)? })
-    }
-    pub fn rc(&self, o: &WMultivector) -> JsResult<WMultivector> {
-        Ok(WMultivector { inner: self.inner.right_contraction(&o.inner).map_err(je)? })
-    }
-    pub fn reverse(&self) -> WMultivector {
-        WMultivector { inner: self.inner.reverse() }
-    }
-    pub fn inverse(&self) -> JsResult<WMultivector> {
-        Ok(WMultivector { inner: self.inner.inverse().map_err(je)? })
-    }
-    pub fn grade(&self, k: usize) -> WMultivector {
-        WMultivector { inner: self.inner.grade(k) }
-    }
-    #[wasm_bindgen(js_name = scalarProduct)]
-    pub fn scalar_product(&self, o: &WMultivector) -> JsResult<f64> {
-        self.inner.scalar_product(&o.inner).map_err(je)
-    }
-    #[wasm_bindgen(js_name = toString)]
-    pub fn to_string_js(&self) -> String {
-        self.inner.repr()
     }
 }
 

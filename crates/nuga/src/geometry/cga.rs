@@ -10,12 +10,13 @@ use std::sync::Arc;
 
 use crate::error::{NugaError, Result};
 use crate::kernels::utils::INV_SQRT2;
-use crate::mat::{self, Mat, Vector};
+use crate::mat::{Mat, Vector};
 use crate::spaces::Space;
 use crate::tolerances::Tolerances;
 use crate::{Similitude, Subspace};
 
 use super::cga_components::CGaBladeComponents;
+use super::rounds::{self, NullCoordinates};
 use super::vectors::{DualQuaternion, PolarAngle, Quaternion};
 use super::CGaBladeKind;
 
@@ -451,11 +452,7 @@ impl CGaGeometricSpace {
     }
     /// p ∧ T_p[E].
     pub fn opns_tangent(&self, center: &[f64], attitude: &Subspace, weight: f64) -> Result<Subspace> {
-        self.check_center(center)?;
-        let col0 = Vector::from_vec(self.center_column(center, 0.0));
-        let t = self.translated_columns(center, attitude.basis_matrix());
-        let m = mat::hstack(&[&Mat::from_column_slice(self.dim(), 1, col0.as_slice()), &t], self.dim());
-        self.space().subspace(&m, attitude.weight() * weight, false)
+        self.opns_round(center, attitude, 0.0, weight)
     }
     pub fn opns_real_round(&self, euclidean: &Space, points: &[Vector]) -> Result<Subspace> {
         let (att, center, r) = euclidean.get_subspace_sphere(points)?;
@@ -468,10 +465,44 @@ impl CGaGeometricSpace {
     /// S ∧ T_c[E] with S = e_o + c + ½(|c|² + ρ²) e_∞.
     pub fn opns_round(&self, center: &[f64], attitude: &Subspace, squared_radius: f64, weight: f64) -> Result<Subspace> {
         self.check_center(center)?;
-        let col0 = self.center_column(center, squared_radius);
-        let t = self.translated_columns(center, attitude.basis_matrix());
-        let m = mat::hstack(&[&Mat::from_column_slice(self.dim(), 1, &col0), &t], self.dim());
-        self.space().subspace(&m, weight * attitude.weight(), false)
+        // Euclidean squared norms of the coordinates of e_o and e_∞.
+        let (origin, infinity) = if self.witt() { (1.0, 1.0) } else { (0.5, 2.0) };
+        let (basis, factor) = rounds::create_basis(&Vector::from_column_slice(center), attitude.basis_matrix(), squared_radius, origin, infinity);
+        self.space().subspace(&self.from_null_coordinates(&basis), factor * attitude.weight() * weight, true)
+    }
+    /// Columns `w·e_o + v + s·e_∞` in the coordinates of the model.
+    fn from_null_coordinates(&self, c: &NullCoordinates) -> Mat {
+        let (dim, k) = (self.dim(), c.weights.len());
+        let mut m = Mat::zeros(dim, k);
+        let offset = if self.witt() { EUCLIDEAN_OFFSET } else { 0 };
+        m.rows_mut(offset, dim - 2).copy_from(&c.euclidean);
+        for j in 0..k {
+            let (w, s) = (c.weights[j], c.infinities[j]);
+            if self.witt() {
+                m[(EO_INDEX, j)] = w;
+                m[(NEG_EI_INDEX, j)] = -s;
+            } else {
+                m[(dim - 2, j)] = s - 0.5 * w;
+                m[(dim - 1, j)] = s + 0.5 * w;
+            }
+        }
+        m
+    }
+    fn to_null_coordinates(&self, basis: &Mat) -> NullCoordinates {
+        let (dim, k) = (self.dim(), basis.ncols());
+        let offset = if self.witt() { EUCLIDEAN_OFFSET } else { 0 };
+        let pair = |j: usize| {
+            if self.witt() {
+                return (basis[(EO_INDEX, j)], -basis[(NEG_EI_INDEX, j)]);
+            }
+            let (ep, em) = (basis[(dim - 2, j)], basis[(dim - 1, j)]);
+            (em - ep, 0.5 * (em + ep))
+        };
+        NullCoordinates {
+            euclidean: basis.rows(offset, dim - 2).into_owned(),
+            weights: Vector::from_iterator(k, (0..k).map(|j| pair(j).0)),
+            infinities: Vector::from_iterator(k, (0..k).map(|j| pair(j).1)),
+        }
     }
 
     // ================================================================ IPNS encoders
@@ -1502,8 +1533,16 @@ impl CGaGeometricSpace {
     }
 
     // ================================================================ classification
-    fn is_null_blade(b: &Subspace) -> bool {
-        b.is_null()
+    /// `X² = 0` test that separates tangents from rounds, for a blade with `∞⌋X ≠ 0`.
+    ///
+    /// True if `|ρ²|` is zero within rounding for the size `N = 1 + |c|²` of the blade:
+    /// `|ρ²| <= min(zero·N², geometric·N)`. The rank of the metric Gram matrix is not enough, because its smallest
+    /// eigenvalue is about `ρ²/N²`, below the rank tolerance for a round far from the origin.
+    fn is_null_blade(&self, b: &Subspace) -> bool {
+        let Ok((center, squared_radius)) = self.decode_round(b, false, false) else { return b.is_null() };
+        let size = 1.0 + center.dot(&center);
+        let tol = self.space().tolerances();
+        !(squared_radius.abs() > size * (tol.zero * size).min(tol.geometric))
     }
     pub fn is_direction(&self, b: &Subspace) -> bool {
         self.is_ei_wedge_zero(b) && self.is_ei_contraction_zero(b)
@@ -1512,14 +1551,14 @@ impl CGaGeometricSpace {
         self.is_ei_wedge_zero(b) != self.is_ei_contraction_zero(b)
     }
     pub fn is_tangent(&self, b: &Subspace) -> bool {
-        !self.is_ei_wedge_zero(b) && !self.is_ei_contraction_zero(b) && Self::is_null_blade(b)
+        !self.is_ei_wedge_zero(b) && !self.is_ei_contraction_zero(b) && self.is_null_blade(b)
     }
     pub fn is_point_or_hyper_sphere(&self, b: &Subspace) -> bool {
         let k = b.subspace_dimensions();
         (k == 1 && !self.is_ei_contraction_zero(b)) || (k == self.dim() - 1 && !self.is_ei_wedge_zero(b))
     }
     pub fn is_round(&self, b: &Subspace) -> bool {
-        !self.is_ei_wedge_zero(b) && !self.is_ei_contraction_zero(b) && !Self::is_null_blade(b)
+        !self.is_ei_wedge_zero(b) && !self.is_ei_contraction_zero(b) && !self.is_null_blade(b)
     }
     pub fn is_round_or_tangent(&self, b: &Subspace) -> bool {
         !self.is_ei_wedge_zero(b) && !self.is_ei_contraction_zero(b)
@@ -1593,7 +1632,7 @@ impl CGaGeometricSpace {
         if cz {
             return Err(runtime("Unknown OPNS blade kind: ∞⌋X = 0 but ∞∧X ≠ 0 (this is an IPNS flat)."));
         }
-        Ok(if Self::is_null_blade(b) { CGaBladeKind::Tangent } else { CGaBladeKind::Round })
+        Ok(if self.is_null_blade(b) { CGaBladeKind::Tangent } else { CGaBladeKind::Round })
     }
     pub fn get_ipns_blade_kind(&self, b: &Subspace) -> Result<CGaBladeKind> {
         let (wz, cz) = (self.is_ei_wedge_zero(b), self.is_ei_contraction_zero(b));
@@ -1606,7 +1645,7 @@ impl CGaGeometricSpace {
         if wz {
             return Err(runtime("Unknown IPNS blade kind: ∞∧X = 0 but ∞⌋X ≠ 0 (this is an OPNS flat)."));
         }
-        Ok(if Self::is_null_blade(b) { CGaBladeKind::Tangent } else { CGaBladeKind::Round })
+        Ok(if self.is_null_blade(b) { CGaBladeKind::Tangent } else { CGaBladeKind::Round })
     }
     pub fn get_blade_kind(&self, b: &Subspace) -> CGaBladeKind {
         let (wz, cz) = (self.is_ei_wedge_zero(b), self.is_ei_contraction_zero(b));
@@ -1616,7 +1655,7 @@ impl CGaGeometricSpace {
         if wz != cz {
             return CGaBladeKind::Flat;
         }
-        if Self::is_null_blade(b) { CGaBladeKind::Tangent } else { CGaBladeKind::Round }
+        if self.is_null_blade(b) { CGaBladeKind::Tangent } else { CGaBladeKind::Round }
     }
 }
 
@@ -1701,16 +1740,6 @@ impl CGaGeometricSpace {
     fn ipw(&self) -> f64 {
         self.space().inverse_pseudoscalar_weight()
     }
-    fn center_from_cga_center(&self, cga_center: &Subspace) -> Result<Vector> {
-        let v = cga_center.to_vector()?;
-        if self.witt() {
-            let w = v[EO_INDEX];
-            return Ok(Vector::from_vec(self.euclidean_coordinates(v.as_slice()).iter().map(|x| x / w).collect()));
-        }
-        let w = cga_center.get_cga_vector_eo_scalar()?;
-        let n = v.len() - 2;
-        Ok(Vector::from_iterator(n, v.iter().take(n).map(|x| x / w)))
-    }
     fn n_parity_sign(&self) -> f64 {
         ((self.n_euc() & 2) as f64) - 1.0
     }
@@ -1744,7 +1773,7 @@ impl CGaGeometricSpace {
     pub fn decode_opns_tangent(&self, b: &Subspace) -> Result<Comp> {
         let c = self.contract_ei(b)?;
         let att = self.get_cga_euclidean_part(&c)?;
-        let center = self.center_from_cga_center(&b.ga_rcp(&c.ga_inverse(1.0)?)?)?;
+        let center = self.decode_round(b, false, true)?.0;
         Ok(Comp::tangent_from_attitude(self, att, center))
     }
     pub fn decode_opns_hyper_sphere(&self, b: &Subspace) -> Result<Comp> {
@@ -1752,12 +1781,8 @@ impl CGaGeometricSpace {
     }
     pub fn decode_opns_round(&self, b: &Subspace) -> Result<Comp> {
         let c = self.contract_ei(b)?;
-        Ok(Comp::round_from_attitude(
-            self,
-            self.get_cga_euclidean_part(&c)?,
-            self.decode_round_center_core(b, Some(&c))?,
-            Self::decode_round_squared_radius_core(b, &c, false)?,
-        ))
+        let (center, squared_radius) = self.decode_round(b, false, false)?;
+        Ok(Comp::round_from_attitude(self, self.get_cga_euclidean_part(&c)?, center, squared_radius))
     }
     pub fn decode_opns_blade(&self, b: &Subspace, probe: Option<&[f64]>) -> Result<Comp> {
         match self.get_opns_blade_kind(b)? {
@@ -1800,18 +1825,14 @@ impl CGaGeometricSpace {
         let c = self.contract_ei(b)?;
         let sign = if (self.n_euc() & 2) == 0 { -1.0 } else { 1.0 };
         let normal = self.get_cga_euclidean_part(&c.times(sign * self.ipw())?)?;
-        let center = self.center_from_cga_center(&b.ga_rcp(&c.ga_inverse(1.0)?)?)?;
+        let center = self.decode_round(b, false, true)?.0;
         Ok(Comp::tangent_from_normal(self, normal, center))
     }
     pub fn decode_ipns_round(&self, b: &Subspace) -> Result<Comp> {
         let c = self.contract_ei(b)?;
         let normal = self.get_cga_euclidean_part(&c.times(self.n_parity_sign() * self.ipw())?)?;
-        Ok(Comp::round_from_normal(
-            self,
-            normal,
-            self.decode_round_center_core(b, Some(&c))?,
-            Self::decode_round_squared_radius_core(b, &c, true)?,
-        ))
+        let (center, squared_radius) = self.decode_round(b, true, false)?;
+        Ok(Comp::round_from_normal(self, normal, center, squared_radius))
     }
     pub fn decode_ipns_blade(&self, b: &Subspace, probe: Option<&[f64]>) -> Result<Comp> {
         match self.get_ipns_blade_kind(b)? {
@@ -2203,14 +2224,13 @@ impl CGaGeometricSpace {
         self.extract_euclidean_point(v.as_slice(), self.eo_coefficient(v.as_slice()))
     }
     pub fn decode_opns_tangent_center(&self, b: &Subspace) -> Result<Vector> {
-        let c = self.contract_ei(b)?;
-        self.center_from_cga_center(&b.ga_rcp(&c.ga_inverse(1.0)?)?)
+        Ok(self.decode_round(b, false, true)?.0)
     }
     pub fn decode_opns_hyper_sphere_center(&self, b: &Subspace) -> Result<Vector> {
         self.decode_ipns_hyper_sphere_center(&b.ga_dual(1.0)?)
     }
     pub fn decode_opns_round_center(&self, b: &Subspace) -> Result<Vector> {
-        self.decode_round_center_core(b, None)
+        Ok(self.decode_round(b, false, false)?.0)
     }
     pub fn decode_opns_blade_center(&self, b: &Subspace, probe: Option<&[f64]>) -> Result<Vector> {
         match self.get_opns_blade_kind(b)? {
@@ -2232,11 +2252,10 @@ impl CGaGeometricSpace {
         self.extract_euclidean_point(v.as_slice(), self.eo_coefficient(v.as_slice()))
     }
     pub fn decode_ipns_tangent_center(&self, b: &Subspace) -> Result<Vector> {
-        let c = self.contract_ei(b)?;
-        self.center_from_cga_center(&b.ga_rcp(&c.ga_inverse(1.0)?)?)
+        Ok(self.decode_round(b, false, true)?.0)
     }
     pub fn decode_ipns_round_center(&self, b: &Subspace) -> Result<Vector> {
-        self.decode_round_center_core(b, None)
+        Ok(self.decode_round(b, false, false)?.0)
     }
     pub fn decode_ipns_blade_center(&self, b: &Subspace, probe: Option<&[f64]>) -> Result<Vector> {
         match self.get_ipns_blade_kind(b)? {
@@ -2254,18 +2273,12 @@ impl CGaGeometricSpace {
         self.decode_ipns_hyper_sphere_center_and_squared_radius(&b.ga_dual(1.0)?)
     }
     pub fn decode_opns_round_center_and_squared_radius(&self, b: &Subspace) -> Result<CenterAndSquaredRadius> {
-        let c = self.contract_ei(b)?;
-        Ok(CenterAndSquaredRadius {
-            center: self.decode_round_center_core(b, Some(&c))?,
-            squared_radius: Self::decode_round_squared_radius_core(b, &c, false)?,
-        })
+        let (center, squared_radius) = self.decode_round(b, false, false)?;
+        Ok(CenterAndSquaredRadius { center, squared_radius })
     }
     pub fn decode_ipns_round_center_and_squared_radius(&self, b: &Subspace) -> Result<CenterAndSquaredRadius> {
-        let c = self.contract_ei(b)?;
-        Ok(CenterAndSquaredRadius {
-            center: self.decode_round_center_core(b, Some(&c))?,
-            squared_radius: Self::decode_round_squared_radius_core(b, &c, true)?,
-        })
+        let (center, squared_radius) = self.decode_round(b, true, false)?;
+        Ok(CenterAndSquaredRadius { center, squared_radius })
     }
 
     // ---------------------------------------------------------------- radii
@@ -2273,7 +2286,7 @@ impl CGaGeometricSpace {
         self.decode_ipns_hyper_sphere_squared_radius(&b.ga_dual(1.0)?)
     }
     pub fn decode_opns_round_squared_radius(&self, b: &Subspace) -> Result<f64> {
-        Self::decode_round_squared_radius_core(b, &self.contract_ei(b)?, false)
+        Ok(self.decode_round(b, false, false)?.1)
     }
     pub fn decode_opns_blade_squared_radius(&self, b: &Subspace) -> Result<f64> {
         match self.get_opns_blade_kind(b)? {
@@ -2283,7 +2296,7 @@ impl CGaGeometricSpace {
         }
     }
     pub fn decode_ipns_round_squared_radius(&self, b: &Subspace) -> Result<f64> {
-        Self::decode_round_squared_radius_core(b, &self.contract_ei(b)?, true)
+        Ok(self.decode_round(b, true, false)?.1)
     }
     pub fn decode_ipns_blade_squared_radius(&self, b: &Subspace) -> Result<f64> {
         match self.get_ipns_blade_kind(b)? {
@@ -2400,11 +2413,11 @@ impl CGaGeometricSpace {
     }
     pub fn opns_round_to_flat(&self, b: &Subspace) -> Result<Subspace> {
         let c = self.contract_ei(b)?;
-        self.opns_flat(self.decode_round_center_core(b, Some(&c))?.as_slice(), &self.get_cga_euclidean_part(&c)?, 1.0)
+        self.opns_flat(self.decode_round(b, false, false)?.0.as_slice(), &self.get_cga_euclidean_part(&c)?, 1.0)
     }
     pub fn opns_round_to_tangent(&self, b: &Subspace) -> Result<Subspace> {
         let c = self.contract_ei(b)?;
-        self.opns_tangent(self.decode_round_center_core(b, Some(&c))?.as_slice(), &self.get_cga_euclidean_part(&c)?, 1.0)
+        self.opns_tangent(self.decode_round(b, false, false)?.0.as_slice(), &self.get_cga_euclidean_part(&c)?, 1.0)
     }
     pub fn ipns_direction_to_flat(&self, b: &Subspace, center: &[f64]) -> Result<Subspace> {
         self.ipns_flat(center, &self.decode_ipns_direction(b)?.get_vga_attitude(false)?, 1.0)
@@ -2440,11 +2453,11 @@ impl CGaGeometricSpace {
     }
     pub fn ipns_round_to_flat(&self, b: &Subspace) -> Result<Subspace> {
         let c = self.contract_ei(b)?;
-        self.ipns_flat(self.decode_round_center_core(b, Some(&c))?.as_slice(), &self.ipns_round_attitude_from_contraction(&c)?, 1.0)
+        self.ipns_flat(self.decode_round(b, false, false)?.0.as_slice(), &self.ipns_round_attitude_from_contraction(&c)?, 1.0)
     }
     pub fn ipns_round_to_tangent(&self, b: &Subspace) -> Result<Subspace> {
         let c = self.contract_ei(b)?;
-        self.ipns_tangent(self.decode_round_center_core(b, Some(&c))?.as_slice(), &self.ipns_round_attitude_from_contraction(&c)?, 1.0)
+        self.ipns_tangent(self.decode_round(b, false, false)?.0.as_slice(), &self.ipns_round_attitude_from_contraction(&c)?, 1.0)
     }
 
     // ---------------------------------------------------------------- normalization
@@ -2609,18 +2622,6 @@ impl CGaGeometricSpace {
             }
         }
     }
-    /// `ρ² = ±(−1)^k X² / (∞⌋X)²` (+ OPNS, − IPNS).
-    fn decode_round_squared_radius_core(b: &Subspace, c: &Subspace, is_ipns: bool) -> Result<f64> {
-        let c_sq = c.squared();
-        if !(c_sq.abs() > 0.0) || !c_sq.is_finite() {
-            return Err(runtime("Degenerate round: ∞⌋X vanishes."));
-        }
-        let mut sign = if b.grade() % 2 == 1 { -1.0 } else { 1.0 };
-        if is_ipns {
-            sign = -sign;
-        }
-        Ok(sign * b.squared() / c_sq)
-    }
     fn ipns_round_attitude_from_contraction(&self, c: &Subspace) -> Result<Subspace> {
         self.get_cga_euclidean_part(&c.times(self.n_parity_sign() * self.ipw())?)?.ga_undual(1.0)
     }
@@ -2700,22 +2701,12 @@ impl CGaGeometricSpace {
         let (ok, _, _, sq_r) = self.try_decode_ipns_hyper_sphere_core(b.to_vector()?.as_slice());
         Ok(if ok { sq_r } else { 0.0 })
     }
-    /// Centre of a round or tangent as `X ⌊ c⁻¹` with `c = −∞⌋X`.
-    fn decode_round_center_core(&self, b: &Subspace, c: Option<&Subspace>) -> Result<Vector> {
-        let owned;
-        let c = match c {
-            Some(c) => c,
-            None => {
-                owned = self.contract_ei(b)?;
-                &owned
-            }
-        };
-        let cga_center = b.ga_rcp(&c.ga_inverse(1.0)?)?;
-        if cga_center.subspace_dimensions() != 1 {
-            return Err(runtime("Degenerate round: X ⌊ (∞⌋X)⁻¹ is not a vector."));
-        }
-        let v = cga_center.to_vector()?;
-        self.extract_euclidean_point(v.as_slice(), self.eo_coefficient(v.as_slice()))
+    /// Centre and squared radius of a round or tangent, both independent of the weight of the blade.
+    ///
+    /// `is_ipns` changes only the sign of the squared radius. See [`super::rounds`].
+    fn decode_round(&self, b: &Subspace, is_ipns: bool, is_tangent: bool) -> Result<(Vector, f64)> {
+        let (center, squared_radius) = rounds::decode(&self.to_null_coordinates(b.basis_matrix()), is_tangent)?;
+        Ok((center, if is_ipns { -squared_radius } else { squared_radius }))
     }
     fn extract_euclidean_point(&self, v: &[f64], w: f64) -> Result<Vector> {
         if !Self::is_origin_weight_significant(w, v) {

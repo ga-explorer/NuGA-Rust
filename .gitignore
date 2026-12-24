@@ -6,3 +6,4 @@ site/lib/
 site/vendor/
 site/data/
 standalone/node_modules/
+__pycache__/

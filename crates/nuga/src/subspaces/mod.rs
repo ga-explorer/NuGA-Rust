@@ -5,6 +5,7 @@
 pub mod canonical;
 
 use crate::error::{runtime_err, value_err, NugaError, Result};
+use crate::kernels::determinants::{frexp, ldexp, scaled_product, DeterminantData};
 use crate::kernels::linalg as la;
 use crate::kernels::utils as U;
 use crate::mat::{self, Mat, Vector};
@@ -17,17 +18,6 @@ use std::sync::{Arc, OnceLock};
 // ------------------------------------------------------------------ module-level helpers
 fn identity_of_order(k: usize) -> Mat {
     mat::eye(k)
-}
-
-pub(crate) fn product_via_log(values: &[f64]) -> f64 {
-    let mut p = 1.0;
-    for v in values {
-        p *= v;
-    }
-    if p.is_finite() && p != 0.0 {
-        return p;
-    }
-    U::cs_exp(values.iter().map(|v| v.ln()).sum())
 }
 
 pub(crate) fn determinant_sign(m: &Mat, zero_tolerance: f64) -> i32 {
@@ -47,27 +37,69 @@ fn from_svd(u: &Mat, s: &[f64], vt: &Mat, weight: f64, tol: &Tolerances, n: usiz
     }
     let basis = mat::col_range(u, 0, rank);
     let orientation = determinant_sign(&vt.view((0, 0), (rank, rank)).into_owned(), tol.zero) as f64;
-    (basis, weight * product_via_log(&significant) * orientation)
+    let mut factors = vec![weight * orientation];
+    factors.extend(significant);
+    (basis, DeterminantData::from_product(factors).value())
 }
 
-fn orthonormalize_by_qr(a: &Mat, weight: f64, tol: &Tolerances) -> (Mat, f64) {
-    let (n, k) = a.shape();
+/// Thin QR with a non-negative diagonal of R.
+fn positive_qr(a: &Mat) -> (Mat, Mat) {
     let (mut q, mut r) = mat::qr(a);
-    for i in 0..k {
+    for i in 0..r.nrows() {
         if r[(i, i)] < 0.0 {
             q.column_mut(i).neg_mut();
             r.row_mut(i).neg_mut();
         }
     }
-    let diag: Vec<f64> = (0..k).map(|i| r[(i, i)]).collect();
-    let max_diag = diag.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-    let max_diag = if k > 0 { max_diag } else { 0.0 };
-    let threshold = (max_diag * tol.rank).max(tol.rank);
-    if diag.iter().all(|&d| d > threshold) {
-        return (q, weight * product_via_log(&diag));
+    (q, r)
+}
+
+/// Orthonormal frame and weight of the wedge of the columns of `a`.
+///
+/// The columns are scaled to lengths in [1/2, 1) by powers of two before the rank test, so columns of very different
+/// lengths do not look dependent. The scaling is exact, and the lengths go back into the weight. Only a frame that is
+/// still nearly dependent goes through the slower SVD.
+fn orthonormalize_by_qr(a: &Mat, weight: f64, tol: &Tolerances) -> (Mat, f64) {
+    let (n, k) = a.shape();
+    let norms: Vec<f64> = (0..k).map(|j| U::safe_norm(&a.column(j).into_owned())).collect();
+    if norms.iter().all(|&x| x > tol.zero) {
+        let mut scaled = a.clone();
+        let mut exponent = 0i64;
+        for (mut c, &x) in scaled.column_iter_mut().zip(&norms) {
+            let e = frexp(x).1;
+            c.apply(|v| *v = ldexp(*v, -e));
+            exponent += e as i64;
+        }
+        let (q, r) = positive_qr(&scaled);
+        let diag: Vec<f64> = (0..k).map(|i| r[(i, i)]).collect();
+        if diag.iter().all(|&d| d > tol.rank) {
+            let volume = DeterminantData::from_product(diag.iter().copied()).times(DeterminantData::with_exponent(weight, exponent));
+            return (q, volume.value());
+        }
     }
+    let (q, r) = positive_qr(a);
     let svd = mat::svd_full(&r);
     from_svd(&(q * svd.u), &svd.s, &svd.vt, weight, tol, n)
+}
+
+/// `(Q, weight')` of the image of an orthonormal frame under a linear map, or `None`.
+///
+/// The lengths of the mapped columns are results of the map, not a choice of the caller, so they are compared with
+/// `floor` (rank tolerance times the size of the map) and not with each other.
+fn orthonormalize_image(mapped: &Mat, weight: f64, floor: f64) -> Option<(Mat, f64)> {
+    let (n, k) = mapped.shape();
+    if k > n {
+        return None;
+    }
+    let (q, r) = positive_qr(mapped);
+    let mut factors = vec![weight];
+    for i in 0..k {
+        if !(r[(i, i)] > floor) {
+            return None;
+        }
+        factors.push(r[(i, i)]);
+    }
+    Some((q, DeterminantData::from_product(factors).value()))
 }
 
 fn orthonormalize_by_svd(a: &Mat, weight: f64, tol: &Tolerances) -> (Mat, f64) {
@@ -97,69 +129,27 @@ fn initialize_basis(src: &Mat, weight: f64, assume_orthonormal: bool, tol: &Tole
     Ok((w, b))
 }
 
-/// Grassmann `weighted_determinant(w1, w2, det_sign, det_log_abs)`.
-pub fn weighted_determinant_g(w1: f64, w2: f64, det_sign: i32, det_log_abs: f64) -> f64 {
-    if w1 == 0.0 || w2 == 0.0 || det_sign == 0 {
-        return 0.0;
-    }
-    let direct = if det_log_abs < 700.0 { w1 * w2 * det_sign as f64 * U::cs_exp(det_log_abs) } else { f64::INFINITY };
-    if direct.is_finite() && direct != 0.0 {
-        return direct;
-    }
-    let total_sign = 1f64.copysign(w1) * 1f64.copysign(w2) * det_sign as f64;
-    total_sign * U::cs_exp(w1.abs().ln() + w2.abs().ln() + det_log_abs)
+/// `w1 · w2 · det` without overflow or underflow in between.
+pub fn weighted_determinant(w1: f64, w2: f64, det: DeterminantData) -> f64 {
+    det.times_f64(w1).times_f64(w2).value()
 }
 
-/// Quadratic `weighted_determinant(w1, w2, (sign, log_abs))`.
-pub fn weighted_determinant(w1: f64, w2: f64, det: (i32, f64)) -> f64 {
-    let (sign, log_abs) = det;
-    if w1 == 0.0 || w2 == 0.0 || sign == 0 {
-        return 0.0;
-    }
-    let value = if log_abs < 709.78 { sign as f64 * U::cs_exp(log_abs) } else { sign as f64 * f64::INFINITY };
-    let direct = w1 * w2 * value;
-    if direct.is_finite() && direct != 0.0 {
-        return direct;
-    }
-    let total = 1f64.copysign(w1) * 1f64.copysign(w2) * sign as f64;
-    total * U::cs_exp(w1.abs().ln() + w2.abs().ln() + log_abs)
-}
-
-/// Grassmann `determinant_data(m, zero_tolerance) -> (sign, log_abs, value)`.
-pub fn determinant_data(m: &Mat, zero_tolerance: f64) -> (i32, f64, f64) {
+/// Determinant of a square matrix (empty matrix: det = 1), with a rank test against `zero_tolerance`.
+pub fn determinant_data(m: &Mat, zero_tolerance: f64) -> DeterminantData {
     if m.len() == 0 {
-        return (1, 0.0, 1.0);
+        return DeterminantData::ONE;
     }
     if zero_tolerance > 0.0 {
         let scale = (0..m.nrows().min(m.ncols())).map(|i| m[(i, i)].abs()).fold(0.0, f64::max);
-        let scale = if m.nrows() > 0 { scale } else { 0.0 };
         if !(scale > 0.0) {
-            return (1, 0.0, 1.0);
+            return DeterminantData::ONE;
         }
         let s = mat::singular_values(m);
         if !s.is_empty() && s[0] > 0.0 && s[s.len() - 1] <= zero_tolerance * scale.max(1.0) * s[0] {
-            return (0, f64::NEG_INFINITY, 0.0);
+            return DeterminantData::ZERO;
         }
     }
-    let (sign, log_abs) = mat::slogdet(m);
-    let sign = sign as i32;
-    if sign == 0 || !log_abs.is_finite() {
-        return (0, f64::NEG_INFINITY, 0.0);
-    }
-    (sign, log_abs, if log_abs < 700.0 { sign as f64 * U::cs_exp(log_abs) } else { sign as f64 * f64::INFINITY })
-}
-
-/// Quadratic `_determinant_data(m, zero_tolerance) -> (sign, log_abs)`.
-fn determinant_data_q(m: &Mat, zero_tolerance: f64) -> (i32, f64) {
-    if m.len() == 0 {
-        return (1, 0.0);
-    }
-    let (sign, log_abs) = U::determinant_sign_in_place(m, zero_tolerance);
-    if sign == 0 {
-        (0, f64::NEG_INFINITY)
-    } else {
-        (sign, log_abs)
-    }
+    DeterminantData::from_square_matrix(m, 0.0)
 }
 
 pub fn robust_invert(m: &Mat, tol: &Tolerances) -> Mat {
@@ -193,7 +183,8 @@ pub struct SubspaceInner {
     weight: f64,
     mq: OnceLock<Mat>,
     gram: OnceLock<Mat>,
-    gram_det: OnceLock<(i32, f64)>,
+    gram_det: OnceLock<DeterminantData>,
+    metric_reciprocal: OnceLock<Option<Mat>>,
     gram_spec: OnceLock<GramSpectrum>,
     gram_pinv: OnceLock<Mat>,
     gram_isqrt: OnceLock<Mat>,
@@ -234,6 +225,7 @@ impl Subspace {
             mq: OnceLock::new(),
             gram: OnceLock::new(),
             gram_det: OnceLock::new(),
+            metric_reciprocal: OnceLock::new(),
             gram_spec: OnceLock::new(),
             gram_pinv: OnceLock::new(),
             gram_isqrt: OnceLock::new(),
@@ -365,15 +357,21 @@ impl Subspace {
         }
         g
     }
+    /// `(sign, log|det G|)` of the metric Gram matrix.
     pub fn metric_gram_matrix_determinant(&self) -> (i32, f64) {
+        let det = self.gram_determinant_data();
+        (det.sign(), det.log_abs())
+    }
+    /// `det G` of the metric Gram matrix as a mantissa and an exponent (cached).
+    pub fn gram_determinant_data(&self) -> DeterminantData {
         if !self.is_quadratic() {
-            return (1, 0.0);
+            return DeterminantData::ONE;
         }
         *self.0.gram_det.get_or_init(|| {
             if self.subspace_dimensions() == 0 || self.euclid() {
-                (1, 0.0)
+                DeterminantData::ONE
             } else {
-                determinant_data_q(&self.metric_gram_matrix(), self.tolerances().zero)
+                DeterminantData::from_square_matrix(&self.metric_gram_matrix(), self.tolerances().zero)
             }
         })
     }
@@ -555,8 +553,24 @@ impl Subspace {
         self.with_weight(self.0.weight + s * other.0.weight * rel)
     }
 
-    fn from_linear_image(&self, mapped_basis: &Mat, weight: f64) -> Result<Subspace> {
+    /// Blade of the image of an orthonormal basis under a linear map of size `map_norm`.
+    ///
+    /// The image is the zero blade if the map loses a dimension: a column that adds no more than `rank · map_norm` to the
+    /// span of the columns before it is rounding noise.
+    pub(crate) fn from_linear_image(&self, mapped_basis: &Mat, weight: f64, map_norm: f64) -> Result<Subspace> {
         let k = mapped_basis.ncols();
+        if k == 0 {
+            return self.space().subspace(mapped_basis, weight, false);
+        }
+        if !mat::all_finite(mapped_basis) {
+            return value_err("Basis vectors must be finite.");
+        }
+        let Some((basis, image_weight)) = orthonormalize_image(mapped_basis, weight, self.tolerances().rank * map_norm) else {
+            return self.space().scalar_zero();
+        };
+        if image_weight.is_finite() {
+            return self.new_same(&basis, image_weight);
+        }
         let result = self.space().subspace(mapped_basis, weight, false)?;
         if result.subspace_dimensions() == k {
             Ok(result)
@@ -805,7 +819,7 @@ impl Subspace {
         if !self.is_quadratic() || self.subspace_dimensions() == 0 {
             return self.0.weight * self.0.weight;
         }
-        weighted_determinant(self.0.weight, self.0.weight, self.metric_gram_matrix_determinant()).abs()
+        weighted_determinant(self.0.weight, self.0.weight, self.gram_determinant_data()).abs()
     }
     pub fn hermitian_norm(&self) -> f64 {
         self.hermitian_norm_squared().abs().sqrt()
@@ -814,7 +828,7 @@ impl Subspace {
         if !self.is_quadratic() || self.subspace_dimensions() == 0 {
             return self.0.weight * self.0.weight;
         }
-        weighted_determinant(self.0.weight, self.0.weight, self.metric_gram_matrix_determinant())
+        weighted_determinant(self.0.weight, self.0.weight, self.gram_determinant_data())
     }
     pub fn magnitude(&self) -> f64 {
         if !self.is_quadratic() {
@@ -834,18 +848,7 @@ impl Subspace {
         if !self.is_quadratic() {
             return 1.0;
         }
-        let (sign, log_abs) = self.metric_gram_matrix_determinant();
-        if sign == 0 {
-            return 0.0;
-        }
-        let lv = 0.5 * log_abs;
-        if lv > 709.78 {
-            return f64::INFINITY;
-        }
-        if lv < -708.39 {
-            return 0.0;
-        }
-        U::cs_exp(lv)
+        self.gram_determinant_data().sqrt_of_abs()
     }
     pub fn pseudoscalar_orientation(&self) -> Result<i32> {
         let n = self.space_dimensions();
@@ -879,12 +882,11 @@ impl Subspace {
         if !self.is_quadratic() {
             return 1.0;
         }
-        let (so, lo) = self.metric_gram_matrix_determinant();
-        let (sn, ln) = new_subspace.metric_gram_matrix_determinant();
-        if so == 0 || sn == 0 {
+        let (old, new) = (self.gram_determinant_data(), new_subspace.gram_determinant_data());
+        if new.sign() == 0 {
             return 0.0;
         }
-        U::cs_exp(0.5 * (ln - lo))
+        new.divide(old).map_or(0.0, |ratio| ratio.sqrt_of_abs())
     }
     pub fn get_effective_volume_contraction_factor(&self, new_subspace: &Subspace) -> f64 {
         let v = self.get_volume_contraction_factor(new_subspace);
@@ -1167,16 +1169,15 @@ impl Subspace {
         }
         let value = if self.is_quadratic() {
             let det = if self.ptr_eq(other) {
-                self.metric_gram_matrix_determinant()
+                self.gram_determinant_data()
             } else {
-                determinant_data_q(&self.get_cross_gram_matrix(other)?, self.tolerances().zero)
+                DeterminantData::from_square_matrix(&self.get_cross_gram_matrix(other)?, self.tolerances().zero)
             };
             weighted_determinant(self.0.weight, other.0.weight, det)
         } else if self.ptr_eq(other) {
             self.0.weight * self.0.weight
         } else {
-            let (sign, log_abs, _) = determinant_data(&self.get_cross_gram_matrix(other)?, self.tolerances().zero);
-            weighted_determinant_g(self.0.weight, other.0.weight, sign, log_abs)
+            weighted_determinant(self.0.weight, other.0.weight, determinant_data(&self.get_cross_gram_matrix(other)?, self.tolerances().zero))
         };
         Ok(if U::reverse_is_negative_of_grade(k) { -value } else { value })
     }
@@ -1204,7 +1205,7 @@ impl Subspace {
         if significant.len() < ga {
             return self.space().scalar_zero();
         }
-        let magnitude = product_via_log(&significant);
+        let magnitude = scaled_product(&significant);
         let local = mat::row_range(&svd.vt, ga, gb).transpose();
         let vectors = &sub.0.basis * local;
         let z = self.tolerances().zero;
@@ -1229,7 +1230,7 @@ impl Subspace {
         if significant.len() < gb {
             return self.space().scalar_zero();
         }
-        let magnitude = product_via_log(&significant);
+        let magnitude = scaled_product(&significant);
         let local = mat::col_range(&svd.u, gb, ga);
         let vectors = &self.0.basis * local;
         let z = self.tolerances().zero;
@@ -1251,7 +1252,7 @@ impl Subspace {
         if m.shape() != (n, n) {
             return value_err("Map matrix must be square and match the space dimensions.");
         }
-        self.from_linear_image(&(m * &self.0.basis), self.0.weight)
+        self.from_linear_image(&(m * &self.0.basis), self.0.weight, m.norm())
     }
     pub fn map_using_cga_musical_isomorphism(&self) -> Result<Subspace> {
         if !self.is_quadratic() || self.euclid() {
@@ -1267,7 +1268,7 @@ impl Subspace {
         let em = self.0.basis.row(ne + 1).into_owned();
         b.row_mut(ne).copy_from(&(&ep * 1.25 - &em * 0.75));
         b.row_mut(ne + 1).copy_from(&(&ep * 0.75 - &em * 1.25));
-        self.from_linear_image(&b, self.0.weight)
+        self.from_linear_image(&b, self.0.weight, 0.0)
     }
     /// `rotate_using([(u, v, angle), ...])`.
     pub fn rotate_using(&self, planes: &[(Vector, Vector, f64)]) -> Result<Subspace> {
@@ -1292,7 +1293,7 @@ impl Subspace {
         }
         let mut b = self.0.basis.clone();
         b.rows_mut(0, k).fill(0.0);
-        self.from_linear_image(&b, self.0.weight)
+        self.from_linear_image(&b, self.0.weight, 1.0)
     }
     pub fn zero_out_last_rows(&self, k: usize) -> Result<Subspace> {
         let (n, m) = (self.space_dimensions(), self.subspace_dimensions());
@@ -1304,7 +1305,7 @@ impl Subspace {
         }
         let mut b = self.0.basis.clone();
         b.rows_mut(n - k, k).fill(0.0);
-        self.from_linear_image(&b, self.0.weight)
+        self.from_linear_image(&b, self.0.weight, 1.0)
     }
 
     // ================================================================ cross Gram / projections
@@ -1356,11 +1357,65 @@ impl Subspace {
         if k == n {
             return Ok(c.clone());
         }
-        let mut coeff = self.get_metric_cross_matrix(c)?;
-        if self.is_quadratic() && !self.euclid() {
-            coeff = self.metric_gram_pseudo_inverse() * coeff;
+        Ok(&self.0.basis * self.projection_coordinates(c)?)
+    }
+    /// `R = M Q G⁺` for a degenerate diagonal metric, else `None` (then the Gram matrix is used).
+    ///
+    /// On a degenerate metric the Gram matrix `QᵀMQ` has squared the condition number of the non-null part of the basis.
+    /// The reciprocal basis is computed from `√|M|·Q` directly, so `G⁺·QᵀMv = Rᵀv` keeps the accuracy that the
+    /// pseudo-inverse of G loses.
+    pub fn metric_reciprocal_basis(&self) -> Option<&Mat> {
+        self.0.metric_reciprocal.get_or_init(|| self.compute_metric_reciprocal_basis()).as_ref()
+    }
+    fn compute_metric_reciprocal_basis(&self) -> Option<Mat> {
+        if self.subspace_dimensions() == 0 || !self.is_quadratic() || !self.space().is_degenerate() {
+            return None;
         }
-        Ok(&self.0.basis * coeff)
+        let m = self.space().metric_matrix();
+        let n = m.nrows();
+        if (0..n).any(|j| (0..n).any(|i| i != j && m[(i, j)] != 0.0)) {
+            return None;
+        }
+        let q = &self.0.basis;
+        let root = m.diagonal().map(|x| x.abs().sqrt());
+        let svd = mat::svd_thin(&Mat::from_fn(n, q.ncols(), |i, j| root[i] * q[(i, j)]));
+        let rank = self.tolerances().rank;
+        let largest = svd.s[0] * svd.s[0];
+        let r = svd.s.iter().filter(|&&x| x * x > rank * self.metric_entry_scale().max(largest)).count();
+        if r == 0 {
+            return Some(Mat::zeros(n, q.ncols()));
+        }
+        let u = mat::col_range(&svd.u, 0, r);
+        // G = V s (UᵀSU) s Vᵀ with S = sign(M): the middle factor carries the signature.
+        let su = Mat::from_fn(n, r, |i, j| sgn(m[(i, i)]) * u[(i, j)]);
+        let (lam, w) = mat::eigh(&U::symmetrize(&(u.transpose() * &su)));
+        if lam.iter().any(|x| x.abs() <= rank) {
+            return None;
+        }
+        let vt = Mat::from_fn(r, q.ncols(), |i, j| svd.vt[(i, j)] / svd.s[i]);
+        let inverse = mat::scale_cols(&w, &Vector::from_iterator(r, lam.iter().map(|x| 1.0 / x)));
+        let mut result = su * (inverse * (w.transpose() * vt));
+        for (i, mut row) in result.row_iter_mut().enumerate() {
+            row *= root[i];
+        }
+        Some(result)
+    }
+    /// `G⁺ QᵀM c` for the columns of a matrix.
+    fn projection_coordinates(&self, c: &Mat) -> Result<Mat> {
+        if let Some(reciprocal) = self.metric_reciprocal_basis() {
+            return Ok(reciprocal.transpose() * c);
+        }
+        let y = self.get_metric_cross_matrix(c)?;
+        Ok(if self.is_quadratic() && !self.euclid() { self.metric_gram_pseudo_inverse() * y } else { y })
+    }
+    /// `G⁺ QᵀM v` for a vector.
+    fn projection_coordinates_of_vector(&self, v: &Vector) -> Result<Vector> {
+        U::check_len(v, self.space_dimensions())?;
+        if let Some(reciprocal) = self.metric_reciprocal_basis() {
+            return Ok(reciprocal.transpose() * v);
+        }
+        let y = self.get_metric_cross_vector(v)?;
+        Ok(if self.is_quadratic() && !self.euclid() { self.metric_gram_pseudo_inverse() * y } else { y })
     }
     pub fn project_vector(&self, v: &Vector) -> Result<Vector> {
         let (n, k) = (self.space_dimensions(), self.subspace_dimensions());
@@ -1373,16 +1428,15 @@ impl Subspace {
         if k == n {
             return Ok(v.clone());
         }
-        let y = self.get_metric_cross_vector(v)?;
-        let x = if self.is_quadratic() && !self.euclid() { self.metric_gram_pseudo_inverse() * y } else { y };
-        Ok(&self.0.basis * x)
+        Ok(&self.0.basis * self.projection_coordinates_of_vector(v)?)
     }
     pub fn project_subspace(&self, p: &Subspace) -> Result<Subspace> {
-        self.from_linear_image(&self.project_column_vectors(&p.0.basis)?, p.0.weight)
+        let b = self.project_column_vectors(&p.0.basis)?;
+        self.from_linear_image(&b, p.0.weight, b.norm().max(1.0))
     }
     pub fn reject_subspace(&self, r: &Subspace) -> Result<Subspace> {
         let b = &r.0.basis - self.project_column_vectors(&r.0.basis)?;
-        self.from_linear_image(&b, r.0.weight)
+        self.from_linear_image(&b, r.0.weight, b.norm().max(1.0))
     }
     pub fn reject_vector(&self, v: &Vector) -> Result<Vector> {
         let r = v - self.project_vector(v)?;
@@ -1414,6 +1468,9 @@ impl Subspace {
         if !self.is_quadratic() {
             return U::symmetric_outer_gram(&self.0.basis);
         }
+        if let Some(reciprocal) = self.metric_reciprocal_basis() {
+            return &self.0.basis * reciprocal.transpose();
+        }
         let left = if self.euclid() { self.0.basis.clone() } else { &self.0.basis * self.metric_gram_pseudo_inverse() };
         left * self.metric_weighted_basis().transpose()
     }
@@ -1424,7 +1481,7 @@ impl Subspace {
         Ok(self.project_column_vectors(c)? * 2.0 - c)
     }
     pub fn reflect_subspace(&self, r: &Subspace) -> Result<Subspace> {
-        self.from_linear_image(&self.reflect_column_vectors(&r.0.basis)?, r.0.weight)
+        self.from_linear_image(&self.reflect_column_vectors(&r.0.basis)?, r.0.weight, 0.0)
     }
     pub fn reflect_in_subspace(&self, mirror: &Subspace) -> Result<Subspace> {
         mirror.reflect_subspace(self)
@@ -1444,11 +1501,13 @@ impl Subspace {
         if !(en > 0.0) || !en.is_finite() {
             return value_err("Normal vector must be non-zero and finite.");
         }
+        // A reflection (factor 2) keeps every dimension; a projection can lose one.
+        let size = |b: &Mat| if factor == 2.0 { 0.0 } else { b.norm().max(1.0) };
         if !self.is_quadratic() {
             let unit = nv / en;
             let proj = unit.transpose() * &self.0.basis;
             let b = &self.0.basis - mat::outer(&unit, &proj.transpose()) * factor;
-            return self.from_linear_image(&b, self.0.weight);
+            return self.from_linear_image(&b, self.0.weight, size(&b));
         }
         let mn2 = self.space().norm_squared(nv)?;
         if !(mn2.abs() > self.tolerances().zero * self.metric_entry_scale() * en * en) {
@@ -1457,7 +1516,7 @@ impl Subspace {
         let overlaps = self.get_metric_cross_vector(nv)?;
         let scale = factor / mn2;
         let b = &self.0.basis - mat::outer(nv, &(overlaps * scale));
-        self.from_linear_image(&b, self.0.weight)
+        self.from_linear_image(&b, self.0.weight, size(&b))
     }
     pub fn get_reflection_matrix(&self) -> Mat {
         self.get_projection_matrix() * 2.0 - mat::eye(self.space_dimensions())
@@ -1654,12 +1713,7 @@ impl Subspace {
         }
         let mut blocks: Vec<&Mat> = vec![&self.0.basis];
         blocks.extend(others.iter().map(|o| &o.0.basis));
-        let result = self.space().subspace(&mat::hstack(&blocks, n), total_w, false)?;
-        if result.subspace_dimensions() != total_dim {
-            self.space().scalar_zero()
-        } else {
-            Ok(result)
-        }
+        self.from_linear_image(&mat::hstack(&blocks, n), total_w, 1.0)
     }
     pub fn get_reciprocal_subspace(&self) -> Result<Subspace> {
         if self.0.weight == 0.0 {
@@ -1676,7 +1730,7 @@ impl Subspace {
         if self.is_null() {
             return runtime_err("Cannot compute the reciprocal of a null (degenerate) subspace.");
         }
-        let denom = weighted_determinant(self.0.weight, 1.0, self.metric_gram_matrix_determinant());
+        let denom = weighted_determinant(self.0.weight, 1.0, self.gram_determinant_data());
         self.new_same(&self.0.basis, rev / denom)
     }
     pub fn get_reciprocal_basis(&self) -> Mat {
@@ -1749,9 +1803,7 @@ impl Subspace {
         if self.subspace_dimensions() == 0 {
             return runtime_err("Cannot factor a vector out of a scalar subspace.");
         }
-        let y = self.get_metric_cross_vector(v)?;
-        let x = if self.is_quadratic() && !self.euclid() { self.metric_gram_pseudo_inverse() * y } else { y };
-        self.factor_out_local_vector(&x)
+        self.factor_out_local_vector(&self.projection_coordinates_of_vector(v)?)
     }
     pub fn inverse_projection_of_vector(&self, v: &Vector) -> Result<Subspace> {
         if self.subspace_dimensions() == 0 {
@@ -1765,7 +1817,7 @@ impl Subspace {
             }
             return self.space().vector(&(&self.0.basis * (y / xn)), 1.0 / xn);
         }
-        let x = if self.euclid() { y.clone() } else { self.metric_gram_pseudo_inverse() * &y };
+        let x = self.projection_coordinates_of_vector(v)?;
         let proj_sq = x.dot(&y);
         if !(proj_sq.abs() > self.tolerances().zero * self.metric_entry_scale() * x.dot(&x)) {
             return runtime_err("The projection of the vector onto the subspace is null or zero. Its inverse is undefined.");
@@ -1774,67 +1826,47 @@ impl Subspace {
         let dn = U::safe_norm(&d);
         self.space().vector(&(d / dn), dn / proj_sq)
     }
+    /// Split `v` into its parts in this subspace and in `s2` (oblique, not projections).
+    ///
+    /// Works from one QR factorization `[Q_A Q_B] = Z R` of the frames. Forming the Gram matrix of the combined frame
+    /// instead would square its condition number when the subspaces are close.
     pub fn decompose(&self, v: &Vector, s2: &Subspace) -> Result<(Vector, Vector)> {
         let n = self.space_dimensions();
         if v.len() != n || s2.space_dimensions() != n {
             return value_err("Dimension mismatch.");
         }
         let (da, db) = (self.subspace_dimensions(), s2.subspace_dimensions());
-        let err = || runtime_err("Cannot decompose vector: Subspaces intersect (not a Direct Sum).");
-        if !self.is_quadratic() {
-            if da == 0 && db == 0 {
-                return Ok((Vector::zeros(n), Vector::zeros(n)));
-            }
-            if db == 0 {
-                return Ok((self.project_vector(v)?, Vector::zeros(n)));
-            }
-            if da == 0 {
-                return Ok((Vector::zeros(n), s2.project_vector(v)?));
-            }
-            let m = da + db;
-            if m > n {
-                return err();
-            }
-            let frame = mat::hstack(&[&self.0.basis, &s2.0.basis], n);
-            let svd = mat::svd_thin(&frame);
-            if svd.s.len() < m || !(svd.s[m - 1] > self.tolerances().rank * svd.s[0].max(1.0)) {
-                return err();
-            }
-            let mut y = mat::col_range(&svd.u, 0, m).transpose() * v;
-            for i in 0..m {
-                y[i] /= svd.s[i];
-            }
-            let x = svd.vt.transpose() * y;
-            return Ok((&self.0.basis * x.rows(0, da), &s2.0.basis * x.rows(da, db)));
-        }
-        if da > 0 && db > 0 {
-            let s = mat::singular_values(&mat::hstack(&[&self.0.basis, &s2.0.basis], n));
-            let max_s = s.first().copied().unwrap_or(0.0);
-            if s.len() < da + db || s[da + db - 1] <= self.tolerances().rank * max_s.max(1.0) {
-                return err();
-            }
-        }
-        if da + db == 0 {
+        if da == 0 && db == 0 {
             return Ok((Vector::zeros(n), Vector::zeros(n)));
         }
+        if db == 0 {
+            return Ok((self.project_vector(v)?, Vector::zeros(n)));
+        }
+        if da == 0 {
+            return Ok((Vector::zeros(n), s2.project_vector(v)?));
+        }
+        let err = || runtime_err("Cannot decompose vector: Subspaces intersect (not a Direct Sum).");
         let m = da + db;
-        let mut system = Mat::zeros(m, m);
-        if da > 0 {
-            system.view_mut((0, 0), (da, da)).copy_from(&self.metric_gram_matrix());
+        if m > n {
+            return err();
         }
-        if db > 0 {
-            system.view_mut((da, da), (db, db)).copy_from(&s2.metric_gram_matrix());
+        let frame = mat::hstack(&[&self.0.basis, &s2.0.basis], n);
+        let s = mat::singular_values(&frame);
+        if !(s[m - 1] > self.tolerances().rank * s[0].max(1.0)) {
+            return err();
         }
-        if da > 0 && db > 0 {
-            let cross = self.get_cross_gram_matrix(s2)?;
-            system.view_mut((0, da), (da, db)).copy_from(&cross);
-            system.view_mut((da, 0), (db, da)).copy_from(&cross.transpose());
+        let (z, r) = mat::qr(&frame);
+        let Some(x) = r.solve_upper_triangular(&self.coordinates_in_orthonormal_frame(&z, v)) else { return err() };
+        Ok((&self.0.basis * x.rows(0, da), &s2.0.basis * x.rows(da, db)))
+    }
+    /// Coordinates of the metric-orthogonal projection of `v` on the span of `z`.
+    fn coordinates_in_orthonormal_frame(&self, z: &Mat, v: &Vector) -> Vector {
+        // A frame that fills the space needs no metric: the coordinates are exact.
+        if !self.is_quadratic() || self.euclid() || z.ncols() == z.nrows() {
+            return z.transpose() * v;
         }
-        let mut rhs = Vector::zeros(m);
-        rhs.rows_mut(0, da).copy_from(&self.get_metric_cross_vector(v)?);
-        rhs.rows_mut(da, db).copy_from(&s2.get_metric_cross_vector(v)?);
-        let sol = self.solve_symmetric(&system, &rhs);
-        Ok((&self.0.basis * sol.rows(0, da), &s2.0.basis * sol.rows(da, db)))
+        let mz = self.space().get_metric_weighted_column_vectors(z);
+        self.solve_symmetric(&U::symmetrize(&(z.transpose() * &mz)), &(mz.transpose() * v))
     }
     pub fn randomize_basis(&self, rng: &mut Rng, ignore_orientation: bool) -> Result<Subspace> {
         let k = self.subspace_dimensions();
@@ -2037,8 +2069,7 @@ impl Subspace {
         if self.subspace_dimensions() != other.subspace_dimensions() {
             return 0.0;
         }
-        let (_, log_abs, _) = determinant_data(&self.cross_gram(other), self.tolerances().zero);
-        U::cs_exp(log_abs)
+        determinant_data(&self.cross_gram(other), self.tolerances().zero).value().abs()
     }
     pub fn get_frechet_variance(&self, subspaces: &[Subspace]) -> Result<f64> {
         if subspaces.is_empty() {
@@ -2064,7 +2095,7 @@ impl Subspace {
         }
         let ma = z.max(self.0.weight.abs());
         let mb = z.max(target.0.weight.abs());
-        let mag = U::cs_exp((1.0 - t) * ma.ln() + t * mb.ln());
+        let mag = ma.powf(1.0 - t) * mb.powf(t);
         if k == 0 {
             let (sa, sb) = (sgn(self.0.weight), sgn(target.0.weight));
             let s = if sa == sb { sa } else if t < 0.5 { sa } else { sb };
@@ -2164,7 +2195,7 @@ impl Subspace {
         aug.view_mut((0, 0), (a.nrows(), k)).copy_from(&ab);
         aug.set_column(k, b);
         let svd = mat::svd_full(&aug);
-        let last = svd.vt.row(svd.vt.nrows() - 1).transpose();
+        let last = la::refine_smallest_singular_vector(&aug, &svd.vt.row(svd.vt.nrows() - 1).transpose());
         let vl = last[k];
         if vl.abs() < self.tolerances().zero {
             return runtime_err("Total least squares solution is degenerate: v_last ≈ 0.");
@@ -2297,14 +2328,7 @@ impl Subspace {
             let det = match k {
                 1 => sub[(0, 0)],
                 2 => sub[(0, 0)] * sub[(1, 1)] - sub[(0, 1)] * sub[(1, 0)],
-                _ => {
-                    let (sign, log_abs) = mat::slogdet(&sub);
-                    if sign == 0.0 {
-                        0.0
-                    } else {
-                        sign * U::cs_exp(log_abs)
-                    }
-                }
+                _ => DeterminantData::from_square_matrix(&sub, 0.0).value(),
             };
             let c = ws * det;
             if c.abs() > tol {

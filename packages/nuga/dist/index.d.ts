@@ -21,7 +21,13 @@
  *   packed as one N×n row-major array — e.g. a Three.js `BufferAttribute.array` when n = 3 —
  *   and transform all of them in a single WebAssembly call.
  * - Objects hold WebAssembly memory. It is released automatically when they are garbage
- *   collected; call `dispose()` to release it immediately in hot loops.
+ *   collected; call `dispose()` to release it immediately in hot loops. {@link Quaternion} and
+ *   {@link DualQuaternion} are plain values and need no release.
+ *
+ * Besides subspaces, bivectors and similitudes ({@link Space}) and conformal and projective geometry
+ * ({@link Cga}, {@link Pga}) the package has full multivectors ({@link GeometricAlgebra}), quaternions and
+ * matrix factorizations ({@link MapSequence}), vector signals ({@link Signals}) and symmetry-equivariant
+ * operators ({@link SymmetryGroup}, {@link Symmetry}).
  */
 import * as W from "../wasm/nuga_wasm.js";
 export type VectorLike = ArrayLike<number>;
@@ -146,7 +152,10 @@ export declare class Space extends Handle<W.WSpace> {
     similitude(normals: MatrixLike, scalingFactor?: number): Similitude;
     similitudeFromNormals(normals: VectorLike[], scalingFactor?: number): Similitude;
     identity(scalingFactor?: number): Similitude;
-    /** Factor a metric isometry matrix into reflections. */
+    /**
+     * Factor a metric isometry matrix into the smallest number of reflections. This is at most the dimension, except for a
+     * translation along a null direction in the signature (1, 1, 1), which needs four.
+     */
     similitudeFromIsometryMatrix(isometry: MatrixLike, scalingFactor?: number): Similitude;
     similitudeFromSimilarityMatrix(m: MatrixLike): Similitude;
     /** Rotation by `angle` in the plane of a 2-blade. */
@@ -161,6 +170,15 @@ export declare class Space extends Handle<W.WSpace> {
         im: number;
         subspace: Subspace;
     }[];
+    /** Reciprocal frame of the columns of an n×k matrix: its columns r_i satisfy r_i · a_j = δ_ij. */
+    reciprocalFrame(frame: MatrixLike): Matrix;
+    /** Whether a linear map preserves the metric. */
+    isIsometry(m: MatrixLike): boolean;
+    /** Whether a linear map multiplies the metric by a constant σ, and that constant (the squared scale). */
+    similarityRatio(m: MatrixLike): {
+        isSimilarity: boolean;
+        squaredScale: number;
+    };
     /** Metric rotation best aligning frame A to frame B (both n×k, columns = vectors). */
     optimalFrameRotation(a: MatrixLike, b: MatrixLike): Matrix;
     randomBivector(seed: number, lo?: number, hi?: number): Bivector;
@@ -393,23 +411,345 @@ export declare class AffineSubspace extends Handle<W.WAffine> {
     project(p: VectorLike): Float64Array;
     distanceToPoint(p: VectorLike): number;
 }
-/** Multivector of Cl(p, q, r): 2^n coefficients, blade e_I at index bitmask(I). */
+/** Terms of a multivector: `[basis vector indices (0-based), coefficient]`. */
+export type BladeTerms = [number[], number][];
+/** Bilinear products of {@link Multivector.product}. */
+export type ProductName = "gp" | "op" | "lcp" | "rcp" | "sp" | "fdp" | "hip";
+/**
+ * A geometric algebra whose elements are full multivectors. The metric is a fixed quadratic form, or
+ * open-dimensional: a multivector then may use any basis vector up to e₁₂₈. Only nonzero terms are stored.
+ */
+export declare class GeometricAlgebra extends Handle<W.WAlgebra> {
+    /** Open-dimensional algebra: the first `q` basis vectors square to −1, the next `r` to 0, all others to +1. */
+    static open(q?: number, r?: number): GeometricAlgebra;
+    /** Cl(p, q, r): p basis vectors square to +1, then q to −1, then r to 0. */
+    static fromSignature(p: number, q?: number, r?: number): GeometricAlgebra;
+    /** The algebra of any symmetric metric matrix. */
+    static fromMetric(metric: MatrixLike): GeometricAlgebra;
+    /** The algebra with the metric of a {@link Space}. */
+    static fromSpace(space: Space): GeometricAlgebra;
+    /** Number of basis vectors; `undefined` for an open-dimensional algebra. */
+    get dimension(): number | undefined;
+    /** True when the basis vectors are mutually orthogonal. */
+    get isOrthogonal(): boolean;
+    /** Multivector of dense coefficients, blade e_I at index bitmask(I). */
+    multivector(coefficients: VectorLike): Multivector;
+    /** Multivector of its nonzero terms, e.g. `{ "": 1, "0,2": -3 }` for 1 − 3 e₁∧e₃. */
+    fromTerms(terms: Record<string, number> | BladeTerms): Multivector;
+    scalar(value: number): Multivector;
+    vector(coordinates: VectorLike): Multivector;
+    /** `value` e_{i₁} ∧ … ∧ e_{i_k}; a permutation of the indices changes the sign. */
+    blade(indices: number[], value?: number): Multivector;
+    /** Bivector Σ_{i<j} B_ij e_i ∧ e_j of a skew matrix. */
+    bivector(matrix: MatrixLike): Multivector;
+    /** Unit pseudoscalar of the first `n` basis vectors (all of them when omitted). */
+    pseudoscalar(n?: number): Multivector;
+    /** v₁ ∧ v₂ ∧ … of vectors of equal length. */
+    outerProduct(...vectors: VectorLike[]): Multivector;
+    /** v₁ v₂ … of vectors of equal length: a versor when no factor is null. */
+    geometricProduct(...vectors: VectorLike[]): Multivector;
+    randomMultivector(seed: number, n?: number): Multivector;
+    randomBlade(grade: number, seed: number, n?: number): Multivector;
+}
+/** Full multivector: a sum of terms of any grade. Create one with {@link GeometricAlgebra} or from the library's other objects. */
 export declare class Multivector extends Handle<W.WMultivector> {
     static fromCoefficients(signature: [number, number, number?], coefficients: VectorLike): Multivector;
     static vector(signature: [number, number, number?], coordinates: VectorLike): Multivector;
+    /** The weighted blade of a subspace. */
+    static fromSubspace(s: Subspace): Multivector;
+    static fromBivector(b: Bivector): Multivector;
+    /** The product of the normals of a similitude; the scaling factor is not included. */
+    static fromSimilitude(s: Similitude): Multivector;
+    algebra(): GeometricAlgebra;
+    /** All 2ⁿ coefficients, blade e_I at index bitmask(I). Fails for an open-dimensional algebra; use {@link toArray}. */
     get coefficients(): Float64Array;
+    /** The 2ⁿ coefficients on the first `n` basis vectors. */
+    toArray(n?: number): Float64Array;
+    /** The stored terms. */
+    get terms(): BladeTerms;
+    get scalarPart(): number;
+    /** Coordinates of the grade-1 part. */
+    vectorPart(n?: number): Float64Array;
+    /** Skew matrix B of a bivector Σ_{i<j} B_ij e_i ∧ e_j. */
+    toSkewMatrix(n?: number): Matrix;
+    /** Grades with a coefficient larger than `tolerance`. */
+    grades(tolerance?: number): number[];
+    grade(k: number): Multivector;
+    evenPart(): Multivector;
+    oddPart(): Multivector;
+    add(o: Multivector): Multivector;
+    subtract(o: Multivector): Multivector;
+    times(s: number): Multivector;
     /** Geometric product. */
     gp(o: Multivector): Multivector;
     /** Outer (wedge) product. */
     op(o: Multivector): Multivector;
+    /** Left contraction. */
     lc(o: Multivector): Multivector;
+    /** Right contraction. */
     rc(o: Multivector): Multivector;
-    reverse(): Multivector;
-    inverse(): Multivector;
-    grade(k: number): Multivector;
+    /** Any product by name; `euclidean` replaces the metric by the Euclidean one. */
+    product(name: ProductName, o: Multivector, euclidean?: boolean): Multivector;
+    /** ½(ab − ba). */
+    commutator(o: Multivector): Multivector;
+    /** ½(ab + ba). */
+    antiCommutator(o: Multivector): Multivector;
     scalarProduct(o: Multivector): number;
+    reverse(): Multivector;
+    gradeInvolution(): Multivector;
+    cliffordConjugate(): Multivector;
+    /** Inverse for the geometric product. */
+    inverse(): Multivector;
+    /** Scalar part of a ã; negative for some elements of an indefinite metric. */
+    normSquared(): number;
+    /** Euclidean norm of the coefficients. */
+    euclideanNorm(): number;
+    normalized(): Multivector;
+    /** Contraction into the inverse pseudoscalar of the first `n` basis vectors. */
+    dual(n?: number): Multivector;
+    /** Inverse of {@link dual}. */
+    undual(n?: number): Multivector;
+    exp(): Multivector;
+    dropSmallTerms(tolerance?: number): Multivector;
+    isClose(o: Multivector, rtol?: number, atol?: number): boolean;
+    isBlade(tolerance?: number): boolean;
+    isVersor(tolerance?: number): boolean;
+    /** Orthonormal pairs (u, v) with this Euclidean bivector equal to Σ weight · u ∧ v. */
+    invariantPlanes(): {
+        weight: number;
+        u: Float64Array;
+        v: Float64Array;
+    }[];
+    /** Orthogonal projection of `x` on this blade. */
+    project(x: Multivector): Multivector;
+    /** Reflection v x v⁻¹ of `x` in the line of this vector v. For the hyperplane normal to v use `Versor.from(v).apply(x)`. */
+    reflect(x: Multivector): Multivector;
+    toSubspace(space: Space): Subspace;
+    toBivector(space: Space): Bivector;
+    toSimilitude(space: Space, scalingFactor?: number): Similitude;
     toString(): string;
+    toLatex(): string;
 }
+/** A product of non-null vectors, acting as an orthogonal map on the whole algebra. */
+export declare class Versor extends Handle<W.WVersor> {
+    static from(multivector: Multivector): Versor;
+    /** A unit even versor. */
+    static rotor(multivector: Multivector): Versor;
+    /** The versor of a matrix that preserves the metric. */
+    static fromMatrix(algebra: GeometricAlgebra, matrix: MatrixLike): Versor;
+    /** The rotor exp(B/2): the isometry generated by B, the same map as `bivector.exp()` of a {@link Bivector}. */
+    static fromBivector(bivector: Multivector): Versor;
+    /** Rotation by `angle` in the plane of a 2-blade; for the plane v ∧ u it turns u towards v. */
+    static fromAngle(angle: number, plane: Multivector): Versor;
+    /** The shortest rotation that takes the direction of one vector to the other. */
+    static between(source: Multivector, target: Multivector): Versor;
+    multivector(): Multivector;
+    get kind(): "versor" | "scaling-rotor" | "rotor";
+    inverse(): Versor;
+    apply(x: Multivector): Multivector;
+    mapVector(v: VectorLike): Float64Array;
+    toMatrix(n?: number): Matrix;
+    /** Angle and unit plane of a rotor. */
+    angleAndPlane(): {
+        angle: number;
+        plane: Multivector;
+    };
+}
+/** A linear map of vectors extended to all multivectors: f(a ∧ b) = f(a) ∧ f(b). */
+export declare class Outermorphism extends Handle<W.WOutermorphism> {
+    static fromMatrix(algebra: GeometricAlgebra, matrix: MatrixLike): Outermorphism;
+    apply(x: Multivector): Multivector;
+    transpose(): Outermorphism;
+    determinant(n?: number): number;
+    /** Matrix of the map on the grade-`k` blades (all k×k minors). */
+    compoundMatrix(k: number, n?: number): Matrix;
+}
+/** Independent vectors, in order. */
+export declare class VectorFrame extends Handle<W.WVectorFrame> {
+    private rows;
+    private static wrap;
+    /** The frame of the columns of an n×k matrix. */
+    static fromMatrix(algebra: GeometricAlgebra, matrix: MatrixLike): VectorFrame;
+    get length(): number;
+    toMatrix(): Matrix;
+    gramMatrix(): Matrix;
+    /** Outer product of the vectors. */
+    blade(): Multivector;
+    reciprocal(): VectorFrame;
+    /** Unit vectors of the Gram–Schmidt process. */
+    gramSchmidt(): VectorFrame;
+    /** Curvatures of a curve whose first derivatives are the vectors of this frame. */
+    curvatures(): Float64Array;
+    /** The Darboux bivector of that curve. */
+    darbouxBivector(): Multivector;
+    /** The blades that the Darboux bivector is the sum of. */
+    darbouxBlades(): Multivector[];
+}
+/**
+ * Conformal space of ℝⁿ in full multivectors, with the basis order (e₋, e₊, e₁, …, e_n). {@link Cga} offers the same
+ * objects as subspaces, with more operations, and orders the basis as (e₁, …, e_n, e₊, e₋).
+ */
+export declare class ConformalSpace extends Handle<W.WConformalSpace> {
+    static create(n: number): ConformalSpace;
+    point(position: VectorLike): Multivector;
+    /** IPNS vector of a sphere. */
+    sphere(center: VectorLike, squaredRadius: number): Multivector;
+    /** IPNS vector of a hyperplane. */
+    hyperplane(normal: VectorLike, distance: number): Multivector;
+    /** OPNS blade of the round (point pair, circle, sphere, …) through the points. */
+    roundThrough(...points: VectorLike[]): Multivector;
+    /** OPNS blade of the flat (line, plane, …) through the points. */
+    flatThrough(...points: VectorLike[]): Multivector;
+    toOpns(ipns: Multivector): Multivector;
+    toIpns(opns: Multivector): Multivector;
+    /** Centre of an IPNS sphere, or the position of a point. */
+    center(sphere: Multivector): Float64Array;
+    squaredRadius(sphere: Multivector): number;
+    normal(hyperplane: Multivector): Float64Array;
+    distanceFromOrigin(hyperplane: Multivector): number;
+    squaredDistance(a: Multivector, b: Multivector): number;
+}
+/** The basis and the names in which multivectors of ℝⁿ or of its conformal space are printed. */
+export declare class BasisSpecs extends Handle<W.WBasisSpecs> {
+    static vga(n: number): BasisSpecs;
+    /**
+     * Conformal space of `n` ≥ 4 dimensions (n − 2 Euclidean ones), shown in the null basis (e_o, …, e_∞), or in
+     * (…, e₊, e₋) when `orthogonal`. For multivectors in the basis order of `Cga.canonical`, not of {@link ConformalSpace}.
+     */
+    static cga(n: number, orthogonal?: boolean): BasisSpecs;
+    /** Coefficients in the display basis; those up to `tolerance` times the largest are left out. */
+    displayTerms(x: Multivector, tolerance?: number): BladeTerms;
+    toText(x: Multivector, tolerance?: number): string;
+    toLatex(x: Multivector, tolerance?: number): string;
+}
+/**
+ * Quaternion w + x i + y j + z k, a plain value without WebAssembly memory.
+ *
+ * A rotation by θ about the unit axis n is cos(θ/2) − sin(θ/2) n, as in NuGA.NET's `LinFloat64Quaternion`. Other
+ * software (Three.js for example) uses + sin(θ/2) n: convert with {@link conjugate}.
+ */
+export declare class Quaternion {
+    readonly w: number;
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    constructor(w: number, x: number, y: number, z: number);
+    static fromArray(v: VectorLike): Quaternion;
+    static identity(): Quaternion;
+    static fromAxisAngle(axis: VectorLike, angle: number): Quaternion;
+    static fromMatrix(rotation: MatrixLike): Quaternion;
+    /** Roll about z first, then pitch about x, then yaw about y. */
+    static fromYawPitchRoll(yaw: number, pitch: number, roll: number): Quaternion;
+    /** The shortest rotation from the direction of `source` to that of `target`. */
+    static between(source: VectorLike, target: VectorLike): Quaternion;
+    toArray(): Float64Array;
+    conjugate(): Quaternion;
+    /** The quaternion product `this · o`. For rotations this applies `this` first; see {@link then}. */
+    multiply(o: Quaternion): Quaternion;
+    /** This rotation followed by `next`. */
+    then(next: Quaternion): Quaternion;
+    inverse(): Quaternion;
+    normalized(): Quaternion;
+    /** Rotate one 3-vector, or N packed 3-vectors. */
+    rotate(points: VectorLike): Float64Array;
+    toMatrix(): Matrix;
+    angleAndAxis(): {
+        angle: number;
+        axis: Float64Array;
+    };
+    slerp(o: Quaternion, t: number): Quaternion;
+}
+/**
+ * Dual quaternion `real + ε dual`, a plain value: a rigid motion of space, or a point, a line or a plane.
+ */
+export declare class DualQuaternion {
+    readonly real: Quaternion;
+    readonly dual: Quaternion;
+    constructor(real: Quaternion, dual: Quaternion);
+    /** From eight numbers, real part first. */
+    static fromArray(v: VectorLike): DualQuaternion;
+    static point(position: VectorLike): DualQuaternion;
+    static lineThrough(p: VectorLike, q: VectorLike): DualQuaternion;
+    /** The plane {x : n · x + d = 0}. */
+    static plane(normal: VectorLike, d: number): DualQuaternion;
+    /** Rotate, then translate. */
+    static motion(translation: VectorLike, rotation?: Quaternion): DualQuaternion;
+    /** From a 4×4 rigid motion matrix. */
+    static fromMatrix(m: MatrixLike): DualQuaternion;
+    /** Rotation about an axis through `point`, with a shift of `pitch · angle` along it. */
+    static screw(axis: VectorLike, angle: number, pitch: number, point: VectorLike): DualQuaternion;
+    /** Weighted blend of motions, as used for skinning. */
+    static blend(motions: DualQuaternion[], weights: VectorLike): DualQuaternion;
+    toArray(): Float64Array;
+    multiply(o: DualQuaternion): DualQuaternion;
+    inverse(): DualQuaternion;
+    normalized(): DualQuaternion;
+    log(): DualQuaternion;
+    exp(): DualQuaternion;
+    /** The fraction `t` of a motion along its screw axis. */
+    power(t: number): DualQuaternion;
+    /** Screw interpolation between two motions. */
+    sclerp(o: DualQuaternion, t: number): DualQuaternion;
+    rotation(): Quaternion;
+    translation(): Float64Array;
+    /** The 4×4 matrix of a rigid motion. */
+    toMatrix(): Matrix;
+    /** Move one position, or N packed positions. */
+    transformPositions(points: VectorLike): Float64Array;
+    transformLine(line: DualQuaternion): DualQuaternion;
+    transformPlane(plane: DualQuaternion): DualQuaternion;
+    screwParameters(): {
+        axis: Float64Array;
+        angle: number;
+        pitch: number;
+        point: Float64Array;
+        distance: number;
+    };
+    /** Position of a point. */
+    position(): Float64Array;
+    /** The line in which this plane meets another one. */
+    meetPlane(o: DualQuaternion): DualQuaternion;
+    /** The point in which this line meets a plane. */
+    meetLineWithPlane(plane: DualQuaternion): DualQuaternion;
+    /** The plane that contains this line and a point. */
+    joinLineWithPoint(point: DualQuaternion): DualQuaternion;
+    /** Distance between flats; `kind` says what this object and `o` are. */
+    distanceTo(o: DualQuaternion, kind: "point-point" | "point-line" | "point-plane" | "line-line"): number;
+}
+/** One factor of a {@link MapSequence}. */
+export type ElementaryMap = {
+    type: "rotation";
+    angle: number;
+    u: Float64Array;
+    v: Float64Array;
+} | {
+    type: "scaling";
+    factor: number;
+    direction: Float64Array;
+};
+/** An ordered product of plane rotations and scalings along a direction (−1 is a reflection); the first is applied first. */
+export declare class MapSequence extends Handle<W.WMapSequence> {
+    /** Factor a rotation matrix into rotations in mutually orthogonal planes. */
+    static rotations(matrix: MatrixLike, tolerance?: number): MapSequence;
+    /** Factor an orthogonal matrix into plane rotations and at most one reflection. */
+    static orthogonal(matrix: MatrixLike, tolerance?: number): MapSequence;
+    /** Factor an orthogonal matrix into reflections. */
+    static reflections(matrix: MatrixLike, tolerance?: number): MapSequence;
+    /** Factor a matrix into directional scalings. */
+    static scalings(matrix: MatrixLike): MapSequence;
+    private static factor;
+    get dimension(): number;
+    get length(): number;
+    maps(): ElementaryMap[];
+    toMatrix(): Matrix;
+    inverse(): MapSequence;
+    /** The same map with every rotation written as two reflections. */
+    toReflections(): MapSequence;
+    /** The same orthogonal map with the fewest planes: at most n/2 rotations and one reflection. */
+    reduced(): MapSequence;
+}
+/** The frame a fraction `t` of the way between two orthonormal frames (n×k), along the shortest rotation. */
+export declare function interpolateOrthonormalFrames(a: MatrixLike, b: MatrixLike, t: number): Matrix;
 /** Witt (null) basis ↔ orthonormal metric basis for signature (p, q). */
 export declare class WittConverter extends Handle<W.WWittConverter> {
     static create(p: number, q: number): WittConverter;
@@ -518,5 +858,134 @@ export declare const Signals: {
     planarInverseDft(re: VectorLike, im: VectorLike, samples: number, dt: number, t0: number, n: number, planes?: VectorLike): Float64Array;
     /** Dalal's sandwich transform (5.1) in the plane j = u ∧ w (`plane` = [u, w], 2n values): W×n vectors. */
     sandwichFourierTransform(x: VectorLike, n: number, dt: number, t0: number, plane: VectorLike, omegas: VectorLike): Float64Array;
+};
+/** Complex data: `re` and `im` are rows×cols, row-major. */
+export interface ComplexArray {
+    re: Float64Array;
+    im: Float64Array;
+    rows: number;
+    cols: number;
+}
+export type ComplexLike = {
+    re: VectorLike;
+    im: VectorLike;
+};
+/** Groups of {@link SymmetryGroup.named}; the argument is the number of phases, channels, planes or modes. */
+export type SymmetryGroupName = "cyclic-channel-shift" | "cyclic-phase-shift" | "quarter-turn" | "phasor-conjugation" | "cyclic-phase-shift-with-quarter-turn" | "cyclic-phase-shift-with-quarter-turn-and-conjugation" | "special-orthogonal" | "tops-torus" | "dihedral" | "dihedral-phase-shift" | "dihedral-phase-shift-with-quarter-turn" | "special-unitary" | "unitary";
+/**
+ * A compact group of real orthogonal matrices. Its average projects any operator on the operators that commute with
+ * the group, and {@link rho} measures how far an operator is from that class.
+ */
+export declare class SymmetryGroup extends Handle<W.WSymmetryGroup> {
+    static named(name: SymmetryGroupName, n: number): SymmetryGroup;
+    /** The finite group generated by orthogonal matrices. */
+    static finite(name: string, generators: MatrixLike[]): SymmetryGroup;
+    /** This channel symmetry on signals of `period` samples, together with the time shifts when `timeShifts` is true. */
+    onSignals(period: number, timeShifts?: boolean): SymmetryGroup;
+    get name(): string;
+    /** Size of the matrices that the group acts on. */
+    get dimension(): number;
+    /** Orthogonal projection of an operator on the commuting operators. */
+    average(a: MatrixLike): Matrix;
+    /** Relative distance ‖A − average(A)‖ / ‖A‖ from the commuting operators: 0 inside the class, at most 1. */
+    rho(a: MatrixLike): number;
+    /** Orthonormal basis of the commuting operators. */
+    commutantBasis(): Matrix[];
+    commutantDimension(): number;
+    /** Schur type of an irreducible representation. */
+    irreducibleType(): "real" | "complex" | "quaternionic";
+    /** Lower bound of the smallest eigenvalue of ½(A + Aᵀ) from the group average of A. */
+    certifyPassivity(a: MatrixLike): PassivityCertificate;
+}
+/** Result of {@link SymmetryGroup.certifyPassivity}. */
+export interface PassivityCertificate {
+    margin: number;
+    residual: number;
+    frobeniusResidual: number;
+    lowerBound: number;
+    certified: boolean;
+}
+/** Split of an oscillation Re(z e^{jθ}) into two circular motions of opposite sense. */
+export interface Polarization {
+    semiMajor: number;
+    semiMinor: number;
+    energy: number;
+    isLinear: boolean;
+    /** Norm of the part of z outside the given plane. */
+    outOfPlaneResidual: number;
+    /** Radii of the two circles. */
+    plusRadius: number;
+    minusRadius: number;
+    plus: ComplexArray;
+    minus: ComplexArray;
+}
+/** One circle or line of a {@link HarmonicSpectrum}. */
+export interface HarmonicComponent {
+    harmonic: number;
+    /** Channel sequence index; `null` in a signal-adaptive spectrum. */
+    piece: number | null;
+    /** Circle radius, or half the length of a line. */
+    size: number;
+    kind: "circle" | "line";
+    /** Sense of rotation of a circle, 0 for a line. */
+    sense: 1 | -1 | 0;
+    phasor: ComplexArray;
+}
+/** A real periodic signal of several channels as a sum of circles and lines. */
+export declare class HarmonicSpectrum extends Handle<W.WHarmonicSpectrum> {
+    /**
+     * @param x T×n samples (rows = time)
+     * @param plane `"symmetry"` uses the fixed planes of the channel sequences, `"signal"` the plane of each harmonic
+     */
+    static analyze(x: MatrixLike, plane?: "symmetry" | "signal"): HarmonicSpectrum;
+    private shape;
+    components(): HarmonicComponent[];
+    /** The signal (T×n) from its components. */
+    reconstruct(): Matrix;
+    /** Equal to the sum of squares of the signal. */
+    energy(): number;
+}
+/** The linear time-periodic operator w = A∗z + e^{j2ω₀t} B∗conj(z), such as different gains on the d and q axes. */
+export declare class RotatingFrameOperator extends Handle<W.WRotatingFrameOperator> {
+    static fromDqGains(period: number, baseBin: number, dGain: number, qGain: number): RotatingFrameOperator;
+    /** From the multipliers A(ν) and B(ν) in the rotating frame. */
+    static fromMultipliers(baseBin: number, a: ComplexLike, b: ComplexLike): RotatingFrameOperator;
+    /** Apply to T×columns complex samples. */
+    apply(z: ComplexLike, columns?: number): ComplexArray;
+    /** Conjugate-linear share |B|/√(|A|² + |B|²) of the mirror pair through a bin. */
+    pairRho(bin: number): number;
+    /** The bin 2ω₀ − m that bin m is coupled to. */
+    mirrorBin(bin: number): number;
+    /** Smallest eigenvalue of the Hermitian part; the operator is passive when it is not negative. */
+    passivityMargin(): number;
+}
+/** Transforms and operators of multichannel signals. A real signal is a T×n matrix (rows = time, columns = channels). */
+export declare const Symmetry: {
+    /** Symmetrical components q = Sₙᴴ u of n phase phasors. */
+    sequenceAnalysis(u: ComplexLike): ComplexArray;
+    /** Inverse of {@link Symmetry.sequenceAnalysis}. */
+    sequenceSynthesis(q: ComplexLike): ComplexArray;
+    /** Sequence × harmonic spectrum (n×T) of a real signal. */
+    jointDft(x: MatrixLike): ComplexArray;
+    /** Inverse of {@link Symmetry.jointDft}. */
+    inverseJointDft(s: ComplexArray): Matrix;
+    /** Periodic Hilbert transform of every channel. */
+    hilbert(x: MatrixLike): Matrix;
+    /** x + jHx of every channel. */
+    analyticSignal(x: MatrixLike): ComplexArray;
+    /** Fractional power Fᵗ of the n-point unitary DFT matrix. */
+    fractionalDft(n: number, t: number, alternativeBranch?: boolean): ComplexArray;
+    /** Short-time DFT of every channel; row = frame · window length + bin. */
+    stft(x: MatrixLike, window: VectorLike, hop: number, circular?: boolean): ComplexArray;
+    /** Circular components and ellipse of a complex amplitude, in the plane (p, q) or in its own plane. */
+    polarization(z: ComplexLike, plane?: [VectorLike, VectorLike]): Polarization;
+    /** Convolution whose kernel is turned by the direction of each input sample, or its linear or nonlinear part. */
+    steeredConvolution(kernel: MatrixLike, x: MatrixLike, part?: "all" | "linear" | "nonlinear"): Matrix;
+    /** ρ of a 2n×2n phasor operator for every group of the cyclic symmetry ladder. */
+    classify(a: MatrixLike): {
+        name: string;
+        classDimension: number;
+        rho: number;
+    }[];
 };
 export {};

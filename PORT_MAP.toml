@@ -5,7 +5,6 @@
 
 [modules]
 "tolerances.py"                = { rust = ["crates/nuga/src/tolerances.rs"], status = "ported" }
-"_clifford_tolerances.py"      = { rust = ["crates/nuga/src/tolerances.rs"], status = "ported" }
 "kernels/utils.py"             = { rust = ["crates/nuga/src/kernels/utils.rs"], status = "ported" }
 "kernels/accuracy.py"          = { rust = ["crates/nuga/src/kernels/accuracy.rs"], status = "ported" }
 "kernels/reflections.py"       = { rust = ["crates/nuga/src/kernels/reflections.rs"], status = "ported" }
@@ -49,9 +48,36 @@
 "geometry/cga_components.py"   = { rust = ["crates/nuga/src/geometry/cga_components.rs"], status = "ported" }
 "geometry/canonical_cga.py"    = { rust = ["crates/nuga/src/geometry/cga.rs"], status = "ported" }
 "geometry/witt_cga.py"         = { rust = ["crates/nuga/src/geometry/cga.rs"], status = "ported" }
-"clifford/form.py"             = { rust = ["crates/nuga/src/clifford/form.rs"], status = "ported" }
-"clifford/multivector.py"      = { rust = ["crates/nuga/src/clifford/multivector.rs"], status = "ported" }
+"clifford/form.py"             = { rust = ["crates/nuga/src/clifford/mod.rs"], status = "ported" }
+"clifford/multivector.py"      = { rust = ["crates/nuga/src/clifford/mod.rs"], status = "ported" }
 "signals/vector_signals.py"    = { rust = ["crates/nuga/src/signals/mod.rs", "crates/nuga/src/kernels/fft.rs"], status = "ported" }
+"algebra/algebra.py"           = { rust = ["crates/nuga/src/algebra/algebra.rs"], status = "ported" }
+"algebra/basis.py"             = { rust = ["crates/nuga/src/algebra/basis.rs"], status = "ported" }
+"algebra/bivectors.py"         = { rust = ["crates/nuga/src/algebra/bivectors.rs"], status = "ported" }
+"algebra/conformal.py"         = { rust = ["crates/nuga/src/algebra/conformal.rs"], status = "ported" }
+"algebra/convert.py"           = { rust = ["crates/nuga/src/algebra/convert.rs"], status = "ported" }
+"algebra/form.py"              = { rust = ["crates/nuga/src/algebra/form.rs"], status = "ported" }
+"algebra/frames.py"            = { rust = ["crates/nuga/src/algebra/frames.rs"], status = "ported" }
+"algebra/maps.py"              = { rust = ["crates/nuga/src/algebra/maps.rs"], status = "ported" }
+"algebra/multivector.py"       = { rust = ["crates/nuga/src/algebra/multivector.rs"], status = "ported" }
+"linalg/maps.py"               = { rust = ["crates/nuga/src/linalg/maps.rs"], status = "ported" }
+"linalg/quaternions.py"        = { rust = ["crates/nuga/src/linalg/quaternions.rs"], status = "ported" }
+"spaces/basis_specs.py"        = { rust = ["crates/nuga/src/spaces/basis_specs.rs"], status = "ported" }
+"geometry/_rounds.py"          = { rust = ["crates/nuga/src/geometry/rounds.rs"], status = "ported" }
+"kernels/determinants.py"      = { rust = ["crates/nuga/src/kernels/determinants.rs"], status = "ported" }
+"kernels/orthogonal.py"        = { rust = ["crates/nuga/src/kernels/orthogonal.rs"], status = "ported" }
+"symmetry/_kernels.py"         = { rust = ["crates/nuga/src/symmetry/kernels.rs"], status = "ported" }
+"symmetry/groups.py"           = { rust = ["crates/nuga/src/symmetry/groups.rs"], status = "ported" }
+"symmetry/commutant.py"        = { rust = ["crates/nuga/src/symmetry/commutant.rs"], status = "ported" }
+"symmetry/dihedral.py"         = { rust = ["crates/nuga/src/symmetry/dihedral.rs"], status = "ported" }
+"symmetry/dual_polarization.py" = { rust = ["crates/nuga/src/symmetry/dual_polarization.rs"], status = "ported" }
+"symmetry/ladder.py"           = { rust = ["crates/nuga/src/symmetry/ladder.rs"], status = "ported" }
+"symmetry/operators.py"        = { rust = ["crates/nuga/src/symmetry/operators.rs"], status = "ported" }
+"symmetry/passivity.py"        = { rust = ["crates/nuga/src/symmetry/passivity.rs"], status = "ported" }
+"symmetry/polarization.py"     = { rust = ["crates/nuga/src/symmetry/polarization.rs"], status = "ported" }
+"symmetry/steered.py"          = { rust = ["crates/nuga/src/symmetry/steered.rs"], status = "ported" }
+"symmetry/time_frequency.py"   = { rust = ["crates/nuga/src/symmetry/time_frequency.rs"], status = "ported" }
+"symmetry/transforms.py"       = { rust = ["crates/nuga/src/symmetry/transforms.rs"], status = "ported" }
 
 # Files that are watched but never ported. A change to them is reported (it may mean the
 # fixtures generator should cover something new) but does not trigger a Rust update.

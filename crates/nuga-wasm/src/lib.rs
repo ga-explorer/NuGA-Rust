@@ -4,16 +4,23 @@
 //! `projectVectors`, `applyExponentialBatch`) take N points packed as an N×n row-major array
 //! so that a whole D3/Three.js buffer is transformed in one call. The `signals*` functions
 //! (module `signals`) batch whole vector-valued signals: polar scale-rotations, VV convolution
-//! and planar Fourier transforms.
+//! and planar Fourier transforms. The modules `algebra`, `linalg` and `symmetry` bind the crate modules of the same
+//! names: full multivectors, quaternions and map factorizations, and symmetry-equivariant operators.
 use js_sys::{Array, Float64Array};
 use nuga::rng::Rng;
 use nuga::{Bivector, Mat, NugaError, Similitude, Space, Subspace, Vector};
 use wasm_bindgen::prelude::*;
 
+mod algebra;
+pub use algebra::*;
 mod geometry;
 pub use geometry::*;
+mod linalg;
+pub use linalg::*;
 mod signals;
 pub use signals::*;
+mod symmetry;
+pub use symmetry::*;
 
 type JsResult<T> = Result<T, JsError>;
 
@@ -232,6 +239,21 @@ impl WSpace {
             out.push(&JsValue::from(WSubspace { inner: e.subspace }));
         }
         Ok(out)
+    }
+    /// The reciprocal frame of the k columns of an n×k matrix.
+    #[wasm_bindgen(js_name = reciprocalFrame)]
+    pub fn reciprocal_frame(&self, frame: &[f64], k: usize) -> JsResult<Vec<f64>> {
+        Ok(rows(&self.inner.get_reciprocal_frame(&mat(frame, self.inner.dimensions(), k)?).map_err(je)?))
+    }
+    /// `[1 or 0, squared scale]`: whether a matrix is a similarity of the metric.
+    #[wasm_bindgen(js_name = similarityRatio)]
+    pub fn similarity_ratio(&self, a: &[f64]) -> JsResult<Vec<f64>> {
+        let (yes, ratio) = self.inner.is_similarity(&sq(a, self.inner.dimensions())?).map_err(je)?;
+        Ok(vec![yes as u8 as f64, ratio])
+    }
+    #[wasm_bindgen(js_name = isIsometry)]
+    pub fn is_isometry(&self, a: &[f64]) -> JsResult<bool> {
+        Ok(self.inner.is_isometry(&sq(a, self.inner.dimensions())?))
     }
     #[wasm_bindgen(js_name = optimalFrameRotation)]
     pub fn optimal_frame_rotation(&self, a: &[f64], b: &[f64], k: usize) -> JsResult<Vec<f64>> {

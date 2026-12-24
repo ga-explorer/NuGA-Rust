@@ -137,7 +137,7 @@ dependencies = [
 
 [[package]]
 name = "nuga"
-version = "0.5.0"
+version = "0.6.2"
 dependencies = [
  "nalgebra",
  "serde_json",
@@ -145,7 +145,7 @@ dependencies = [
 
 [[package]]
 name = "nuga-wasm"
-version = "0.5.0"
+version = "0.6.2"
 dependencies = [
  "js-sys",
  "nuga",

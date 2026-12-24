@@ -292,12 +292,8 @@ impl Similitude {
             return self.0.space.scalar_zero();
         }
         let mapped = self.map_column_vectors(b)?;
-        let result = self.0.space.subspace(&mapped, sub.weight(), false)?;
-        if result.subspace_dimensions() == k {
-            Ok(result)
-        } else {
-            self.0.space.scalar_zero()
-        }
+        // The map is invertible, so no column length may count as zero.
+        sub.from_linear_image(&mapped, sub.weight(), 0.0)
     }
     pub fn map_bivector(&self, b: &Bivector) -> Result<Bivector> {
         self.check_same(b.base_space(), "Bivector must belong to the same metric space.")?;

@@ -1,5 +1,3 @@
-//! Dense Clifford algebra over a symmetric bilinear form (port of `nuga/clifford`).
-pub mod form;
-pub mod multivector;
-pub use form::{QuadraticForm, Signature};
-pub use multivector::{vectors, Multivector, MAX_DIMENSION};
+//! The former name of [`crate::algebra`]. It only forwards to it.
+#[deprecated(since = "0.6.1", note = "use nuga::algebra")]
+pub use crate::algebra::{Multivector, QuadraticForm, Signature};

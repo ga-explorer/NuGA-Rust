@@ -13,7 +13,7 @@
 <p class="lead">NuGA is the Rust + WebAssembly port of the NuGApy Python library, with a TypeScript API.
 Every example on this site runs on your machine; nothing is sent to a server.</p>
 <div class="cards">
-  <div class="card"><b>Same numbers as Python</b><span>2,199 fixtures generated from NuGApy replay through this WebAssembly module. <a href="equivalence.html">Check it here</a>.</span></div>
+  <div class="card"><b>Same numbers as Python</b><span>2,456 fixtures generated from NuGApy replay through this WebAssembly module. <a href="equivalence.html">Check it here</a>.</span></div>
   <div class="card"><b>Fast</b><span>Object operations run 8–150× faster than NuGApy in the browser, and 12–370× natively. <a href="benchmarks.html">Measure it on your machine</a>.</span></div>
   <div class="card"><b>Plays with your libraries</b><span>Batch methods read and write packed <code>Float64Array</code>s, ready for Three.js, Babylon.js, D3 or TensorFlow.js. <a href="demos.html">See demos</a>.</span></div>
 </div>
@@ -148,24 +148,83 @@ const screw = cga.screwMotion3d([0, 0, 0], [0, 0, 1], Math.PI / 2, 1);
 print("screw motion of (1,0,0):", cga.mapPoints(screw, [1, 0, 0]));
 </script></div>
 
-<h2 id="pga">Projective geometry, Clifford algebra and converters</h2>
-<p><code>Pga.create(n)</code> builds the degenerate (Galilean) model of R<sup>n</sup>; <code>Multivector</code> is a dense element of Cl(p, q, r)
-with coefficients indexed by blade bitmask; <code>AffineSubspace.fromPoints</code> fits a line or plane by PCA;
+<h2 id="pga">Projective geometry, fits and converters</h2>
+<p><code>Pga.create(n)</code> builds the degenerate (Galilean) model of R<sup>n</sup>; <code>AffineSubspace.fromPoints</code> fits a line or plane by PCA;
 <code>WittConverter</code> switches between null and orthonormal bases.</p>
 <div class="play"><script type="text/plain">
 const pga = Pga.create(3);
 print("PGA point (a trivector, as in NuGApy):", pga.point([1, 2, 3]));
-
-const e1 = Multivector.vector([3, 0], [1, 0, 0]), e2 = Multivector.vector([3, 0], [0, 1, 0]);
-const B = e1.gp(e2);
-print("e1e2 =", B, " (e1e2)² =", B.gp(B));
-print("inverse of e1 + 2 e2:", Multivector.vector([3, 0], [1, 2, 0]).inverse());
 
 const fit = AffineSubspace.fromPoints(2, [0, 0.1, 1, 0.9, 2, 2.1, 3, 2.9], 1);
 print("best-fit line through", fit.origin, "projection of (3,0):", fit.project([3, 0]));
 
 const w = WittConverter.create(2, 1);
 print("Witt coordinates of (1,2,3):", w.metricToWittVector([1, 2, 3]));
+</script></div>
+
+<h2 id="multivectors">Full multivectors</h2>
+<p>A <code>Subspace</code> is one weighted blade, stored as a basis. A <code>Multivector</code> is any sum of blades. Create it with a
+<code>GeometricAlgebra</code>: of a signature, of any metric matrix, or open-dimensional, where a multivector may use any of 128 basis
+vectors and only its nonzero terms are stored. <code>Versor</code>, <code>Outermorphism</code>, <code>VectorFrame</code> and
+<code>ConformalSpace</code> build on it, and <code>toSubspace</code>, <code>toBivector</code> and <code>toSimilitude</code> lead back to the
+other classes.</p>
+<div class="play"><script type="text/plain">
+const ga = GeometricAlgebra.fromSignature(3);
+const e1 = ga.blade([0]), e2 = ga.blade([1]);
+const B = e1.gp(e2);
+print("e1e2 =", B, " (e1e2)² =", B.gp(B));
+print("inverse of e1 + 2 e2:", ga.vector([1, 2, 0]).inverse());
+
+const rotor = Versor.fromBivector(ga.blade([1, 0], Math.PI / 2));    // exp(B/2): e1 towards e2
+print("rotor:", rotor.multivector(), " maps e1 to", rotor.mapVector([1, 0, 0]));
+
+const f = Outermorphism.fromMatrix(ga, [[1, 2, 0], [0, 3, 1], [1, 0, 1]]);
+print("det f =", f.determinant(), " f(e1e2) =", f.apply(B));
+
+const open = GeometricAlgebra.open();
+print("many dimensions, two terms:", open.fromTerms({ "": 2, "3,70": 1.5 }));
+
+const cga = ConformalSpace.create(3);
+const sphere = cga.sphere([1, 2, 3], 4);
+print("sphere centre", cga.center(sphere), "squared radius", cga.squaredRadius(sphere));
+</script></div>
+
+<h2 id="motions">Quaternions, rigid motions and factorizations</h2>
+<p><code>Quaternion</code> and <code>DualQuaternion</code> are plain values without WebAssembly memory. A rotation by θ about n is the
+quaternion cos(θ/2) − sin(θ/2) n, as in NuGA.NET. Three.js uses the opposite sign: pass it <code>q.conjugate()</code>.
+<code>MapSequence</code> writes a matrix as a product of plane rotations, reflections or scalings.</p>
+<div class="play"><script type="text/plain">
+const q = Quaternion.fromAxisAngle([0, 0, 1], Math.PI / 2);
+print(q, " maps x to", q.rotate([1, 0, 0]));
+print("halfway:", Quaternion.identity().slerp(q, 0.5).angleAndAxis());
+
+const m = DualQuaternion.motion([1, 2, 3], q);                       // rotate, then translate
+print("moved points:", m.transformPositions([1, 0, 0, 0, 0, 0]));
+print("as a screw:", m.screwParameters());
+const line = DualQuaternion.lineThrough([0, 0, 0], [0, 0, 1]);
+print("distance to the z axis:", DualQuaternion.point([3, 4, 9]).distanceTo(line, "point-line"));
+
+const R = Space.euclidean(5).randomBivector(9).exp().isometryMatrix();
+print("a 5D rotation has the angles", MapSequence.rotations(R).maps().map((r) => r.angle));
+print("factors of a shear:", MapSequence.scalings([[1, 1], [0, 1]]).maps());
+</script></div>
+
+<h2 id="symmetry">Symmetry-equivariant operators</h2>
+<p>A <code>SymmetryGroup</code> averages any matrix over the group, which projects it on the matrices that commute with the group.
+<code>rho</code> is the relative distance from them. <code>Symmetry</code> has the matching transforms of multichannel signals (rows are
+time samples, columns are channels), and <code>HarmonicSpectrum</code> splits a signal into circular and linear motions.</p>
+<div class="play"><script type="text/plain">
+const shift = SymmetryGroup.named("cyclic-channel-shift", 3);
+const A = [[2, 0.3, 0.1], [0.1, 2.2, 0.3], [0.4, 0.1, 1.9]];
+print("nearest circulant matrix:\n" + shift.average(A));
+print("rho =", shift.rho(A), " free parameters:", shift.commutantDimension());
+print("passive?", shift.certifyPassivity(A));
+
+const T = 24, w = 2 * Math.PI / T;                                   // three phases with a fifth harmonic
+const x = Array.from({ length: T }, (_, t) => [0, 1, 2].map((k) =>
+  Math.cos(w * t - 2 * Math.PI * k / 3) + 0.2 * Math.cos(5 * w * t + 2 * Math.PI * k / 3)));
+for (const c of HarmonicSpectrum.analyze(x).components())
+  if (c.size > 1e-9) print(`harmonic ${c.harmonic}: ${c.kind}, size ${c.size.toFixed(4)}, sense ${c.sense}`);
 </script></div>
 
 <h2 id="matrices">Matrices and batch data</h2>

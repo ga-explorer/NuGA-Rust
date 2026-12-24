@@ -16,6 +16,8 @@ import math
 import numpy as np
 import scipy.linalg as sla
 
+from ..kernels.determinants import DeterminantData
+from ..kernels.orthogonal import log_of_plane_isometry, log_of_small_isometry
 from ..kernels import linalg as la
 from ..kernels import utils as U
 from ..tolerances import NumericalLinearAlgebraTolerances
@@ -54,9 +56,9 @@ def _log_of_metric_orthogonal(rotor: np.ndarray) -> np.ndarray:
 from ..kernels.reflections import factorize_isometry_into_reflections  # noqa: E402,F401
 
 
-def factorize_isometry_to_normals(isometry, eta: np.ndarray, dim: int):
+def factorize_isometry_to_normals(isometry, eta: np.ndarray, dim: int, null_tolerance: float = 0.0):
     current = np.array(U.as_matrix(isometry), dtype=np.float64)
-    reflections = factorize_isometry_into_reflections(current, eta, dim)
+    reflections = factorize_isometry_into_reflections(current, eta, dim, null_tolerance)
     if not reflections:
         return None
     return np.column_stack(reflections)
@@ -214,19 +216,10 @@ class CanonicalQuadraticSpace(QuadraticSpace):
 
     @property
     def metric_matrix_determinant(self):
-        """``(sign, log|det|, value)`` of ``diag(η)`` (``GetDiagonalMatrixDeterminantData``)."""
+        """``det diag(η)`` as a :class:`DeterminantData` (unpacks as ``(sign, log|det|, value)``)."""
         if self._det is None:
             z = self.tolerances.zero
-            sign = 1
-            log_abs = 0.0
-            for d in self._eta:
-                if abs(d) <= z:
-                    sign, log_abs = 0, -math.inf
-                    break
-                if d < 0.0:
-                    sign = -sign
-                log_abs += math.log(abs(d))
-            self._det = (sign, log_abs, 0.0 if sign == 0 else sign * U.cs_exp(log_abs))
+            self._det = DeterminantData.from_product(0.0 if abs(d) <= z else d for d in self._eta)
         return self._det
 
     is_positive_definite = property(lambda self: self._is_positive_definite)
@@ -418,7 +411,15 @@ class CanonicalQuadraticSpace(QuadraticSpace):
             return la.enforce_skew_symmetry(la.log_of_orthogonal(r, self.tolerances.zero))
         if not self._is_pseudo_euclidean:
             return self._log_of_radical_fixing_isometry(r)
-        l = _log_of_metric_orthogonal(r)
+        eta = self._eta
+        skew = 0.5 * (r - eta[:, None] * eta[None, :] * r.T) if np.all(eta != 0.0) else None
+        l = None
+        if skew is not None:
+            l = log_of_small_isometry(skew, r)
+            if l is None:
+                l = log_of_plane_isometry(skew, r)
+        if l is None:
+            l = _log_of_metric_orthogonal(r)
         eta = self._eta
         projected = np.zeros((dim, dim))
         for j in range(dim):
@@ -440,7 +441,7 @@ class CanonicalQuadraticSpace(QuadraticSpace):
         return self.exp_of_generator_core(generator)
 
     def similitude_from_isometry_core(self, isometry, scale: float):
-        normals = factorize_isometry_to_normals(isometry, self._eta, self.dimensions)
+        normals = factorize_isometry_to_normals(isometry, self._eta, self.dimensions, self.tolerances.zero)
         return self.identity_similitude(scale) if normals is None else self.similitude(normals, scale)
 
     def is_isometry_in_exp_image(self, isometry) -> bool:

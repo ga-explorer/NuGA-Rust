@@ -3,6 +3,7 @@ pub mod affine;
 pub mod cga;
 pub mod cga_components;
 pub mod pga;
+pub mod rounds;
 pub mod vectors;
 
 pub use affine::AffineSubspace;

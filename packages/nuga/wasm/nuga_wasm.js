@@ -85,6 +85,363 @@ export class WAffine {
 }
 if (Symbol.dispose) WAffine.prototype[Symbol.dispose] = WAffine.prototype.free;
 
+/**
+ * A geometric algebra: a fixed quadratic form, or an open-dimensional diagonal metric.
+ */
+export class WAlgebra {
+    static __wrap(ptr) {
+        const obj = Object.create(WAlgebra.prototype);
+        obj.__wbg_ptr = ptr;
+        WAlgebraFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WAlgebraFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_walgebra_free(ptr, 0);
+    }
+    /**
+     * Σ_{i<j} B_ij e_i ∧ e_j of a skew n×n matrix.
+     * @param {Float64Array | number[]} matrix
+     * @param {number} n
+     * @returns {WMultivector}
+     */
+    bivector(matrix, n) {
+        const val2 = +n;
+        const ptr0 = passArrayF64ToWasm0(matrix, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.walgebra_bivector(this.__wbg_ptr, ptr0, len0, val2);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @param {Uint32Array | number[]} indices
+     * @param {number} value
+     * @returns {WMultivector}
+     */
+    bladeTerm(indices, value) {
+        const val2 = +value;
+        const ptr0 = passArray32ToWasm0(indices, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.walgebra_bladeTerm(this.__wbg_ptr, ptr0, len0, val2);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @returns {number | undefined}
+     */
+    dimension() {
+        const ret = wasm.walgebra_dimension(this.__wbg_ptr);
+        return ret === Number.MAX_SAFE_INTEGER ? undefined : ret;
+    }
+    /**
+     * @param {Float64Array | number[]} metric
+     * @param {number} n
+     * @returns {WAlgebra}
+     */
+    static fromMetric(metric, n) {
+        const val2 = +n;
+        const ptr0 = passArrayF64ToWasm0(metric, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.walgebra_fromMetric(ptr0, len0, val2);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WAlgebra.__wrap(ret[0]);
+    }
+    /**
+     * @param {number} p
+     * @param {number} q
+     * @param {number} r
+     * @returns {WAlgebra}
+     */
+    static fromSignature(p, q, r) {
+        const ret = wasm.walgebra_fromSignature(p, q, r);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WAlgebra.__wrap(ret[0]);
+    }
+    /**
+     * @param {WSpace} space
+     * @returns {WAlgebra}
+     */
+    static fromSpace(space) {
+        _assertClass(space, WSpace);
+        const ret = wasm.walgebra_fromSpace(space.__wbg_ptr);
+        return WAlgebra.__wrap(ret);
+    }
+    /**
+     * Sum of `[k, i_1..i_k, c, ...]` groups; indices in any order, repeated blades are added.
+     * @param {Float64Array | number[]} terms
+     * @returns {WMultivector}
+     */
+    fromTerms(terms) {
+        const ptr0 = passArrayF64ToWasm0(terms, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.walgebra_fromTerms(this.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * v_1 v_2 … v_k of `k` packed vectors (k×n).
+     * @param {Float64Array | number[]} vectors
+     * @param {number} n
+     * @returns {WMultivector}
+     */
+    geometricProductOfVectors(vectors, n) {
+        const val2 = +n;
+        const ptr0 = passArrayF64ToWasm0(vectors, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.walgebra_geometricProductOfVectors(this.__wbg_ptr, ptr0, len0, val2);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @returns {boolean}
+     */
+    isOrthogonal() {
+        const ret = wasm.walgebra_isOrthogonal(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @param {number | null} [n]
+     * @returns {Float64Array}
+     */
+    metricMatrix(n) {
+        const ret = wasm.walgebra_metricMatrix(this.__wbg_ptr, isLikeNone(n) ? Number.MAX_SAFE_INTEGER : (n) >>> 0);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * Dense coefficients, blade e_I at index bitmask(I).
+     * @param {Float64Array | number[]} coefficients
+     * @returns {WMultivector}
+     */
+    multivector(coefficients) {
+        const ptr0 = passArrayF64ToWasm0(coefficients, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.walgebra_multivector(this.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * Open-dimensional algebra whose first `q` basis vectors square to −1, the next `r` to 0 and all others to +1.
+     * @param {number} q
+     * @param {number} r
+     * @returns {WAlgebra}
+     */
+    static open(q, r) {
+        const ret = wasm.walgebra_open(q, r);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WAlgebra.__wrap(ret[0]);
+    }
+    /**
+     * v_1 ∧ … ∧ v_k of `k` packed vectors (k×n).
+     * @param {Float64Array | number[]} vectors
+     * @param {number} n
+     * @returns {WMultivector}
+     */
+    outerProductOfVectors(vectors, n) {
+        const val2 = +n;
+        const ptr0 = passArrayF64ToWasm0(vectors, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.walgebra_outerProductOfVectors(this.__wbg_ptr, ptr0, len0, val2);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @param {number | null} [n]
+     * @returns {WMultivector}
+     */
+    pseudoscalar(n) {
+        const ret = wasm.walgebra_pseudoscalar(this.__wbg_ptr, isLikeNone(n) ? Number.MAX_SAFE_INTEGER : (n) >>> 0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @param {bigint} seed
+     * @param {number} grade
+     * @param {number | null} [n]
+     * @returns {WMultivector}
+     */
+    randomBlade(seed, grade, n) {
+        const ret = wasm.walgebra_randomBlade(this.__wbg_ptr, seed, grade, isLikeNone(n) ? Number.MAX_SAFE_INTEGER : (n) >>> 0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @param {bigint} seed
+     * @param {number | null} [n]
+     * @returns {WMultivector}
+     */
+    randomMultivector(seed, n) {
+        const ret = wasm.walgebra_randomMultivector(this.__wbg_ptr, seed, isLikeNone(n) ? Number.MAX_SAFE_INTEGER : (n) >>> 0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @param {number} value
+     * @returns {WMultivector}
+     */
+    scalar(value) {
+        const ret = wasm.walgebra_scalar(this.__wbg_ptr, value);
+        return WMultivector.__wrap(ret);
+    }
+    /**
+     * @param {Float64Array | number[]} coordinates
+     * @returns {WMultivector}
+     */
+    vector(coordinates) {
+        const ptr0 = passArrayF64ToWasm0(coordinates, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.walgebra_vector(this.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+}
+if (Symbol.dispose) WAlgebra.prototype[Symbol.dispose] = WAlgebra.prototype.free;
+
+/**
+ * The basis in which multivectors of a vector or conformal space are printed.
+ */
+export class WBasisSpecs {
+    static __wrap(ptr) {
+        const obj = Object.create(WBasisSpecs.prototype);
+        obj.__wbg_ptr = ptr;
+        WBasisSpecsFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WBasisSpecsFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wbasisspecs_free(ptr, 0);
+    }
+    /**
+     * @param {number} n
+     * @param {boolean} orthogonal
+     * @returns {WBasisSpecs}
+     */
+    static cga(n, orthogonal) {
+        const ret = wasm.wbasisspecs_cga(n, orthogonal);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WBasisSpecs.__wrap(ret[0]);
+    }
+    /**
+     * @param {WMultivector} x
+     * @param {number} tolerance
+     * @returns {Float64Array}
+     */
+    displayTerms(x, tolerance) {
+        _assertClass(x, WMultivector);
+        const ret = wasm.wbasisspecs_displayTerms(this.__wbg_ptr, x.__wbg_ptr, tolerance);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @param {WMultivector} x
+     * @param {number} tolerance
+     * @returns {string}
+     */
+    toLatex(x, tolerance) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            _assertClass(x, WMultivector);
+            const ret = wasm.wbasisspecs_toLatex(this.__wbg_ptr, x.__wbg_ptr, tolerance);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * @param {WMultivector} x
+     * @param {number} tolerance
+     * @returns {string}
+     */
+    toText(x, tolerance) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            _assertClass(x, WMultivector);
+            const ret = wasm.wbasisspecs_toText(this.__wbg_ptr, x.__wbg_ptr, tolerance);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * @param {number} n
+     * @returns {WBasisSpecs}
+     */
+    static vga(n) {
+        const ret = wasm.wbasisspecs_vga(n);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WBasisSpecs.__wrap(ret[0]);
+    }
+}
+if (Symbol.dispose) WBasisSpecs.prototype[Symbol.dispose] = WBasisSpecs.prototype.free;
+
 export class WBivector {
     static __wrap(ptr) {
         const obj = Object.create(WBivector.prototype);
@@ -1134,7 +1491,412 @@ export class WComplexArray {
 if (Symbol.dispose) WComplexArray.prototype[Symbol.dispose] = WComplexArray.prototype.free;
 
 /**
- * Dense Clifford algebra Cl(p, q, r) multivector (2^n coefficients, bitmask blade order).
+ * Conformal space of ℝⁿ as full multivectors.
+ */
+export class WConformalSpace {
+    static __wrap(ptr) {
+        const obj = Object.create(WConformalSpace.prototype);
+        obj.__wbg_ptr = ptr;
+        WConformalSpaceFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WConformalSpaceFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wconformalspace_free(ptr, 0);
+    }
+    /**
+     * @param {WMultivector} sphere
+     * @returns {Float64Array}
+     */
+    center(sphere) {
+        _assertClass(sphere, WMultivector);
+        const ret = wasm.wconformalspace_center(this.__wbg_ptr, sphere.__wbg_ptr);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @param {number} n
+     * @returns {WConformalSpace}
+     */
+    static create(n) {
+        const ret = wasm.wconformalspace_create(n);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WConformalSpace.__wrap(ret[0]);
+    }
+    /**
+     * @param {WMultivector} hyperplane
+     * @returns {number}
+     */
+    distanceFromOrigin(hyperplane) {
+        _assertClass(hyperplane, WMultivector);
+        const ret = wasm.wconformalspace_distanceFromOrigin(this.__wbg_ptr, hyperplane.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+    /**
+     * @param {Float64Array | number[]} points
+     * @param {number} n
+     * @returns {WMultivector}
+     */
+    flatThrough(points, n) {
+        const val2 = +n;
+        const ptr0 = passArrayF64ToWasm0(points, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wconformalspace_flatThrough(this.__wbg_ptr, ptr0, len0, val2);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @param {Float64Array | number[]} normal
+     * @param {number} distance
+     * @returns {WMultivector}
+     */
+    hyperplane(normal, distance) {
+        const val2 = +distance;
+        const ptr0 = passArrayF64ToWasm0(normal, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wconformalspace_hyperplane(this.__wbg_ptr, ptr0, len0, val2);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @param {WMultivector} hyperplane
+     * @returns {Float64Array}
+     */
+    normal(hyperplane) {
+        _assertClass(hyperplane, WMultivector);
+        const ret = wasm.wconformalspace_normal(this.__wbg_ptr, hyperplane.__wbg_ptr);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @param {Float64Array | number[]} position
+     * @returns {WMultivector}
+     */
+    point(position) {
+        const ptr0 = passArrayF64ToWasm0(position, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wconformalspace_point(this.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @param {Float64Array | number[]} points
+     * @param {number} n
+     * @returns {WMultivector}
+     */
+    roundThrough(points, n) {
+        const val2 = +n;
+        const ptr0 = passArrayF64ToWasm0(points, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wconformalspace_roundThrough(this.__wbg_ptr, ptr0, len0, val2);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @param {Float64Array | number[]} center
+     * @param {number} squared_radius
+     * @returns {WMultivector}
+     */
+    sphere(center, squared_radius) {
+        const val2 = +squared_radius;
+        const ptr0 = passArrayF64ToWasm0(center, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wconformalspace_sphere(this.__wbg_ptr, ptr0, len0, val2);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @param {WMultivector} a
+     * @param {WMultivector} b
+     * @returns {number}
+     */
+    squaredDistance(a, b) {
+        _assertClass(a, WMultivector);
+        _assertClass(b, WMultivector);
+        const ret = wasm.wconformalspace_squaredDistance(this.__wbg_ptr, a.__wbg_ptr, b.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+    /**
+     * @param {WMultivector} sphere
+     * @returns {number}
+     */
+    squaredRadius(sphere) {
+        _assertClass(sphere, WMultivector);
+        const ret = wasm.wconformalspace_squaredRadius(this.__wbg_ptr, sphere.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+    /**
+     * @param {WMultivector} opns
+     * @returns {WMultivector}
+     */
+    toIpns(opns) {
+        _assertClass(opns, WMultivector);
+        const ret = wasm.wconformalspace_toIpns(this.__wbg_ptr, opns.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @param {WMultivector} ipns
+     * @returns {WMultivector}
+     */
+    toOpns(ipns) {
+        _assertClass(ipns, WMultivector);
+        const ret = wasm.wconformalspace_toOpns(this.__wbg_ptr, ipns.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+}
+if (Symbol.dispose) WConformalSpace.prototype[Symbol.dispose] = WConformalSpace.prototype.free;
+
+/**
+ * The circles and lines that a real multichannel periodic signal is the sum of.
+ */
+export class WHarmonicSpectrum {
+    static __wrap(ptr) {
+        const obj = Object.create(WHarmonicSpectrum.prototype);
+        obj.__wbg_ptr = ptr;
+        WHarmonicSpectrumFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WHarmonicSpectrumFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wharmonicspectrum_free(ptr, 0);
+    }
+    /**
+     * @param {Float64Array | number[]} x
+     * @param {number} period
+     * @param {number} n
+     * @param {boolean} adaptive
+     * @returns {WHarmonicSpectrum}
+     */
+    static analyze(x, period, n, adaptive) {
+        const val2 = +period;
+        const val3 = +n;
+        const val4 = +adaptive;
+        const ptr0 = passArrayF64ToWasm0(x, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wharmonicspectrum_analyze(ptr0, len0, val2, val3, val4);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WHarmonicSpectrum.__wrap(ret[0]);
+    }
+    /**
+     * `[harmonic, piece or −1, size, sense or 0 for a line]` of component `i`.
+     * @param {number} i
+     * @returns {Float64Array}
+     */
+    component(i) {
+        const ret = wasm.wharmonicspectrum_component(this.__wbg_ptr, i);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {number}
+     */
+    count() {
+        const ret = wasm.wharmonicspectrum_count(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    energy() {
+        const ret = wasm.wharmonicspectrum_energy(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * @param {number} i
+     * @returns {WComplexArray}
+     */
+    phasor(i) {
+        const ret = wasm.wharmonicspectrum_phasor(this.__wbg_ptr, i);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WComplexArray.__wrap(ret[0]);
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    reconstruct() {
+        const ret = wasm.wharmonicspectrum_reconstruct(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+}
+if (Symbol.dispose) WHarmonicSpectrum.prototype[Symbol.dispose] = WHarmonicSpectrum.prototype.free;
+
+/**
+ * An ordered product of plane rotations and directional scalings of ℝⁿ; the first map is applied first.
+ */
+export class WMapSequence {
+    static __wrap(ptr) {
+        const obj = Object.create(WMapSequence.prototype);
+        obj.__wbg_ptr = ptr;
+        WMapSequenceFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WMapSequenceFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wmapsequence_free(ptr, 0);
+    }
+    /**
+     * @returns {number}
+     */
+    count() {
+        const ret = wasm.wmapsequence_count(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    dimension() {
+        const ret = wasm.wmapsequence_dimension(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * `kind` is `rotations`, `orthogonal`, `reflections` or `scalings`.
+     * @param {string} kind
+     * @param {Float64Array | number[]} matrix
+     * @param {number} n
+     * @param {number | null} [tolerance]
+     * @returns {WMapSequence}
+     */
+    static factor(kind, matrix, n, tolerance) {
+        const val3 = +n;
+        const val4 = +(isLikeNone(tolerance) ? 0 : tolerance);
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(kind, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF64ToWasm0(matrix, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.wmapsequence_factor(ptr0, len0, ptr1, len1, val3, !isLikeNone(tolerance), val4);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMapSequence.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WMapSequence}
+     */
+    inverse() {
+        const ret = wasm.wmapsequence_inverse(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMapSequence.__wrap(ret[0]);
+    }
+    /**
+     * Map `i`: `[0, angle, u_1..u_n, v_1..v_n]` for a rotation, `[1, factor, d_1..d_n]` for a scaling.
+     * @param {number} i
+     * @returns {Float64Array}
+     */
+    item(i) {
+        const ret = wasm.wmapsequence_item(this.__wbg_ptr, i);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {WMapSequence}
+     */
+    reduced() {
+        const ret = wasm.wmapsequence_reduced(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMapSequence.__wrap(ret[0]);
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    toMatrix() {
+        const ret = wasm.wmapsequence_toMatrix(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {WMapSequence}
+     */
+    toReflections() {
+        const ret = wasm.wmapsequence_toReflections(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMapSequence.__wrap(ret[0]);
+    }
+}
+if (Symbol.dispose) WMapSequence.prototype[Symbol.dispose] = WMapSequence.prototype.free;
+
+/**
+ * Sparse multivector of a geometric algebra (at most 128 basis vectors).
  */
 export class WMultivector {
     static __wrap(ptr) {
@@ -1154,13 +1916,163 @@ export class WMultivector {
         wasm.__wbg_wmultivector_free(ptr, 0);
     }
     /**
+     * @param {WMultivector} o
+     * @returns {WMultivector}
+     */
+    add(o) {
+        _assertClass(o, WMultivector);
+        const ret = wasm.wmultivector_add(this.__wbg_ptr, o.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WAlgebra}
+     */
+    algebra() {
+        const ret = wasm.wmultivector_algebra(this.__wbg_ptr);
+        return WAlgebra.__wrap(ret);
+    }
+    /**
+     * @param {WMultivector} o
+     * @returns {WMultivector}
+     */
+    antiCommutator(o) {
+        _assertClass(o, WMultivector);
+        const ret = wasm.wmultivector_antiCommutator(this.__wbg_ptr, o.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WMultivector}
+     */
+    cliffordConjugate() {
+        const ret = wasm.wmultivector_cliffordConjugate(this.__wbg_ptr);
+        return WMultivector.__wrap(ret);
+    }
+    /**
      * @returns {Float64Array}
      */
     coefficients() {
         const ret = wasm.wmultivector_coefficients(this.__wbg_ptr);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
         var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
         wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
         return v1;
+    }
+    /**
+     * @param {WMultivector} o
+     * @returns {WMultivector}
+     */
+    commutator(o) {
+        _assertClass(o, WMultivector);
+        const ret = wasm.wmultivector_commutator(this.__wbg_ptr, o.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WMultivector}
+     */
+    cos() {
+        const ret = wasm.wmultivector_cos(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WMultivector}
+     */
+    cosh() {
+        const ret = wasm.wmultivector_cosh(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @param {number} tolerance
+     * @returns {WMultivector}
+     */
+    dropSmallTerms(tolerance) {
+        const ret = wasm.wmultivector_dropSmallTerms(this.__wbg_ptr, tolerance);
+        return WMultivector.__wrap(ret);
+    }
+    /**
+     * @param {number | null} [n]
+     * @returns {WMultivector}
+     */
+    dual(n) {
+        const ret = wasm.wmultivector_dual(this.__wbg_ptr, isLikeNone(n) ? Number.MAX_SAFE_INTEGER : (n) >>> 0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @returns {number}
+     */
+    enorm() {
+        const ret = wasm.wmultivector_enorm(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * @returns {WMultivector}
+     */
+    enormalized() {
+        const ret = wasm.wmultivector_enormalized(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WMultivector}
+     */
+    evenPart() {
+        const ret = wasm.wmultivector_evenPart(this.__wbg_ptr);
+        return WMultivector.__wrap(ret);
+    }
+    /**
+     * @returns {WMultivector}
+     */
+    exp() {
+        const ret = wasm.wmultivector_exp(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @param {WMultivector} o
+     * @returns {WMultivector}
+     */
+    fdp(o) {
+        _assertClass(o, WMultivector);
+        const ret = wasm.wmultivector_fdp(this.__wbg_ptr, o.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @param {WBivector} b
+     * @returns {WMultivector}
+     */
+    static fromBivector(b) {
+        _assertClass(b, WBivector);
+        const ret = wasm.wmultivector_fromBivector(b.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
     }
     /**
      * @param {number} p
@@ -1182,6 +2094,30 @@ export class WMultivector {
         return WMultivector.__wrap(ret[0]);
     }
     /**
+     * @param {WSimilitude} s
+     * @returns {WMultivector}
+     */
+    static fromSimilitude(s) {
+        _assertClass(s, WSimilitude);
+        const ret = wasm.wmultivector_fromSimilitude(s.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @param {WSubspace} s
+     * @returns {WMultivector}
+     */
+    static fromSubspace(s) {
+        _assertClass(s, WSubspace);
+        const ret = wasm.wmultivector_fromSubspace(s.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
      * @param {WMultivector} o
      * @returns {WMultivector}
      */
@@ -1194,12 +2130,54 @@ export class WMultivector {
         return WMultivector.__wrap(ret[0]);
     }
     /**
+     * @returns {WMultivector}
+     */
+    gradeInvolution() {
+        const ret = wasm.wmultivector_gradeInvolution(this.__wbg_ptr);
+        return WMultivector.__wrap(ret);
+    }
+    /**
      * @param {number} k
      * @returns {WMultivector}
      */
     grade(k) {
         const ret = wasm.wmultivector_grade(this.__wbg_ptr, k);
         return WMultivector.__wrap(ret);
+    }
+    /**
+     * @param {number} tolerance
+     * @returns {Uint32Array}
+     */
+    grades(tolerance) {
+        const ret = wasm.wmultivector_grades(this.__wbg_ptr, tolerance);
+        var v1 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v1;
+    }
+    /**
+     * @param {WMultivector} o
+     * @returns {WMultivector}
+     */
+    hip(o) {
+        _assertClass(o, WMultivector);
+        const ret = wasm.wmultivector_hip(this.__wbg_ptr, o.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * Orthogonal invariant planes of a Euclidean bivector: flat `[weight, u_1..u_n, v_1..v_n, ...]`.
+     * @returns {Float64Array}
+     */
+    invariantPlanes() {
+        const ret = wasm.wmultivector_invariantPlanes(this.__wbg_ptr);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
     }
     /**
      * @returns {WMultivector}
@@ -1210,6 +2188,33 @@ export class WMultivector {
             throw takeFromExternrefTable0(ret[1]);
         }
         return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @param {number} tolerance
+     * @returns {boolean}
+     */
+    isBlade(tolerance) {
+        const ret = wasm.wmultivector_isBlade(this.__wbg_ptr, tolerance);
+        return ret !== 0;
+    }
+    /**
+     * @param {WMultivector} o
+     * @param {number} rtol
+     * @param {number} atol
+     * @returns {boolean}
+     */
+    isClose(o, rtol, atol) {
+        _assertClass(o, WMultivector);
+        const ret = wasm.wmultivector_isClose(this.__wbg_ptr, o.__wbg_ptr, rtol, atol);
+        return ret !== 0;
+    }
+    /**
+     * @param {number} tolerance
+     * @returns {boolean}
+     */
+    isVersor(tolerance) {
+        const ret = wasm.wmultivector_isVersor(this.__wbg_ptr, tolerance);
+        return ret !== 0;
     }
     /**
      * @param {WMultivector} o
@@ -1224,12 +2229,54 @@ export class WMultivector {
         return WMultivector.__wrap(ret[0]);
     }
     /**
+     * @returns {number}
+     */
+    normSquared() {
+        const ret = wasm.wmultivector_normSquared(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * @returns {WMultivector}
+     */
+    normalized() {
+        const ret = wasm.wmultivector_normalized(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WMultivector}
+     */
+    oddPart() {
+        const ret = wasm.wmultivector_oddPart(this.__wbg_ptr);
+        return WMultivector.__wrap(ret);
+    }
+    /**
      * @param {WMultivector} o
      * @returns {WMultivector}
      */
     op(o) {
         _assertClass(o, WMultivector);
         const ret = wasm.wmultivector_op(this.__wbg_ptr, o.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * Product by name: gp, op, lcp, rcp, sp, fdp or hip, optionally with the Euclidean metric.
+     * @param {string} kind
+     * @param {WMultivector} o
+     * @param {boolean} euclidean
+     * @returns {WMultivector}
+     */
+    product(kind, o, euclidean) {
+        _assertClass(o, WMultivector);
+        const val2 = +euclidean;
+        const ptr0 = passStringToWasm0(kind, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wmultivector_product(this.__wbg_ptr, ptr0, len0, o.__wbg_ptr, val2);
         if (ret[2]) {
             throw takeFromExternrefTable0(ret[1]);
         }
@@ -1255,6 +2302,13 @@ export class WMultivector {
         return WMultivector.__wrap(ret);
     }
     /**
+     * @returns {number}
+     */
+    scalarPart() {
+        const ret = wasm.wmultivector_scalarPart(this.__wbg_ptr);
+        return ret;
+    }
+    /**
      * @param {WMultivector} o
      * @returns {number}
      */
@@ -1265,6 +2319,122 @@ export class WMultivector {
             throw takeFromExternrefTable0(ret[1]);
         }
         return ret[0];
+    }
+    /**
+     * @returns {WMultivector}
+     */
+    sin() {
+        const ret = wasm.wmultivector_sin(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WMultivector}
+     */
+    sinh() {
+        const ret = wasm.wmultivector_sinh(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @param {WMultivector} o
+     * @returns {WMultivector}
+     */
+    subtract(o) {
+        _assertClass(o, WMultivector);
+        const ret = wasm.wmultivector_subtract(this.__wbg_ptr, o.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * Flat `[k, i_1..i_k, c, ...]` groups of the stored terms.
+     * @returns {Float64Array}
+     */
+    terms() {
+        const ret = wasm.wmultivector_terms(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @param {number} s
+     * @returns {WMultivector}
+     */
+    times(s) {
+        const ret = wasm.wmultivector_times(this.__wbg_ptr, s);
+        return WMultivector.__wrap(ret);
+    }
+    /**
+     * @param {number | null} [n]
+     * @returns {Float64Array}
+     */
+    toArray(n) {
+        const ret = wasm.wmultivector_toArray(this.__wbg_ptr, isLikeNone(n) ? Number.MAX_SAFE_INTEGER : (n) >>> 0);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @param {WSpace} space
+     * @returns {WBivector}
+     */
+    toBivector(space) {
+        _assertClass(space, WSpace);
+        const ret = wasm.wmultivector_toBivector(this.__wbg_ptr, space.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WBivector.__wrap(ret[0]);
+    }
+    /**
+     * @returns {string}
+     */
+    toLatex() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.wmultivector_toLatex(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * @param {WSpace} space
+     * @param {number} scaling_factor
+     * @returns {WSimilitude}
+     */
+    toSimilitude(space, scaling_factor) {
+        _assertClass(space, WSpace);
+        const ret = wasm.wmultivector_toSimilitude(this.__wbg_ptr, space.__wbg_ptr, scaling_factor);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSimilitude.__wrap(ret[0]);
+    }
+    /**
+     * @param {number | null} [n]
+     * @returns {Float64Array}
+     */
+    toSkewMatrix(n) {
+        const ret = wasm.wmultivector_toSkewMatrix(this.__wbg_ptr, isLikeNone(n) ? Number.MAX_SAFE_INTEGER : (n) >>> 0);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
     }
     /**
      * @returns {string}
@@ -1280,6 +2450,42 @@ export class WMultivector {
         } finally {
             wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
         }
+    }
+    /**
+     * @param {WSpace} space
+     * @returns {WSubspace}
+     */
+    toSubspace(space) {
+        _assertClass(space, WSpace);
+        const ret = wasm.wmultivector_toSubspace(this.__wbg_ptr, space.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSubspace.__wrap(ret[0]);
+    }
+    /**
+     * @param {number | null} [n]
+     * @returns {WMultivector}
+     */
+    undual(n) {
+        const ret = wasm.wmultivector_undual(this.__wbg_ptr, isLikeNone(n) ? Number.MAX_SAFE_INTEGER : (n) >>> 0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @param {number | null} [n]
+     * @returns {Float64Array}
+     */
+    vectorPart(n) {
+        const ret = wasm.wmultivector_vectorPart(this.__wbg_ptr, isLikeNone(n) ? Number.MAX_SAFE_INTEGER : (n) >>> 0);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
     }
     /**
      * @param {number} p
@@ -1300,8 +2506,118 @@ export class WMultivector {
         }
         return WMultivector.__wrap(ret[0]);
     }
+    /**
+     * @returns {WMultivector}
+     */
+    versorInverse() {
+        const ret = wasm.wmultivector_versorInverse(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
 }
 if (Symbol.dispose) WMultivector.prototype[Symbol.dispose] = WMultivector.prototype.free;
+
+/**
+ * The extension of a linear map of vectors to the whole algebra.
+ */
+export class WOutermorphism {
+    static __wrap(ptr) {
+        const obj = Object.create(WOutermorphism.prototype);
+        obj.__wbg_ptr = ptr;
+        WOutermorphismFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WOutermorphismFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_woutermorphism_free(ptr, 0);
+    }
+    /**
+     * @param {WMultivector} x
+     * @returns {WMultivector}
+     */
+    apply(x) {
+        _assertClass(x, WMultivector);
+        const ret = wasm.woutermorphism_apply(this.__wbg_ptr, x.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @param {number} grade
+     * @param {number | null} [n]
+     * @returns {Float64Array}
+     */
+    compoundMatrix(grade, n) {
+        const ret = wasm.woutermorphism_compoundMatrix(this.__wbg_ptr, grade, isLikeNone(n) ? Number.MAX_SAFE_INTEGER : (n) >>> 0);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @param {WAlgebra} algebra
+     * @param {Float64Array | number[]} matrix
+     * @param {number} n
+     * @returns {WOutermorphism}
+     */
+    static create(algebra, matrix, n) {
+        _assertClass(algebra, WAlgebra);
+        const val2 = +n;
+        const ptr0 = passArrayF64ToWasm0(matrix, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.woutermorphism_create(algebra.__wbg_ptr, ptr0, len0, val2);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @param {number | null} [n]
+     * @returns {number}
+     */
+    determinant(n) {
+        const ret = wasm.woutermorphism_determinant(this.__wbg_ptr, isLikeNone(n) ? Number.MAX_SAFE_INTEGER : (n) >>> 0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+    /**
+     * @param {number | null} [n]
+     * @returns {Float64Array}
+     */
+    toMatrix(n) {
+        const ret = wasm.woutermorphism_toMatrix(this.__wbg_ptr, isLikeNone(n) ? Number.MAX_SAFE_INTEGER : (n) >>> 0);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {WOutermorphism}
+     */
+    transpose() {
+        const ret = wasm.woutermorphism_transpose(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WOutermorphism.__wrap(ret[0]);
+    }
+}
+if (Symbol.dispose) WOutermorphism.prototype[Symbol.dispose] = WOutermorphism.prototype.free;
 
 /**
  * Projective geometric algebra over R^n (Galilean space of dimension n + 1).
@@ -1777,6 +3093,235 @@ export class WPolarDecomposition {
 }
 if (Symbol.dispose) WPolarDecomposition.prototype[Symbol.dispose] = WPolarDecomposition.prototype.free;
 
+/**
+ * The two circular components of a complex amplitude, and the ellipse they draw.
+ */
+export class WPolarization {
+    static __wrap(ptr) {
+        const obj = Object.create(WPolarization.prototype);
+        obj.__wbg_ptr = ptr;
+        WPolarizationFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WPolarizationFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wpolarization_free(ptr, 0);
+    }
+    /**
+     * Without `p` and `q` the plane is span{Re z, Im z}.
+     * @param {Float64Array | number[]} re
+     * @param {Float64Array | number[]} im
+     * @param {Float64Array | number[] | null} [p]
+     * @param {Float64Array | number[] | null} [q]
+     * @returns {WPolarization}
+     */
+    static create(re, im, p, q) {
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+        try {
+            ptr0 = passArrayF64ToWasm0(re, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF64ToWasm0(im, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = isLikeNone(p) ? 0 : passArrayF64ToWasm0(p, wasm.__wbindgen_malloc);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = isLikeNone(q) ? 0 : passArrayF64ToWasm0(q, wasm.__wbindgen_malloc);
+            len3 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 8, 8); }
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 8, 8); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+            throw e;
+        }
+        const ret = wasm.wpolarization_create(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WPolarization.__wrap(ret[0]);
+    }
+    /**
+     * @returns {number}
+     */
+    energy() {
+        const ret = wasm.wpolarization_energy(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * @returns {boolean}
+     */
+    isLinear() {
+        const ret = wasm.wpolarization_isLinear(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {number}
+     */
+    outOfPlaneResidual() {
+        const ret = wasm.wpolarization_outOfPlaneResidual(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * The phasor of the e₊ (`plus`) or e₋ component.
+     * @param {boolean} plus
+     * @returns {WComplexArray}
+     */
+    phasor(plus) {
+        const ret = wasm.wpolarization_phasor(this.__wbg_ptr, plus);
+        return WComplexArray.__wrap(ret);
+    }
+    /**
+     * Radii of the e₊ and e₋ circles.
+     * @returns {Float64Array}
+     */
+    radii() {
+        const ret = wasm.wpolarization_radii(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {number}
+     */
+    semiMajor() {
+        const ret = wasm.wpolarization_semiMajor(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * @returns {number}
+     */
+    semiMinor() {
+        const ret = wasm.wpolarization_semiMinor(this.__wbg_ptr);
+        return ret;
+    }
+}
+if (Symbol.dispose) WPolarization.prototype[Symbol.dispose] = WPolarization.prototype.free;
+
+/**
+ * A linear time-periodic operator w = A∗z + e^{j2ω₀t} B∗conj(z) given by gains on the d and q axes.
+ */
+export class WRotatingFrameOperator {
+    static __wrap(ptr) {
+        const obj = Object.create(WRotatingFrameOperator.prototype);
+        obj.__wbg_ptr = ptr;
+        WRotatingFrameOperatorFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WRotatingFrameOperatorFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wrotatingframeoperator_free(ptr, 0);
+    }
+    /**
+     * `z` is T×c complex samples.
+     * @param {Float64Array | number[]} re
+     * @param {Float64Array | number[]} im
+     * @param {number} columns
+     * @returns {WComplexArray}
+     */
+    apply(re, im, columns) {
+        const val3 = +columns;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArrayF64ToWasm0(re, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF64ToWasm0(im, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+            throw e;
+        }
+        const ret = wasm.wrotatingframeoperator_apply(this.__wbg_ptr, ptr0, len0, ptr1, len1, val3);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WComplexArray.__wrap(ret[0]);
+    }
+    /**
+     * @param {number} period
+     * @param {number} base_bin
+     * @param {number} d_gain
+     * @param {number} q_gain
+     * @returns {WRotatingFrameOperator}
+     */
+    static fromDqGains(period, base_bin, d_gain, q_gain) {
+        const ret = wasm.wrotatingframeoperator_fromDqGains(period, base_bin, d_gain, q_gain);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WRotatingFrameOperator.__wrap(ret[0]);
+    }
+    /**
+     * From the multipliers A(ν), B(ν) in the rotating frame.
+     * @param {number} base_bin
+     * @param {Float64Array | number[]} a_re
+     * @param {Float64Array | number[]} a_im
+     * @param {Float64Array | number[]} b_re
+     * @param {Float64Array | number[]} b_im
+     * @returns {WRotatingFrameOperator}
+     */
+    static fromMultipliers(base_bin, a_re, a_im, b_re, b_im) {
+        const val5 = +base_bin;
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+        try {
+            ptr0 = passArrayF64ToWasm0(a_re, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF64ToWasm0(a_im, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passArrayF64ToWasm0(b_re, wasm.__wbindgen_malloc);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = passArrayF64ToWasm0(b_im, wasm.__wbindgen_malloc);
+            len3 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 8, 8); }
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 8, 8); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+            throw e;
+        }
+        const ret = wasm.wrotatingframeoperator_fromMultipliers(val5, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WRotatingFrameOperator.__wrap(ret[0]);
+    }
+    /**
+     * @param {number} bin
+     * @returns {number}
+     */
+    mirrorBin(bin) {
+        const ret = wasm.wrotatingframeoperator_mirrorBin(this.__wbg_ptr, bin);
+        return ret >>> 0;
+    }
+    /**
+     * @param {number} bin
+     * @returns {number}
+     */
+    pairRho(bin) {
+        const ret = wasm.wrotatingframeoperator_pairRho(this.__wbg_ptr, bin);
+        return ret;
+    }
+    /**
+     * @returns {number}
+     */
+    passivityMargin() {
+        const ret = wasm.wrotatingframeoperator_passivityMargin(this.__wbg_ptr);
+        return ret;
+    }
+}
+if (Symbol.dispose) WRotatingFrameOperator.prototype[Symbol.dispose] = WRotatingFrameOperator.prototype.free;
+
 export class WSimilitude {
     static __wrap(ptr) {
         const obj = Object.create(WSimilitude.prototype);
@@ -2241,6 +3786,19 @@ export class WSpace {
         return ret !== 0;
     }
     /**
+     * @param {Float64Array | number[]} a
+     * @returns {boolean}
+     */
+    isIsometry(a) {
+        const ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wspace_isIsometry(this.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0] !== 0;
+    }
+    /**
      * @returns {Float64Array}
      */
     metricMatrix() {
@@ -2338,6 +3896,24 @@ export class WSpace {
         return WSubspace.__wrap(ret[0]);
     }
     /**
+     * The reciprocal frame of the k columns of an n×k matrix.
+     * @param {Float64Array | number[]} frame
+     * @param {number} k
+     * @returns {Float64Array}
+     */
+    reciprocalFrame(frame, k) {
+        const val2 = +k;
+        const ptr0 = passArrayF64ToWasm0(frame, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wspace_reciprocalFrame(this.__wbg_ptr, ptr0, len0, val2);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v3;
+    }
+    /**
      * @param {WSubspace} mirror
      * @returns {WSimilitude}
      */
@@ -2382,6 +3958,22 @@ export class WSpace {
         var v1 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
         wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
         return v1;
+    }
+    /**
+     * `[1 or 0, squared scale]`: whether a matrix is a similarity of the metric.
+     * @param {Float64Array | number[]} a
+     * @returns {Float64Array}
+     */
+    similarityRatio(a) {
+        const ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wspace_similarityRatio(this.__wbg_ptr, ptr0, len0);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v2;
     }
     /**
      * @param {WSubspace} blade
@@ -3168,6 +4760,512 @@ export class WSubspace {
 if (Symbol.dispose) WSubspace.prototype[Symbol.dispose] = WSubspace.prototype.free;
 
 /**
+ * A compact group of real matrices, given by its generators and its exact Haar average.
+ */
+export class WSymmetryGroup {
+    static __wrap(ptr) {
+        const obj = Object.create(WSymmetryGroup.prototype);
+        obj.__wbg_ptr = ptr;
+        WSymmetryGroupFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WSymmetryGroupFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wsymmetrygroup_free(ptr, 0);
+    }
+    /**
+     * The group average of a d×d operator: its orthogonal projection on the commuting operators.
+     * @param {Float64Array | number[]} a
+     * @returns {Float64Array}
+     */
+    average(a) {
+        const ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wsymmetrygroup_average(this.__wbg_ptr, ptr0, len0);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v2;
+    }
+    /**
+     * `[margin, residual, frobenius residual, lower bound]` of the passivity certificate.
+     * @param {Float64Array | number[]} a
+     * @returns {Float64Array}
+     */
+    certifyPassivity(a) {
+        const ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wsymmetrygroup_certifyPassivity(this.__wbg_ptr, ptr0, len0);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v2;
+    }
+    /**
+     * An orthonormal basis of the commuting operators, packed count×d×d.
+     * @returns {Float64Array}
+     */
+    commutantBasis() {
+        const ret = wasm.wsymmetrygroup_commutantBasis(this.__wbg_ptr);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {number}
+     */
+    commutantDimension() {
+        const ret = wasm.wsymmetrygroup_commutantDimension(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0] >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    dimension() {
+        const ret = wasm.wsymmetrygroup_dimension(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * The finite group generated by `count` packed d×d orthogonal matrices.
+     * @param {string} name
+     * @param {Float64Array | number[]} generators
+     * @param {number} d
+     * @returns {WSymmetryGroup}
+     */
+    static finite(name, generators, d) {
+        const val3 = +d;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF64ToWasm0(generators, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.wsymmetrygroup_finite(ptr0, len0, ptr1, len1, val3);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSymmetryGroup.__wrap(ret[0]);
+    }
+    /**
+     * `real`, `complex` or `quaternionic` for an irreducible representation.
+     * @returns {string}
+     */
+    irreducibleType() {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ret = wasm.wsymmetrygroup_irreducibleType(this.__wbg_ptr);
+            var ptr1 = ret[0];
+            var len1 = ret[1];
+            if (ret[3]) {
+                ptr1 = 0; len1 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred2_0 = ptr1;
+            deferred2_1 = len1;
+            return getStringFromWasm0(ptr1, len1);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * @returns {string}
+     */
+    name() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.wsymmetrygroup_name(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * A named group; `n` is the number of phases, channels, planes or modes.
+     * @param {string} kind
+     * @param {number} n
+     * @returns {WSymmetryGroup}
+     */
+    static named(kind, n) {
+        const val2 = +n;
+        const ptr0 = passStringToWasm0(kind, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wsymmetrygroup_named(ptr0, len0, val2);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSymmetryGroup.__wrap(ret[0]);
+    }
+    /**
+     * Signals of `period` samples with a channel symmetry, invariant also under time shifts when `shifts` is true.
+     * @param {number} period
+     * @param {boolean} shifts
+     * @returns {WSymmetryGroup}
+     */
+    onSignals(period, shifts) {
+        const ret = wasm.wsymmetrygroup_onSignals(this.__wbg_ptr, period, shifts);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSymmetryGroup.__wrap(ret[0]);
+    }
+    /**
+     * ‖A − average(A)‖ / ‖A‖.
+     * @param {Float64Array | number[]} a
+     * @returns {number}
+     */
+    rho(a) {
+        const ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wsymmetrygroup_rho(this.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+}
+if (Symbol.dispose) WSymmetryGroup.prototype[Symbol.dispose] = WSymmetryGroup.prototype.free;
+
+/**
+ * An ordered list of independent vectors (the columns of an n×k matrix).
+ */
+export class WVectorFrame {
+    static __wrap(ptr) {
+        const obj = Object.create(WVectorFrame.prototype);
+        obj.__wbg_ptr = ptr;
+        WVectorFrameFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WVectorFrameFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wvectorframe_free(ptr, 0);
+    }
+    /**
+     * @returns {WMultivector}
+     */
+    blade() {
+        const ret = wasm.wvectorframe_blade(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @returns {number}
+     */
+    count() {
+        const ret = wasm.wvectorframe_count(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * The curvatures κ_i of a curve whose derivatives are the vectors of this frame.
+     * @returns {Float64Array}
+     */
+    curvatures() {
+        const ret = wasm.wvectorframe_curvatures(this.__wbg_ptr);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {WMultivector}
+     */
+    darbouxBivector() {
+        const ret = wasm.wvectorframe_darbouxBivector(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @param {WAlgebra} algebra
+     * @param {Float64Array | number[]} matrix
+     * @param {number} n
+     * @param {number} k
+     * @returns {WVectorFrame}
+     */
+    static fromMatrix(algebra, matrix, n, k) {
+        _assertClass(algebra, WAlgebra);
+        const val2 = +n;
+        const val3 = +k;
+        const ptr0 = passArrayF64ToWasm0(matrix, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wvectorframe_fromMatrix(algebra.__wbg_ptr, ptr0, len0, val2, val3);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WVectorFrame.__wrap(ret[0]);
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    gramMatrix() {
+        const ret = wasm.wvectorframe_gramMatrix(this.__wbg_ptr);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * The unit directions of the Gram–Schmidt process.
+     * @returns {WVectorFrame}
+     */
+    gramSchmidt() {
+        const ret = wasm.wvectorframe_gramSchmidt(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WVectorFrame.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WVectorFrame}
+     */
+    reciprocal() {
+        const ret = wasm.wvectorframe_reciprocal(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WVectorFrame.__wrap(ret[0]);
+    }
+    /**
+     * @param {number} n
+     * @returns {Float64Array}
+     */
+    toMatrix(n) {
+        const ret = wasm.wvectorframe_toMatrix(this.__wbg_ptr, n);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+}
+if (Symbol.dispose) WVectorFrame.prototype[Symbol.dispose] = WVectorFrame.prototype.free;
+
+/**
+ * A product of non-null vectors and the linear map x ↦ V̂ x V⁻¹ (grade involution on odd versors).
+ */
+export class WVersor {
+    static __wrap(ptr) {
+        const obj = Object.create(WVersor.prototype);
+        obj.__wbg_ptr = ptr;
+        WVersorFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WVersorFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wversor_free(ptr, 0);
+    }
+    /**
+     * @param {WMultivector} x
+     * @returns {WMultivector}
+     */
+    apply(x) {
+        _assertClass(x, WMultivector);
+        const ret = wasm.wversor_apply(this.__wbg_ptr, x.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @param {WMultivector} source
+     * @param {WMultivector} target
+     * @returns {WVersor}
+     */
+    static betweenVectors(source, target) {
+        _assertClass(source, WMultivector);
+        _assertClass(target, WMultivector);
+        const ret = wasm.wversor_betweenVectors(source.__wbg_ptr, target.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WVersor.__wrap(ret[0]);
+    }
+    /**
+     * @param {WMultivector} multivector
+     * @returns {WVersor}
+     */
+    static create(multivector) {
+        _assertClass(multivector, WMultivector);
+        const ret = wasm.wversor_create(multivector.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WVersor.__wrap(ret[0]);
+    }
+    /**
+     * @param {number} angle
+     * @param {WMultivector} plane
+     * @returns {WVersor}
+     */
+    static fromAngle(angle, plane) {
+        _assertClass(plane, WMultivector);
+        const ret = wasm.wversor_fromAngle(angle, plane.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WVersor.__wrap(ret[0]);
+    }
+    /**
+     * @param {WMultivector} bivector
+     * @returns {WVersor}
+     */
+    static fromBivector(bivector) {
+        _assertClass(bivector, WMultivector);
+        const ret = wasm.wversor_fromBivector(bivector.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WVersor.__wrap(ret[0]);
+    }
+    /**
+     * An orthogonal matrix of the metric, as a versor.
+     * @param {WAlgebra} algebra
+     * @param {Float64Array | number[]} matrix
+     * @param {number} n
+     * @returns {WVersor}
+     */
+    static fromMatrix(algebra, matrix, n) {
+        _assertClass(algebra, WAlgebra);
+        const val2 = +n;
+        const ptr0 = passArrayF64ToWasm0(matrix, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wversor_fromMatrix(algebra.__wbg_ptr, ptr0, len0, val2);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WVersor.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WVersor}
+     */
+    inverse() {
+        const ret = wasm.wversor_inverse(this.__wbg_ptr);
+        return WVersor.__wrap(ret);
+    }
+    /**
+     * @returns {string}
+     */
+    kind() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.wversor_kind(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * @param {Float64Array | number[]} v
+     * @returns {Float64Array}
+     */
+    mapVector(v) {
+        const ptr0 = passArrayF64ToWasm0(v, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wversor_mapVector(this.__wbg_ptr, ptr0, len0);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v2;
+    }
+    /**
+     * @returns {WMultivector}
+     */
+    multivector() {
+        const ret = wasm.wversor_multivector(this.__wbg_ptr);
+        return WMultivector.__wrap(ret);
+    }
+    /**
+     * @returns {number}
+     */
+    rotationAngle() {
+        const ret = wasm.wversor_rotationAngle(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * @returns {WMultivector}
+     */
+    rotationPlane() {
+        const ret = wasm.wversor_rotationPlane(this.__wbg_ptr);
+        return WMultivector.__wrap(ret);
+    }
+    /**
+     * @param {WMultivector} multivector
+     * @returns {WVersor}
+     */
+    static rotor(multivector) {
+        _assertClass(multivector, WMultivector);
+        const ret = wasm.wversor_rotor(multivector.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WVersor.__wrap(ret[0]);
+    }
+    /**
+     * @param {number | null} [n]
+     * @returns {Float64Array}
+     */
+    toMatrix(n) {
+        const ret = wasm.wversor_toMatrix(this.__wbg_ptr, isLikeNone(n) ? Number.MAX_SAFE_INTEGER : (n) >>> 0);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+}
+if (Symbol.dispose) WVersor.prototype[Symbol.dispose] = WVersor.prototype.free;
+
+/**
  * Output of `signalsVvConvolve`.
  */
 export class WVvConvolution {
@@ -3311,6 +5409,52 @@ export class WWittConverter {
 if (Symbol.dispose) WWittConverter.prototype[Symbol.dispose] = WWittConverter.prototype.free;
 
 /**
+ * The multivectors of a list, one handle each (used for `darbouxBlades`).
+ * @param {WVectorFrame} frame
+ * @returns {Array<any>}
+ */
+export function algebraDarbouxBlades(frame) {
+    _assertClass(frame, WVectorFrame);
+    const ret = wasm.algebraDarbouxBlades(frame.__wbg_ptr);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return takeFromExternrefTable0(ret[0]);
+}
+
+/**
+ * The orthogonal projection of `x` on a blade.
+ * @param {WMultivector} blade
+ * @param {WMultivector} x
+ * @returns {WMultivector}
+ */
+export function algebraProject(blade, x) {
+    _assertClass(blade, WMultivector);
+    _assertClass(x, WMultivector);
+    const ret = wasm.algebraProject(blade.__wbg_ptr, x.__wbg_ptr);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return WMultivector.__wrap(ret[0]);
+}
+
+/**
+ * The reflection of `x` in the hyperplane normal to a vector.
+ * @param {WMultivector} normal
+ * @param {WMultivector} x
+ * @returns {WMultivector}
+ */
+export function algebraReflect(normal, x) {
+    _assertClass(normal, WMultivector);
+    _assertClass(x, WMultivector);
+    const ret = wasm.algebraReflect(normal.__wbg_ptr, x.__wbg_ptr);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return WMultivector.__wrap(ret[0]);
+}
+
+/**
  * Replay a Python-generated fixture document (JSON text); returns a JSON summary.
  * @param {string} doc_json
  * @param {number} rtol
@@ -3330,6 +5474,821 @@ export function checkEquivalence(doc_json, rtol) {
     } finally {
         wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
     }
+}
+
+/**
+ * Weighted blend of K packed motions (K×8).
+ * @param {Float64Array | number[]} motions
+ * @param {Float64Array | number[]} weights
+ * @returns {Float64Array}
+ */
+export function dualQuaternionBlend(motions, weights) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(motions, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(weights, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.dualQuaternionBlend(ptr0, len0, ptr1, len1);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v3;
+}
+
+/**
+ * @param {string} kind
+ * @param {Float64Array | number[]} a
+ * @param {Float64Array | number[]} b
+ * @returns {number}
+ */
+export function dualQuaternionDistance(kind, a, b) {
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passStringToWasm0(kind, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passArrayF64ToWasm0(b, wasm.__wbindgen_malloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 8, 8); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.dualQuaternionDistance(ptr0, len0, ptr1, len1, ptr2, len2);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return ret[0];
+}
+
+/**
+ * @param {Float64Array | number[]} a
+ * @returns {Float64Array}
+ */
+export function dualQuaternionExp(a) {
+    const ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.dualQuaternionExp(ptr0, len0);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v2;
+}
+
+/**
+ * @param {Float64Array | number[]} m
+ * @returns {Float64Array}
+ */
+export function dualQuaternionFromMatrix(m) {
+    const ptr0 = passArrayF64ToWasm0(m, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.dualQuaternionFromMatrix(ptr0, len0);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v2;
+}
+
+/**
+ * @param {Float64Array | number[]} a
+ * @returns {Float64Array}
+ */
+export function dualQuaternionInverse(a) {
+    const ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.dualQuaternionInverse(ptr0, len0);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v2;
+}
+
+/**
+ * @param {Float64Array | number[]} line
+ * @param {Float64Array | number[]} point
+ * @returns {Float64Array}
+ */
+export function dualQuaternionJoinLinePoint(line, point) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(line, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(point, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.dualQuaternionJoinLinePoint(ptr0, len0, ptr1, len1);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v3;
+}
+
+/**
+ * @param {Float64Array | number[]} p
+ * @param {Float64Array | number[]} q
+ * @returns {Float64Array}
+ */
+export function dualQuaternionLineThrough(p, q) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(p, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(q, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.dualQuaternionLineThrough(ptr0, len0, ptr1, len1);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v3;
+}
+
+/**
+ * @param {Float64Array | number[]} a
+ * @returns {Float64Array}
+ */
+export function dualQuaternionLog(a) {
+    const ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.dualQuaternionLog(ptr0, len0);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v2;
+}
+
+/**
+ * @param {Float64Array | number[]} line
+ * @param {Float64Array | number[]} plane
+ * @returns {Float64Array}
+ */
+export function dualQuaternionMeetLinePlane(line, plane) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(line, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(plane, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.dualQuaternionMeetLinePlane(ptr0, len0, ptr1, len1);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v3;
+}
+
+/**
+ * @param {Float64Array | number[]} a
+ * @param {Float64Array | number[]} b
+ * @returns {Float64Array}
+ */
+export function dualQuaternionMeetPlanes(a, b) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(b, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.dualQuaternionMeetPlanes(ptr0, len0, ptr1, len1);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v3;
+}
+
+/**
+ * Rotate, then translate.
+ * @param {Float64Array | number[]} translation
+ * @param {Float64Array | number[]} rotation
+ * @returns {Float64Array}
+ */
+export function dualQuaternionMotion(translation, rotation) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(translation, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(rotation, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.dualQuaternionMotion(ptr0, len0, ptr1, len1);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v3;
+}
+
+/**
+ * @param {Float64Array | number[]} a
+ * @param {Float64Array | number[]} b
+ * @returns {Float64Array}
+ */
+export function dualQuaternionMultiply(a, b) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(b, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.dualQuaternionMultiply(ptr0, len0, ptr1, len1);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v3;
+}
+
+/**
+ * @param {Float64Array | number[]} a
+ * @returns {Float64Array}
+ */
+export function dualQuaternionNormalized(a) {
+    const ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.dualQuaternionNormalized(ptr0, len0);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v2;
+}
+
+/**
+ * @param {Float64Array | number[]} normal
+ * @param {number} d
+ * @returns {Float64Array}
+ */
+export function dualQuaternionPlane(normal, d) {
+    const val2 = +d;
+    const ptr0 = passArrayF64ToWasm0(normal, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.dualQuaternionPlane(ptr0, len0, val2);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v3;
+}
+
+/**
+ * @param {Float64Array | number[]} p
+ * @returns {Float64Array}
+ */
+export function dualQuaternionPoint(p) {
+    const ptr0 = passArrayF64ToWasm0(p, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.dualQuaternionPoint(ptr0, len0);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v2;
+}
+
+/**
+ * Position of a point.
+ * @param {Float64Array | number[]} a
+ * @returns {Float64Array}
+ */
+export function dualQuaternionPosition(a) {
+    const ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.dualQuaternionPosition(ptr0, len0);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v2;
+}
+
+/**
+ * @param {Float64Array | number[]} a
+ * @param {number} t
+ * @returns {Float64Array}
+ */
+export function dualQuaternionPower(a, t) {
+    const val2 = +t;
+    const ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.dualQuaternionPower(ptr0, len0, val2);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v3;
+}
+
+/**
+ * @param {Float64Array | number[]} a
+ * @returns {Float64Array}
+ */
+export function dualQuaternionRotation(a) {
+    const ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.dualQuaternionRotation(ptr0, len0);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v2;
+}
+
+/**
+ * @param {Float64Array | number[]} a
+ * @param {Float64Array | number[]} b
+ * @param {number} t
+ * @returns {Float64Array}
+ */
+export function dualQuaternionSclerp(a, b, t) {
+    const val3 = +t;
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(b, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.dualQuaternionSclerp(ptr0, len0, ptr1, len1, val3);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v4 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v4;
+}
+
+/**
+ * @param {Float64Array | number[]} axis
+ * @param {number} angle
+ * @param {number} pitch
+ * @param {Float64Array | number[]} point
+ * @returns {Float64Array}
+ */
+export function dualQuaternionScrew(axis, angle, pitch, point) {
+    const val3 = +angle;
+    const val4 = +pitch;
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(axis, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(point, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.dualQuaternionScrew(ptr0, len0, val3, val4, ptr1, len1);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v5 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v5;
+}
+
+/**
+ * `[axis (3), angle, pitch, point (3), distance]` of a rigid motion.
+ * @param {Float64Array | number[]} a
+ * @returns {Float64Array}
+ */
+export function dualQuaternionScrewParameters(a) {
+    const ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.dualQuaternionScrewParameters(ptr0, len0);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v2;
+}
+
+/**
+ * @param {Float64Array | number[]} a
+ * @returns {Float64Array}
+ */
+export function dualQuaternionToMatrix(a) {
+    const ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.dualQuaternionToMatrix(ptr0, len0);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v2;
+}
+
+/**
+ * @param {Float64Array | number[]} a
+ * @param {Float64Array | number[]} line
+ * @returns {Float64Array}
+ */
+export function dualQuaternionTransformLine(a, line) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(line, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.dualQuaternionTransformLine(ptr0, len0, ptr1, len1);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v3;
+}
+
+/**
+ * @param {Float64Array | number[]} a
+ * @param {Float64Array | number[]} plane
+ * @returns {Float64Array}
+ */
+export function dualQuaternionTransformPlane(a, plane) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(plane, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.dualQuaternionTransformPlane(ptr0, len0, ptr1, len1);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v3;
+}
+
+/**
+ * Move N packed positions.
+ * @param {Float64Array | number[]} a
+ * @param {Float64Array | number[]} points
+ * @returns {Float64Array}
+ */
+export function dualQuaternionTransformPositions(a, points) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(points, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.dualQuaternionTransformPositions(ptr0, len0, ptr1, len1);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v3;
+}
+
+/**
+ * @param {Float64Array | number[]} a
+ * @returns {Float64Array}
+ */
+export function dualQuaternionTranslation(a) {
+    const ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.dualQuaternionTranslation(ptr0, len0);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v2;
+}
+
+/**
+ * The frame a fraction `t` of the way from `a` to `b` along the shortest rotation (n×k orthonormal columns).
+ * @param {Float64Array | number[]} a
+ * @param {Float64Array | number[]} b
+ * @param {number} n
+ * @param {number} k
+ * @param {number} t
+ * @returns {Float64Array}
+ */
+export function interpolateOrthonormalFrames(a, b, n, k, t) {
+    const val3 = +n;
+    const val4 = +k;
+    const val5 = +t;
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(b, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.interpolateOrthonormalFrames(ptr0, len0, ptr1, len1, val3, val4, val5);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v6 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v6;
+}
+
+/**
+ * `[angle, x, y, z]` of the rotation axis.
+ * @param {Float64Array | number[]} q
+ * @returns {Float64Array}
+ */
+export function quaternionAngleAxis(q) {
+    const ptr0 = passArrayF64ToWasm0(q, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.quaternionAngleAxis(ptr0, len0);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v2;
+}
+
+/**
+ * @param {Float64Array | number[]} source
+ * @param {Float64Array | number[]} target
+ * @returns {Float64Array}
+ */
+export function quaternionBetween(source, target) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(source, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(target, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.quaternionBetween(ptr0, len0, ptr1, len1);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v3;
+}
+
+/**
+ * @param {Float64Array | number[]} axis
+ * @param {number} angle
+ * @returns {Float64Array}
+ */
+export function quaternionFromAxisAngle(axis, angle) {
+    const val2 = +angle;
+    const ptr0 = passArrayF64ToWasm0(axis, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.quaternionFromAxisAngle(ptr0, len0, val2);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v3;
+}
+
+/**
+ * @param {Float64Array | number[]} m
+ * @returns {Float64Array}
+ */
+export function quaternionFromMatrix(m) {
+    const ptr0 = passArrayF64ToWasm0(m, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.quaternionFromMatrix(ptr0, len0);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v2;
+}
+
+/**
+ * @param {number} yaw
+ * @param {number} pitch
+ * @param {number} roll
+ * @returns {Float64Array}
+ */
+export function quaternionFromYawPitchRoll(yaw, pitch, roll) {
+    const ret = wasm.quaternionFromYawPitchRoll(yaw, pitch, roll);
+    var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v1;
+}
+
+/**
+ * @param {Float64Array | number[]} q
+ * @returns {Float64Array}
+ */
+export function quaternionInverse(q) {
+    const ptr0 = passArrayF64ToWasm0(q, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.quaternionInverse(ptr0, len0);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v2;
+}
+
+/**
+ * @param {Float64Array | number[]} a
+ * @param {Float64Array | number[]} b
+ * @returns {Float64Array}
+ */
+export function quaternionMultiply(a, b) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(b, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.quaternionMultiply(ptr0, len0, ptr1, len1);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v3;
+}
+
+/**
+ * @param {Float64Array | number[]} q
+ * @returns {Float64Array}
+ */
+export function quaternionNormalized(q) {
+    const ptr0 = passArrayF64ToWasm0(q, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.quaternionNormalized(ptr0, len0);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v2;
+}
+
+/**
+ * Rotate N packed 3-vectors.
+ * @param {Float64Array | number[]} q
+ * @param {Float64Array | number[]} points
+ * @returns {Float64Array}
+ */
+export function quaternionRotate(q, points) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(q, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(points, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.quaternionRotate(ptr0, len0, ptr1, len1);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v3;
+}
+
+/**
+ * @param {Float64Array | number[]} a
+ * @param {Float64Array | number[]} b
+ * @param {number} t
+ * @returns {Float64Array}
+ */
+export function quaternionSlerp(a, b, t) {
+    const val3 = +t;
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(b, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.quaternionSlerp(ptr0, len0, ptr1, len1, val3);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v4 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v4;
+}
+
+/**
+ * @param {Float64Array | number[]} q
+ * @returns {Float64Array}
+ */
+export function quaternionToMatrix(q) {
+    const ptr0 = passArrayF64ToWasm0(q, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.quaternionToMatrix(ptr0, len0);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v2;
 }
 
 /**
@@ -3751,6 +6710,256 @@ export function signalsVvConvolveAt(x, h, n, dt, indices, reference, antipodal, 
 }
 
 /**
+ * @param {Float64Array | number[]} x
+ * @param {number} period
+ * @param {number} n
+ * @returns {WComplexArray}
+ */
+export function symmetryAnalyticSignal(x, period, n) {
+    const val2 = +period;
+    const val3 = +n;
+    const ptr0 = passArrayF64ToWasm0(x, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.symmetryAnalyticSignal(ptr0, len0, val2, val3);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return WComplexArray.__wrap(ret[0]);
+}
+
+/**
+ * `[class dimension, rho]` pairs of a phasor operator (2n×2n) for the rungs named by `symmetryRungNames`.
+ * @param {Float64Array | number[]} a
+ * @param {number} n
+ * @returns {Float64Array}
+ */
+export function symmetryClassify(a, n) {
+    const val2 = +n;
+    const ptr0 = passArrayF64ToWasm0(a, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.symmetryClassify(ptr0, len0, val2);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v3;
+}
+
+/**
+ * Fractional power Fᵗ of the unitary DFT.
+ * @param {number} n
+ * @param {number} t
+ * @param {boolean} alternative_branch
+ * @returns {WComplexArray}
+ */
+export function symmetryFractionalDft(n, t, alternative_branch) {
+    const ret = wasm.symmetryFractionalDft(n, t, alternative_branch);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return WComplexArray.__wrap(ret[0]);
+}
+
+/**
+ * @param {Float64Array | number[]} x
+ * @param {number} period
+ * @param {number} n
+ * @returns {Float64Array}
+ */
+export function symmetryHilbert(x, period, n) {
+    const val2 = +period;
+    const val3 = +n;
+    const ptr0 = passArrayF64ToWasm0(x, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.symmetryHilbert(ptr0, len0, val2, val3);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v4 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v4;
+}
+
+/**
+ * @param {Float64Array | number[]} re
+ * @param {Float64Array | number[]} im
+ * @param {number} n
+ * @param {number} period
+ * @returns {Float64Array}
+ */
+export function symmetryInverseJointDft(re, im, n, period) {
+    const val3 = +n;
+    const val4 = +period;
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(re, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(im, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.symmetryInverseJointDft(ptr0, len0, ptr1, len1, val3, val4);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v5 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v5;
+}
+
+/**
+ * @param {Float64Array | number[]} x
+ * @param {number} period
+ * @param {number} n
+ * @returns {WComplexArray}
+ */
+export function symmetryJointDft(x, period, n) {
+    const val2 = +period;
+    const val3 = +n;
+    const ptr0 = passArrayF64ToWasm0(x, wasm.__wbindgen_malloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.symmetryJointDft(ptr0, len0, val2, val3);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return WComplexArray.__wrap(ret[0]);
+}
+
+/**
+ * @param {number} n
+ * @returns {string[]}
+ */
+export function symmetryRungNames(n) {
+    const ret = wasm.symmetryRungNames(n);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]);
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v1;
+}
+
+/**
+ * @param {Float64Array | number[]} re
+ * @param {Float64Array | number[]} im
+ * @returns {WComplexArray}
+ */
+export function symmetrySequenceAnalysis(re, im) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(re, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(im, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.symmetrySequenceAnalysis(ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return WComplexArray.__wrap(ret[0]);
+}
+
+/**
+ * @param {Float64Array | number[]} re
+ * @param {Float64Array | number[]} im
+ * @returns {WComplexArray}
+ */
+export function symmetrySequenceSynthesis(re, im) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(re, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(im, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.symmetrySequenceSynthesis(ptr0, len0, ptr1, len1);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return WComplexArray.__wrap(ret[0]);
+}
+
+/**
+ * The convolution whose kernel (T×n) is rotated by the input direction. `part` is `all`, `linear` or `nonlinear`.
+ * @param {Float64Array | number[]} kernel
+ * @param {Float64Array | number[]} x
+ * @param {number} period
+ * @param {number} n
+ * @param {string} part
+ * @returns {Float64Array}
+ */
+export function symmetrySteeredConvolution(kernel, x, period, n, part) {
+    const val4 = +period;
+    const val5 = +n;
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passArrayF64ToWasm0(kernel, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(x, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = passStringToWasm0(part, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.symmetrySteeredConvolution(ptr0, len0, ptr1, len1, val4, val5, ptr2, len2);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v6 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+    return v6;
+}
+
+/**
+ * Unitary short-time DFT of every channel: (frame·L + bin) × n.
+ * @param {Float64Array | number[]} x
+ * @param {number} length
+ * @param {number} n
+ * @param {Float64Array | number[]} window
+ * @param {number} hop
+ * @param {boolean} circular
+ * @returns {WComplexArray}
+ */
+export function symmetryStft(x, length, n, window, hop, circular) {
+    const val3 = +length;
+    const val4 = +n;
+    const val5 = +hop;
+    const val6 = +circular;
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayF64ToWasm0(x, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passArrayF64ToWasm0(window, wasm.__wbindgen_malloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+        throw e;
+    }
+    const ret = wasm.symmetryStft(ptr0, len0, val3, val4, ptr1, len1, val5, val6);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return WComplexArray.__wrap(ret[0]);
+}
+
+/**
  * Collect pending numerical-accuracy warnings (Python's `NumericalAccuracyWarning`).
  * @returns {Array<any>}
  */
@@ -3796,6 +7005,10 @@ function __wbg_get_imports() {
             const ret = arg0.push(arg1);
             return ret;
         },
+        __wbg_wmultivector_new: function(arg0) {
+            const ret = WMultivector.__wrap(arg0);
+            return ret;
+        },
         __wbg_wsimilitude_new: function(arg0) {
             const ret = WSimilitude.__wrap(arg0);
             return ret;
@@ -3832,6 +7045,12 @@ function __wbg_get_imports() {
 const WAffineFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_waffine_free(ptr, 1));
+const WAlgebraFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_walgebra_free(ptr, 1));
+const WBasisSpecsFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wbasisspecs_free(ptr, 1));
 const WBivectorFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wbivector_free(ptr, 1));
@@ -3844,9 +7063,21 @@ const WCgaComponentsFinalization = (typeof FinalizationRegistry === 'undefined')
 const WComplexArrayFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wcomplexarray_free(ptr, 1));
+const WConformalSpaceFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wconformalspace_free(ptr, 1));
+const WHarmonicSpectrumFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wharmonicspectrum_free(ptr, 1));
+const WMapSequenceFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wmapsequence_free(ptr, 1));
 const WMultivectorFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wmultivector_free(ptr, 1));
+const WOutermorphismFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_woutermorphism_free(ptr, 1));
 const WPgaFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wpga_free(ptr, 1));
@@ -3856,6 +7087,12 @@ const WPlanesFinalization = (typeof FinalizationRegistry === 'undefined')
 const WPolarDecompositionFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wpolardecomposition_free(ptr, 1));
+const WPolarizationFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wpolarization_free(ptr, 1));
+const WRotatingFrameOperatorFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wrotatingframeoperator_free(ptr, 1));
 const WSimilitudeFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wsimilitude_free(ptr, 1));
@@ -3865,6 +7102,15 @@ const WSpaceFinalization = (typeof FinalizationRegistry === 'undefined')
 const WSubspaceFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wsubspace_free(ptr, 1));
+const WSymmetryGroupFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wsymmetrygroup_free(ptr, 1));
+const WVectorFrameFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wvectorframe_free(ptr, 1));
+const WVersorFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wversor_free(ptr, 1));
 const WVvConvolutionFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wvvconvolution_free(ptr, 1));
@@ -3888,6 +7134,17 @@ function getArrayI8FromWasm0(ptr, len) {
     return getInt8ArrayMemory0().subarray(ptr / 1, ptr / 1 + len);
 }
 
+function getArrayJsValueFromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    const mem = getDataViewMemory0();
+    const result = [];
+    for (let i = ptr; i < ptr + 4 * len; i += 4) {
+        result.push(wasm.__wbindgen_externrefs.get(mem.getUint32(i, true)));
+    }
+    wasm.__externref_drop_slice(ptr, len);
+    return result;
+}
+
 function getArrayU32FromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     return getUint32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
@@ -3896,6 +7153,14 @@ function getArrayU32FromWasm0(ptr, len) {
 function getArrayU8FromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     return getUint8ArrayMemory0().subarray(ptr / 1, ptr / 1 + len);
+}
+
+let cachedDataViewMemory0 = null;
+function getDataViewMemory0() {
+    if (cachedDataViewMemory0 === null || cachedDataViewMemory0.buffer.detached === true || (cachedDataViewMemory0.buffer.detached === undefined && cachedDataViewMemory0.buffer !== wasm.memory.buffer)) {
+        cachedDataViewMemory0 = new DataView(wasm.memory.buffer);
+    }
+    return cachedDataViewMemory0;
 }
 
 let cachedFloat64ArrayMemory0 = null;
@@ -4030,6 +7295,7 @@ function __wbg_finalize_init(instance, module) {
     wasmInstance = instance;
     wasm = instance.exports;
     wasmModule = module;
+    cachedDataViewMemory0 = null;
     cachedFloat64ArrayMemory0 = null;
     cachedInt8ArrayMemory0 = null;
     cachedUint32ArrayMemory0 = null;

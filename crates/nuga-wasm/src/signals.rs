@@ -175,6 +175,12 @@ pub struct WComplexArray {
     omegas: Vec<f64>,
 }
 
+impl WComplexArray {
+    pub(crate) fn new(re: Vec<f64>, im: Vec<f64>, rows: usize, cols: usize) -> Self {
+        WComplexArray { re, im, rows, cols, omegas: vec![] }
+    }
+}
+
 #[wasm_bindgen]
 impl WComplexArray {
     pub fn re(&self) -> Vec<f64> {

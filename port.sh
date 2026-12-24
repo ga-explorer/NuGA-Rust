@@ -120,6 +120,8 @@ fi
 step "Regenerating equivalence fixtures from Python"
 python3 tools/gen_fixtures.py --nugapy "$SRC" --trials 3 --out fixtures/equivalence.json > "$LOG/fixtures.txt" 2>&1 \
   || fail "fixture generation failed (see $LOG/fixtures.txt)"
+python3 tools/gen_signal_fixtures.py --nugapy "$SRC" --out fixtures/signals.json >> "$LOG/fixtures.txt" 2>&1 \
+  || fail "signal fixture generation failed (see $LOG/fixtures.txt)"
 
 # ---------------------------------------------------------------------------- 4. test + repair loop
 attempt=1
