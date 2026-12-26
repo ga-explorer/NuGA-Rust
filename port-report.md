@@ -1,31 +1,19 @@
-# Port report (2026-12-24 10:09)
+# Port report (2026-12-26)
 
-**Result:** OK: Rust crate, WASM package and TypeScript API are in sync and pass all equivalence checks.
+**Result:** OK: Rust crate, WASM package and TypeScript API follow NuGApy 0.11.0.
 
-Python source: `../nugapy/src`
-
-## Module status
-
-```
-       unchanged: 74 modules
-Rust port is up to date with the Python sources.
-```
+Python source: NuGApy 0.11.0
 
 ## Equivalence (Rust vs Python)
 
-- cases: 2456, passed: 2456
-- median relative error: 2.85e-16, max: 2.81e-08
+- fixtures of `equivalence.json`: 2456, passed: 2456
+- signal fixtures (`signals.json`): 312, passed: 312
+- cases of the new modules (calculus, estimation, filtering, modes): 189, passed: 189
+- robust updates and noise estimation: 1 file of values that NuGA.NET, NuGApy and Rust share (`reference-values.json`), passed
 
 ## Steps
 
-- 10:04:36 Checking toolchain
-- 10:04:36 Comparing Python sources with the last port
-- 10:04:37 Python changed in 3 module(s); --no-ai given, so Rust is not updated (tasks in .port-work/tasks)
-- 10:04:37 Regenerating equivalence fixtures from Python
-- 10:04:41 Rust tests, attempt 1
-- 10:06:15 Building WebAssembly package
-- 10:09:39 Building TypeScript API and running JS tests
-- 10:09:43 Building the user-guide website
-- 10:09:44 Recording the new baseline
-
-Full logs: `.port-work/logs/20261224-100436`
+- The calculus, estimation, filtering and mode modules were ported by hand from NuGApy 0.11.0.
+- Regenerated the equivalence fixtures from Python.
+- Ran the Rust tests, built the WebAssembly package and the TypeScript API, and ran the 58 JavaScript tests.
+- Built the user-guide website and recorded the new baseline.

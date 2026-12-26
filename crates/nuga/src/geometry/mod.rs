@@ -1,15 +1,19 @@
 //! Port of `nuga/geometry`: affine subspaces, PGA and CGA (canonical and Witt layouts).
 pub mod affine;
+pub mod calculus;
 pub mod cga;
 pub mod cga_components;
+pub mod motions;
 pub mod pga;
 pub mod rounds;
 pub mod vectors;
 
 pub use affine::AffineSubspace;
+pub use calculus::{CGaCalculus, GeometryCalculus, PGaCalculus};
 pub use cga::{CGaGeometricSpace, CanonicalCGaGeometricSpace, CenterAndSquaredRadius, CgaLayout, WeightAndCenter, WittCGaGeometricSpace};
 pub use cga_components::CGaBladeComponents;
-pub use pga::PGaGeometricSpace;
+pub use motions::{EuclideanMotion, MotionModel, RigidVelocity, TransformationGroup, VelocityField};
+pub use pga::{PGaFlat, PGaGeometricSpace, PGaLine, PGaPlane};
 pub use vectors::{DualQuaternion, PolarAngle, Quaternion};
 
 /// `CGaBladeEncoding`.

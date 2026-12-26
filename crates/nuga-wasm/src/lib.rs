@@ -13,6 +13,12 @@ use wasm_bindgen::prelude::*;
 
 mod algebra;
 pub use algebra::*;
+mod calculus;
+pub use calculus::*;
+mod estimation;
+pub use estimation::*;
+mod filtering;
+pub use filtering::*;
 mod geometry;
 pub use geometry::*;
 mod linalg;
@@ -347,6 +353,9 @@ sub_binary! {
 
 #[wasm_bindgen]
 impl WSubspace {
+    pub fn copy(&self) -> WSubspace {
+        WSubspace { inner: self.inner.clone() }
+    }
     #[wasm_bindgen(getter)]
     pub fn grade(&self) -> usize {
         self.inner.grade()
@@ -472,6 +481,9 @@ pub struct WBivector {
 
 #[wasm_bindgen]
 impl WBivector {
+    pub fn copy(&self) -> WBivector {
+        WBivector { inner: self.inner.clone() }
+    }
     #[wasm_bindgen(getter)]
     pub fn dimensions(&self) -> usize {
         self.inner.dimensions()

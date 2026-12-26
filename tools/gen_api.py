@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Extract the public TypeScript API (signatures + doc comments) for the website's API page."""
 import json, re, sys
-src = open(sys.argv[1]).read()
+src = "\n".join(open(p).read() for p in sys.argv[1:-1])
 out, cls = [], None
 lines = src.splitlines()
 doc = None
@@ -26,7 +26,7 @@ while i < len(lines):
             while not lines[i].startswith("}"):
                 i += 1; body.append(lines[i])
             out[-1]["sig"] += "\n" + "\n".join(body)
-    elif cls and re.match(r"^  (static |get )?[a-zA-Z]\w*\(.*\).*\{$", lines[i]) and "constructor" not in s and "protected" not in s:
+    elif cls and re.match(r"^  (static |get )?[a-zA-Z]\w*\(.*\).*\{$", lines[i]) and "protected" not in s and "private" not in s and not (doc is None and "handle: T" in s):
         if doc is not False:
             cls["members"].append({"sig": s.rstrip("{").strip(), "doc": doc or ""})
         doc = None
@@ -34,5 +34,5 @@ while i < len(lines):
         if not s.startswith("*"): doc = None if not s.startswith("/**") else doc
     if lines[i].startswith("}"): cls = None
     i += 1
-json.dump(out, open(sys.argv[2], "w"), indent=1)
+json.dump(out, open(sys.argv[-1], "w"), indent=1)
 print(f"{sum(len(c.get('members', [])) for c in out)} members, {len(out)} top-level entries")

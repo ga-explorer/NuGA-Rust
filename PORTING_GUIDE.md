@@ -40,7 +40,11 @@ C# library NuGA.NET. Copy it again when that file changes; `crates/nuga/tests/re
   3. The eigen-based converters (`SymmetricToDiagonal/Euclidean/InertiaConverter`) use
      `mat::eigh`; eigenvector signs may differ from numpy's LAPACK, so their fixtures compare
      invariants (signatures, inner products, round trips), not raw coordinates.
-  4. `kernels/reflections.rs` uses `mat::svd_accurate`, because the SVD of nalgebra can lose half of the digits, and
+  4. `estimation::least_squares` also stops with success when no step can reduce the sum any more and the last step was tiny.
+     NuGApy can report a failure there because of rounding.
+  5. Less common versors have no version with rates yet: `circular_rotation`, `loxodromic_transformation`, `circle_reflection` and
+     `scaled_rigid_body_motion`. Compose them from the ones that exist.
+  6. `kernels/reflections.rs` uses `mat::svd_accurate`, because the SVD of nalgebra can lose half of the digits, and
      `crate::rng::Rng` for its random directions. The normals can therefore differ from those of NuGApy, but their number
      and their product agree.
 * Python subclass pairs that only differ by a coordinate layout become one Rust type with a
@@ -53,8 +57,10 @@ C# library NuGA.NET. Copy it again when that file changes; `crates/nuga/tests/re
 * `nuga::linalg::Quaternion` has the sign of the C# `LinFloat64Quaternion` (`-sin(θ/2) n`). The geometry methods take the plain
   array type `geometry::Quaternion` with `+sin(θ/2) n`. Convert with `From`, never by copying components.
 * `nuga::symmetry`: a group is an `Arc<dyn SymmetryGroup>`; complex matrices are `symmetry::CMat`.
-* The WASM layer has one file per crate module: `geometry.rs`, `signals.rs`, `algebra.rs`, `linalg.rs`, `symmetry.rs`, and
-  `lib.rs` for the spaces.
+* `nuga::calculus`: a Python function that is differentiated becomes a closure over `ScalarJet`, `MultivectorJet` or the tangent types.
+* `nuga::filtering`: the states of a filter implement a trait; ready filters (`MotorFilter`, `InertialFilter`, ...) wrap `KalmanFilter`.
+* The WASM layer has one file per crate module: `geometry.rs`, `signals.rs`, `algebra.rs`, `linalg.rs`, `symmetry.rs`,
+  `calculus.rs`, `estimation.rs`, `filtering.rs`, and `lib.rs` for the spaces.
 
 ## When a Python module changes
 
@@ -63,7 +69,8 @@ C# library NuGA.NET. Copy it again when that file changes; `crates/nuga/tests/re
    Python API did not change.
 3. If a **public** Python function or method was added/renamed/removed, also update
    * the matching file of `crates/nuga-wasm/src` (JS bindings, camelCase names), and
-   * `packages/nuga/src/index.ts` (TypeScript wrapper and its doc comments).
+   * the matching file of `packages/nuga/src` (TypeScript wrapper and its doc comments): `core.ts` for the spaces, algebra,
+     geometry, signals and symmetry, `calculus.ts`, `modes.ts` (modes, margins, fits) or `filtering.ts`. `index.ts` exports them.
 4. If the new behaviour is not covered by the fixtures, add a case to `tools/gen_fixtures.py`
    and the matching `op` to `crates/nuga/src/harness.rs` or `harness/operators.rs` (`evaluate`).
 5. Run `cargo test --release --features harness -p nuga` until it passes. Never loosen a
@@ -77,4 +84,5 @@ cargo build -p nuga                                     # compile
 cargo test --release --features harness -p nuga         # unit + equivalence tests
 python3 tools/gen_fixtures.py --nugapy <NuGApy>/src         # regenerate fixtures from Python
 python3 tools/gen_signal_fixtures.py --nugapy <NuGApy>/src  # the fixtures of nuga.signals
+NUGA_JSON_OUT=fixtures PYTHONPATH=<NuGApy>/src python3 tools/reference/gen_linear_filters.py   # one of the eight new generators
 ```

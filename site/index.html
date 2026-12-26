@@ -227,6 +227,87 @@ for (const c of HarmonicSpectrum.analyze(x).components())
   if (c.size > 1e-9) print(`harmonic ${c.harmonic}: ${c.kind}, size ${c.size.toFixed(4)}, sense ${c.sense}`);
 </script></div>
 
+<h2 id="calculus">Derivatives</h2>
+<p><code>Calculus</code> differentiates functions of multivectors, and <code>SpaceCalculus</code> functions of vectors, bivectors, blades
+and similitudes. The function gets an object that carries its rates. In it, combine numbers with <code>jets</code> or with the methods of
+<code>ScalarJet</code>.</p>
+<div class="play"><script type="text/plain">
+const ga = GeometricAlgebra.fromSignature(3);
+const x = ga.vector([1, 2, 2]), a = ga.vector([0, 1, 0]);
+print("derivative of x x along a:", Calculus.differential((y) => y.gp(y), x, a));        // 2 a·x
+print("gradient of |x|:", Calculus.gradient((y) => y.norm(), x));                        // x / |x|
+print("Laplacian of |x|²:", Calculus.laplacian((y) => y.normSquared(), x));              // 2 n
+
+// a torus and its Gaussian curvature
+const e = [0, 1, 2].map((i) => ga.blade([i]));
+const torus = ([u, v]) => { const r = v.cos().add(3); return MultivectorJet.combination([r.mul(u.cos()), r.mul(u.sin()), v.sin()], e); };
+const p = ManifoldPoint.fromParametrization(torus, [0.4, 0.9]);
+print("curvature:", p.scalarCurvature() / 2, " expected:", Math.cos(0.9) / (3 + Math.cos(0.9)));
+</script></div>
+
+<h2 id="filters">Kalman filters</h2>
+<p>All filters keep a square root of the covariance, so it can never become negative, and accept a start about which nothing is known.
+<code>LinearKalmanFilter</code> is for linear models, <code>KalmanFilter</code> for functions of vectors, versors and subspaces, and
+<code>MotorFilter</code> and <code>InertialFilter</code> for moving bodies.</p>
+<div class="play"><script type="text/plain">
+const f = new LinearKalmanFilter([0, 0], Covariance.unknown(2), { history: true });     // position and velocity, both unknown
+for (const z of [1.0, 2.1, 2.9, 4.2]) {
+  f.predict([[1, 1], [0, 1]], 0.01);
+  f.update([z], [[1, 0]], 0.04);
+}
+print("position and velocity:", f.mean, " deviations:", f.covariance.deviations);
+print("smoothed positions:", f.smooth().slice(2).map((s) => s.mean[0]));
+
+const steady = new FilterStep([[1]], 1, [[1]], 1).steadyState();                        // a random walk
+print("steady variance:", steady.prediction.matrix.data[0], " golden ratio:", (1 + Math.sqrt(5)) / 2);
+
+// a pose from four markers
+const states = MotorStates.pga(Pga.create(3));
+const pose = new MotorFilter(states, states.encode(null, [0, 0, 0]), states.covariance(1, 1));
+const markers = [[1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, 0, 1]];
+pose.updatePoints(markers, markers.map(([x, y, z]) => [1 - y, 2 + x, z]), 1e-4);         // turned by 90 degrees and moved by (1, 2, 0)
+print("translation:", pose.pose.translation, "\nrotation:\n" + pose.pose.rotation);
+</script></div>
+
+<h2 id="robust">Wrong measurements and unknown noise</h2>
+<p>A robust loss gives a wrong measurement a small weight. A <code>NoiseEstimate</code> takes the place of a noise covariance that is not known, and the
+filter improves it with each measurement. <code>fitNoise</code> finds the noise with the largest likelihood for recorded data.</p>
+<div class="play"><script type="text/plain">
+// two sensors measure a number that does not change; their deviations are 0.1 and 0.3, and one value in ten is wrong
+let seed = 7;
+const uniform = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const normal = () => Math.sqrt(-2 * Math.log(uniform())) * Math.cos(2 * Math.PI * uniform());
+const samples = Array.from({ length: 400 }, () => [0.1, 0.3].map((d) => 5 + d * normal() + (uniform() < 0.1 ? 4 : 0)));
+
+const run = (noise, loss) => {
+  const f = new LinearKalmanFilter([0], Covariance.unknown(1));
+  for (const z of samples) f.update(z, [[1], [1]], noise, loss);
+  return f;
+};
+for (const loss of [undefined, { kind: "huber", groupSize: 1 }, { kind: "student", groupSize: 1 }]) {
+  const noise = new NoiseEstimate(2, 1, { structure: "diagonal" });        // the first guess has the variance 1
+  const fit = fitNoise(() => run(noise, loss), [noise]);
+  const m = noise.matrix.data;
+  print(loss?.kind ?? "normal", "estimate", fit.filter.mean[0].toFixed(3), " deviations", Math.sqrt(m[0]).toFixed(3), Math.sqrt(m[3]).toFixed(3));
+}
+</script></div>
+
+<h2 id="polyphase">Polyphase signals and symmetric systems</h2>
+<p><code>PolyphaseTracker</code> follows the zero, negative and positive sequence of a supply. <code>ModeDecomposition</code> finds the modes of any
+group, and <code>SymmetricKalmanFilter</code> runs one small filter for each.</p>
+<div class="play"><script type="text/plain">
+const tracker = new PolyphaseTracker(2000, 50, 3, 0.0025, { amplitudeNoise: 1 });
+const volts = Array.from({ length: 400 }, (_, k) => [0.4, 1, 1].map((a, j) =>      // the first phase has a sag
+  a * Math.cos(2 * Math.PI * (50 * k / 2000 - j / 3))));
+const last = tracker.track(volts).at(-1);
+print("zero, negative, positive sequence:", last.amplitudes);
+print("deviations:", last.amplitudeDeviations);
+
+const modes = new ModeDecomposition(SymmetryGroup.named("dihedral", 6));
+for (const m of modes.modes) print(`${m.type} mode, multiplicity ${m.multiplicity}, dimension ${m.dimension}`);
+print("safe perturbation of a loop:", new StabilityMargin([[-1, 20], [0, -1]], false).margin);
+</script></div>
+
 <h2 id="matrices">Matrices and batch data</h2>
 <p><code>Matrix</code> is a thin row-major wrapper over a <code>Float64Array</code> (<code>.rows</code>, <code>.cols</code>, <code>.data</code>).
 Anything that takes a matrix also accepts nested arrays. <code>toColumnMajor()</code> and <code>toHomogeneous4()</code>

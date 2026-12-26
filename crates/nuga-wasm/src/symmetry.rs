@@ -2,11 +2,13 @@
 //!
 //! A real signal is a T×n row-major array (time by channel). Complex arrays cross as separate real and imaginary
 //! parts, and complex results come back as a `WComplexArray`.
+use nuga::symmetry::causal::{CausalPassivity, StabilityMargin, StateSpaceModel};
 use nuga::symmetry::commutant::{self, IrreducibleType, OperatorClass};
 use nuga::symmetry::dihedral;
 use nuga::symmetry::dual_polarization as dual_pol;
 use nuga::symmetry::groups::{self, FiniteMatrixGroup, Group};
 use nuga::symmetry::operators::{self, RotatingFrameOperator};
+use nuga::symmetry::modes::ModeDecomposition;
 use nuga::symmetry::passivity;
 use nuga::symmetry::polarization::{self, PlaneMode, PolarizationResult, PolarizedHarmonicSpectrum};
 use nuga::symmetry::time_frequency::{self, ChannelUniformAnalysis};
@@ -27,7 +29,14 @@ fn cvec(re: &[f64], im: &[f64]) -> JsResult<CVector> {
     }
     Ok(CVector::from_iterator(re.len(), re.iter().zip(im).map(|(&a, &b)| Complex::new(a, b))))
 }
-fn complex_out(m: &CMat) -> WComplexArray {
+fn type_name(t: IrreducibleType) -> &'static str {
+    match t {
+        IrreducibleType::Real => "real",
+        IrreducibleType::Complex => "complex",
+        IrreducibleType::Quaternionic => "quaternionic",
+    }
+}
+pub(crate) fn complex_out(m: &CMat) -> WComplexArray {
     let t = m.transpose();
     WComplexArray::new(t.iter().map(|z| z.re).collect(), t.iter().map(|z| z.im).collect(), m.nrows(), m.ncols())
 }
@@ -38,11 +47,15 @@ fn complex_vector_out(v: &CVector) -> WComplexArray {
 /// A compact group of real matrices, given by its generators and its exact Haar average.
 #[wasm_bindgen]
 pub struct WSymmetryGroup {
-    inner: Group,
+    pub(crate) inner: Group,
 }
 
 #[wasm_bindgen]
 impl WSymmetryGroup {
+    /// Another handle of the same group.
+    pub fn copy(&self) -> WSymmetryGroup {
+        WSymmetryGroup { inner: self.inner.clone() }
+    }
     /// A named group; `n` is the number of phases, channels, planes or modes.
     pub fn named(kind: &str, n: usize) -> JsResult<WSymmetryGroup> {
         let group = match kind {
@@ -59,6 +72,9 @@ impl WSymmetryGroup {
             "dihedral-phase-shift-with-quarter-turn" => dihedral::dihedral_phase_shift_with_quarter_turn(n),
             "special-unitary" => dual_pol::special_unitary(n),
             "unitary" => dual_pol::unitary(n),
+            "phase-permutations" => groups::phase_permutations(n),
+            "dual-three-phase" => groups::dual_three_phase(false),
+            "dual-three-phase-reciprocal" => groups::dual_three_phase(true),
             _ => return Err(JsError::new(&format!("ValueError: unknown symmetry group {kind:?}"))),
         };
         Ok(WSymmetryGroup { inner: group.map_err(je)? })
@@ -103,12 +119,7 @@ impl WSymmetryGroup {
     /// `real`, `complex` or `quaternionic` for an irreducible representation.
     #[wasm_bindgen(js_name = irreducibleType)]
     pub fn irreducible_type(&self) -> JsResult<String> {
-        Ok(match commutant::classify_irreducible(&*self.inner).map_err(je)? {
-            IrreducibleType::Real => "real",
-            IrreducibleType::Complex => "complex",
-            IrreducibleType::Quaternionic => "quaternionic",
-        }
-        .to_string())
+        Ok(type_name(commutant::classify_irreducible(&*self.inner).map_err(je)?).to_string())
     }
     /// `[margin, residual, frobenius residual, lower bound]` of the passivity certificate.
     #[wasm_bindgen(js_name = certifyPassivity)]
@@ -117,6 +128,129 @@ impl WSymmetryGroup {
         let c = passivity::certify_passivity(&mat(a, d, d)?, &*self.inner).map_err(je)?;
         Ok(vec![c.margin, c.residual, c.frobenius_residual, c.lower_bound()])
     }
+}
+
+/// The modes of a group: the blocks of all operators that commute with it.
+#[wasm_bindgen]
+pub struct WModeDecomposition {
+    pub(crate) inner: ModeDecomposition,
+}
+#[wasm_bindgen]
+impl WModeDecomposition {
+    #[wasm_bindgen(constructor)]
+    pub fn new(group: &WSymmetryGroup) -> JsResult<WModeDecomposition> {
+        Ok(WModeDecomposition { inner: ModeDecomposition::new(group.inner.clone()).map_err(je)? })
+    }
+    #[wasm_bindgen(getter)]
+    pub fn count(&self) -> usize {
+        self.inner.modes().len()
+    }
+    /// The dimension of the class of the commuting operators.
+    #[wasm_bindgen(getter, js_name = classDimension)]
+    pub fn class_dimension(&self) -> usize {
+        self.inner.class_dimension()
+    }
+    /// `real`, `complex` or `quaternionic` for each mode.
+    pub fn types(&self) -> Vec<String> {
+        self.inner.modes().iter().map(|m| type_name(m.kind()).to_string()).collect()
+    }
+    /// `[multiplicity, dimension of the irreducible part, size of the block, repetitions]` for each mode.
+    pub fn sizes(&self) -> Vec<usize> {
+        self.inner.modes().iter().flat_map(|m| [m.multiplicity(), m.irrep_dimension(), m.block_size(), m.repetitions()]).collect()
+    }
+    /// The complex blocks of an operator.
+    pub fn blocks(&self, a: &[f64]) -> JsResult<Vec<WComplexArray>> {
+        let d = self.inner.group().dimension();
+        Ok(self.inner.blocks(&mat(a, d, d)?).iter().map(complex_out).collect())
+    }
+    /// The relative size of the part of an operator that does not commute with the group.
+    pub fn defect(&self, a: &[f64]) -> JsResult<f64> {
+        let d = self.inner.group().dimension();
+        Ok(self.inner.defect(&mat(a, d, d)?))
+    }
+    /// The projection on the subspace of a mode.
+    pub fn projector(&self, i: usize) -> JsResult<Vec<f64>> {
+        Ok(rows(&self.inner.modes().get(i).ok_or_else(|| JsError::new("IndexError: there is no such mode"))?.projector()))
+    }
+}
+/// `x' = A x + B u, y = C x + D u`, in continuous or in discrete time.
+#[wasm_bindgen]
+pub struct WStateSpaceModel {
+    inner: StateSpaceModel,
+}
+fn passivity_out(r: CausalPassivity) -> Vec<f64> {
+    r.modes.iter().flat_map(|m| [m.margin, m.frequency, f64::from(u8::from(m.is_passive))]).collect()
+}
+#[wasm_bindgen]
+impl WStateSpaceModel {
+    #[wasm_bindgen(constructor)]
+    pub fn new(a: &[f64], b: &[f64], c: &[f64], d: &[f64], states: usize, ports: usize, is_discrete: bool) -> JsResult<WStateSpaceModel> {
+        let (n, m) = (states, ports);
+        Ok(WStateSpaceModel { inner: StateSpaceModel::new(&mat(a, n, n)?, &mat(b, n, m)?, &mat(c, m, n)?, &mat(d, m, m)?, is_discrete).map_err(je)? })
+    }
+    /// The transfer matrix at an angular frequency.
+    pub fn response(&self, frequency: f64) -> JsResult<WComplexArray> {
+        Ok(complex_out(&self.inner.response(frequency).map_err(je)?))
+    }
+    /// `[margin, frequency, 1 if passive]`.
+    pub fn passivity(&self) -> JsResult<Vec<f64>> {
+        Ok(passivity_out(self.inner.passivity().map_err(je)?))
+    }
+    /// The same three numbers for each mode of a group that acts on the ports.
+    #[wasm_bindgen(js_name = modePassivity)]
+    pub fn mode_passivity(&self, modes: &WModeDecomposition) -> JsResult<Vec<f64>> {
+        Ok(passivity_out(self.inner.mode_passivity(&modes.inner, 1e-9).map_err(je)?))
+    }
+}
+/// The smallest complex perturbation that makes a stable loop unstable.
+#[wasm_bindgen]
+pub struct WStabilityMargin {
+    inner: StabilityMargin,
+}
+#[wasm_bindgen]
+impl WStabilityMargin {
+    #[wasm_bindgen(constructor)]
+    pub fn new(matrix: &[f64], n: usize, is_discrete: bool, modes: Option<WModeDecomposition>) -> JsResult<WStabilityMargin> {
+        let a = mat(matrix, n, n)?;
+        let m = match modes {
+            Some(modes) => StabilityMargin::with_symmetry(&a, &modes.inner, is_discrete, 1e-9),
+            None => StabilityMargin::new(&a, is_discrete),
+        };
+        Ok(WStabilityMargin { inner: m.map_err(je)? })
+    }
+    #[wasm_bindgen(getter)]
+    pub fn margin(&self) -> f64 {
+        self.inner.margin()
+    }
+    /// The distance of the eigenvalues from the boundary of the stability region.
+    #[wasm_bindgen(getter, js_name = eigenvalueMargin)]
+    pub fn eigenvalue_margin(&self) -> f64 {
+        self.inner.eigenvalue_margin()
+    }
+    #[wasm_bindgen(getter)]
+    pub fn frequency(&self) -> f64 {
+        self.inner.worst().frequency
+    }
+    #[wasm_bindgen(getter, js_name = isStable)]
+    pub fn is_stable(&self) -> bool {
+        self.inner.is_stable()
+    }
+    /// True if the margin proves that the loop stays stable with this perturbation.
+    pub fn certifies(&self, perturbation: &[f64], n: usize) -> JsResult<bool> {
+        Ok(self.inner.certifies(&mat(perturbation, n, n)?))
+    }
+}
+/// `[statistic, degrees of freedom, p-value]` of the test that the covariance of some samples has a symmetry.
+#[wasm_bindgen(js_name = symmetryTest)]
+pub fn symmetry_test(samples: &[f64], n: usize, modes: &WModeDecomposition) -> JsResult<Vec<f64>> {
+    let t = nuga::filtering::symmetry_test(&mat(samples, samples.len() / n.max(1), n)?, &modes.inner, None).map_err(je)?;
+    Ok(vec![t.statistic, t.degrees_of_freedom as f64, t.p_value])
+}
+/// The best covariance with a symmetry for some samples.
+#[wasm_bindgen(js_name = estimateSymmetricCovariance)]
+pub fn estimate_symmetric_covariance(samples: &[f64], n: usize, group: &WSymmetryGroup) -> JsResult<Vec<f64>> {
+    let p = nuga::filtering::estimate_symmetric_covariance(&mat(samples, samples.len() / n.max(1), n)?, &*group.inner, None).map_err(je)?;
+    Ok(rows(&p.matrix().map_err(je)?))
 }
 
 /// `[class dimension, rho]` pairs of a phasor operator (2n×2n) for the rungs named by `symmetryRungNames`.

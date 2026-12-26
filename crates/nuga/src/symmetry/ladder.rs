@@ -113,10 +113,11 @@ pub struct PhasorRung {
     pub class_dimension: usize,
 }
 
+/// The steps with cyclic shifts, from the real circulant matrices to all complex linear maps:
 /// ℤₙ × U(1)_J × ⟨K⟩ (n), ℤₙ × U(1)_J (2n), ℤₙ (4n), U(1)_J (2n²).
 pub fn cyclic_rungs(n: usize) -> Result<Vec<PhasorRung>> {
     Ok(vec![
-        PhasorRung { name: "one real gain per sequence", group: groups::cyclic_phase_shift_with_quarter_turn_and_conjugation(n)?, class_dimension: n },
+        PhasorRung { name: "real circulants", group: groups::cyclic_phase_shift_with_quarter_turn_and_conjugation(n)?, class_dimension: n },
         PhasorRung { name: "balanced circuits", group: groups::cyclic_phase_shift_with_quarter_turn(n)?, class_dimension: 2 * n },
         PhasorRung { name: "balanced widely linear", group: groups::cyclic_phase_shift(n)?, class_dimension: 4 * n },
         PhasorRung { name: "complex-linear", group: groups::quarter_turn(n)?, class_dimension: 2 * n * n },

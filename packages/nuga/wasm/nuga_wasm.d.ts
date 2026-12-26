@@ -64,6 +64,19 @@ export class WAlgebra {
 }
 
 /**
+ * Compares the filter with averaged noise with the best one.
+ */
+export class WAveragedFilterReport {
+    free(): void;
+    [Symbol.dispose](): void;
+    actual(): WCovariance;
+    averaged(): WCovariance;
+    constructor(group: WSymmetryGroup, measurement_group: WSymmetryGroup, f: Float64Array | number[], noise: WNoise, h: Float64Array | number[], measurement_noise: WNoise);
+    optimal(): WCovariance;
+    readonly loss: number;
+}
+
+/**
  * The basis in which multivectors of a vector or conformal space are printed.
  */
 export class WBasisSpecs {
@@ -91,6 +104,7 @@ export class WBivector {
     cayleyRotor(): Float64Array;
     coefficientsMatrix(): Float64Array;
     commutator(o: WBivector): WBivector;
+    copy(): WBivector;
     decomposeToBlades(): Array<any>;
     expMatrix(): Float64Array;
     exp(): WSimilitude;
@@ -107,6 +121,38 @@ export class WBivector {
     subtract(o: WBivector): WBivector;
     times(s: number): WBivector;
     readonly dimensions: number;
+}
+
+/**
+ * A bivector with its rates.
+ */
+export class WBivectorTangent {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    add(o: WBivectorTangent): WBivectorTangent;
+    cayley(): WSimilitudeTangent;
+    coefficient(i: number, j: number): WScalarJet;
+    commutator(o: WBivectorTangent): WBivectorTangent;
+    static constant(value: WBivector, count: number): WBivectorTangent;
+    copy(): WBivectorTangent;
+    divide(s: WScalarJet): WBivectorTangent;
+    exp(): WSimilitudeTangent;
+    static gradientFrom(value: WBivector, derivatives: Float64Array | number[], euclidean: boolean): Float64Array;
+    innerProduct(o: WBivectorTangent): WScalarJet;
+    leftContractionWithVector(v: WVectorTangent): WVectorTangent;
+    mapUsingSimilitude(s: WSimilitudeTangent): WBivectorTangent;
+    normSquared(): WScalarJet;
+    rate(k: number): Float64Array;
+    rightContractionWithVector(v: WVectorTangent): WVectorTangent;
+    subtract(o: WBivectorTangent): WBivectorTangent;
+    times(s: WScalarJet): WBivectorTangent;
+    value(): WBivector;
+    static withRates(value: WBivector, rates: Float64Array | number[]): WBivectorTangent;
+    /**
+     * The number of directions.
+     */
+    readonly count: number;
 }
 
 /**
@@ -221,6 +267,143 @@ export class WConformalSpace {
 }
 
 /**
+ * A covariance, stored as a square root, and directions about which nothing is known.
+ */
+export class WCovariance {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    block(indices: Uint32Array | number[]): WCovariance;
+    /**
+     * The coefficients of Takagi's factorisation for a covariance of (Re z, Im z): zero for a proper signal.
+     */
+    circularityCoefficients(): Float64Array;
+    copy(): WCovariance;
+    deviations(): Float64Array;
+    /**
+     * The Riemannian distance of two covariances.
+     */
+    distance(o: WCovariance): number;
+    static fromBlade(blade: WSubspace): WCovariance;
+    static fromDeviations(deviations: Float64Array | number[]): WCovariance;
+    static fromMatrix(p: Float64Array | number[], n: number): WCovariance;
+    static fromRoot(root: Float64Array | number[], n: number, k: number): WCovariance;
+    isFinite(): boolean;
+    /**
+     * The blocks one after the other, for independent quantities.
+     */
+    static join(parts: WCovariance[]): WCovariance;
+    map(f: Float64Array | number[], r: number): WCovariance;
+    matrix(): Float64Array;
+    normalizedSquare(error: Float64Array | number[]): number;
+    plus(o: WCovariance): WCovariance;
+    root(): Float64Array;
+    /**
+     * The covariance as a Lagrangian blade.
+     */
+    toBlade(): WSubspace;
+    unknownDirections(): Float64Array;
+    /**
+     * Nothing is known in the directions of the columns, and the rest is exact.
+     */
+    static unknownIn(directions: Float64Array | number[], n: number, k: number): WCovariance;
+    /**
+     * Nothing is known.
+     */
+    static unknown(n: number): WCovariance;
+    static zero(n: number): WCovariance;
+    readonly dimension: number;
+}
+
+/**
+ * One update and one prediction of a system that does not change, as a symplectic matrix.
+ */
+export class WFilterStep {
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * The blade of the covariance after some steps.
+     */
+    apply(blade: WSubspace, count: number): WSubspace;
+    constructor(f: Float64Array | number[], n: number, noise: WNoise, h: Float64Array | number[], m: number, measurement_noise: WNoise);
+    steadyState(): WSteadyState;
+}
+
+/**
+ * The place where a filter leaves what `fitNoise` needs.
+ */
+export class WFitReport {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+}
+
+/**
+ * A state with a covariance.
+ */
+export class WGaussian {
+    free(): void;
+    [Symbol.dispose](): void;
+    covariance(): WCovariance;
+    mapQuadrature(to: WStates, f: Function, noise: WNoise, order: number): WGaussian;
+    mapUnscented(to: WStates, f: Function, noise: WNoise): WGaussian;
+    /**
+     * The image under a function of tangents.
+     */
+    map(to: WStates, f: Function, noise: WNoise): WGaussian;
+    mean(): WState;
+    constructor(states: WStates, mean: WState, covariance: WNoise);
+    normalizedErrorSquared(x: WState): number;
+    sample(seed: number, count: number): WState[];
+    states(): WStates;
+}
+
+/**
+ * The encoders and decoders of PGA and CGA for objects with rates.
+ */
+export class WGeometryCalculus {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    static cga(space: WCga, count: number): WGeometryCalculus;
+    /**
+     * The position of a point.
+     */
+    decodePoint(p: WSubspaceTangent): WVectorTangent;
+    /**
+     * A versor of the rotations of the Euclidean space as a versor of the model.
+     */
+    euclideanRotation(r: WSimilitudeTangent): WSimilitudeTangent;
+    /**
+     * The distance of a point from a flat of a conformal space.
+     */
+    flatDistanceToPoint(flat: WSubspaceTangent, point: WVectorTangent): WScalarJet;
+    /**
+     * The hyper-sphere as the dual vector `P(c) − r² ∞ / 2`.
+     */
+    ipnsHyperSphere(center: WVectorTangent, squared_radius: WScalarJet): WSubspaceTangent;
+    static pga(space: WPga, count: number): WGeometryCalculus;
+    point(x: WVectorTangent): WSubspaceTangent;
+    rotationAroundAxis3D(point: WVectorTangent, axis: WVectorTangent, angle: WScalarJet): WSimilitudeTangent;
+    rotationAroundPoint2D(point: WVectorTangent, angle: WScalarJet): WSimilitudeTangent;
+    /**
+     * The center of a round blade.
+     */
+    roundCenter(round: WSubspaceTangent): WVectorTangent;
+    roundSquaredRadius(round: WSubspaceTangent): WScalarJet;
+    /**
+     * The dilation about a point.
+     */
+    scaling(center: WVectorTangent, factor: WScalarJet): WSimilitudeTangent;
+    /**
+     * The center of a dual sphere. Its squared radius is the result of `sphereSquaredRadius`.
+     */
+    sphereCenter(sphere: WSubspaceTangent): WVectorTangent;
+    sphereSquaredRadius(sphere: WSubspaceTangent): WScalarJet;
+    translation(a: WVectorTangent): WSimilitudeTangent;
+}
+
+/**
  * The circles and lines that a real multichannel periodic signal is the sum of.
  */
 export class WHarmonicSpectrum {
@@ -236,6 +419,121 @@ export class WHarmonicSpectrum {
     energy(): number;
     phasor(i: number): WComplexArray;
     reconstruct(): Float64Array;
+}
+
+/**
+ * The filter for a body with an inertial sensor: attitude, velocity, position, and the biases of the sensor.
+ */
+export class WInertialFilter {
+    free(): void;
+    [Symbol.dispose](): void;
+    addLandmark(seen: Float64Array | number[], noise: WNoise): number;
+    biases(): Float64Array;
+    covariance(): WCovariance;
+    /**
+     * The landmarks, packed.
+     */
+    landmarks(): Float64Array;
+    /**
+     * `covariance` belongs to the nine coordinates of attitude, velocity and position with components along the axes of the body.
+     */
+    constructor(rotation: Float64Array | number[], velocity: Float64Array | number[], position: Float64Array | number[], covariance: WNoise, biases: Float64Array | number[], bias_covariance: WNoise, gravity: Float64Array | number[], mode: string, outliers: Float64Array | number[] | null | undefined, history: boolean);
+    position(): Float64Array;
+    /**
+     * A step with the measured angular velocity and acceleration.
+     */
+    predict(angular_velocity: Float64Array | number[], acceleration: Float64Array | number[], time: number, noise: WNoise, bias_noise: WNoise): void;
+    /**
+     * The attitude by rows.
+     */
+    rotation(): Float64Array;
+    tell(report: WFitReport): void;
+    /**
+     * Known directions of the world as the body sees them, packed.
+     */
+    updateDirections(directions: Float64Array | number[], measured: Float64Array | number[], noise: WNoise): WUpdateResult;
+    updateLandmarks(indices: Uint32Array | number[], measured: Float64Array | number[], noise: WNoise): WUpdateResult;
+    updatePoints(points: Float64Array | number[], measured: Float64Array | number[], noise: WNoise): WUpdateResult;
+    updatePosition(value: Float64Array | number[], noise: WNoise, offset: Float64Array | number[]): WUpdateResult;
+    updateVelocity(value: Float64Array | number[], noise: WNoise, seen_from: string): WUpdateResult;
+    /**
+     * The velocity (1) or the position (2) with its covariance in the world.
+     */
+    vector(index: number): WVectorEstimate;
+    velocity(): Float64Array;
+    readonly logLikelihood: number;
+}
+
+/**
+ * The Kalman filter for vectors, versors, subspaces and combinations of them.
+ */
+export class WKalmanFilter {
+    free(): void;
+    [Symbol.dispose](): void;
+    estimate(): WGaussian;
+    constructor(start: WGaussian, mode: string, outliers: Float64Array | number[] | null | undefined, history: boolean);
+    predictUnscented(f: Function, noise: WNoise): void;
+    /**
+     * A step with a known derivative: the function gets a `WState` and returns a `WPrediction`.
+     */
+    predictWith(f: Function): void;
+    predict(f: Function, noise: WNoise): void;
+    smooth(): WGaussian[];
+    tell(report: WFitReport): void;
+    /**
+     * Measured numbers. NaN means that a number is missing.
+     */
+    updateNumbers(f: Function, value: Float64Array | number[], noise: WNoise, side: string | null | undefined, mode: string, outliers?: Float64Array | number[] | null): WUpdateResult;
+    /**
+     * A measured versor, subspace or combination.
+     */
+    updateState(f: Function, value: WGaussian, side: string | null | undefined, mode: string, outliers?: Float64Array | number[] | null): WUpdateResult;
+    readonly logLikelihood: number;
+}
+
+export class WLinearKalmanFilter {
+    free(): void;
+    [Symbol.dispose](): void;
+    copy(): WLinearKalmanFilter;
+    covariance(): WCovariance;
+    mean(): Float64Array;
+    constructor(mean: Float64Array | number[], covariance: WNoise, history: boolean);
+    predict(f: Float64Array | number[], noise: WNoise, offset?: Float64Array | number[] | null): void;
+    smooth(): WVectorEstimate[];
+    tell(report: WFitReport): void;
+    update(measured: Float64Array | number[], h: Float64Array | number[], noise: WNoise, outliers?: Float64Array | number[] | null): WUpdateResult;
+    readonly logLikelihood: number;
+}
+
+/**
+ * The tangent space and the curvature of a surface at one point.
+ */
+export class WManifoldPoint {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    curvatureBivector(a: WMultivector, b: WMultivector): WMultivector;
+    /**
+     * The point of a surface given by equations `f(x) = 0`. The function returns an array of `WScalarJet`.
+     */
+    static fromEquations(f: Function, x: WMultivector, n?: number | null): WManifoldPoint;
+    /**
+     * The point of a surface with coordinates. The function gets an array of `WScalarJet` and returns a `WMultivectorJet`.
+     */
+    static fromParametrization(f: Function, u: Float64Array | number[], n?: number | null): WManifoldPoint;
+    gramMatrix(): Float64Array;
+    laplacian(f: Function): WMultivector;
+    meanCurvature(): number;
+    normal(): WMultivector;
+    position(): WMultivector;
+    principalCurvatures(): Float64Array;
+    scalarCurvature(): number;
+    shapeOperator(a: WMultivector): WMultivector;
+    tangentBlade(): WMultivector;
+    /**
+     * The part of the derivative of a field along the surface that is in the surface: `full`, `inner` or `outer`.
+     */
+    vectorDerivative(f: Function, part: string, covariant: boolean): WMultivector;
 }
 
 /**
@@ -262,6 +560,137 @@ export class WMapSequence {
 }
 
 /**
+ * The modes of a group: the blocks of all operators that commute with it.
+ */
+export class WModeDecomposition {
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * The complex blocks of an operator.
+     */
+    blocks(a: Float64Array | number[]): WComplexArray[];
+    /**
+     * The relative size of the part of an operator that does not commute with the group.
+     */
+    defect(a: Float64Array | number[]): number;
+    constructor(group: WSymmetryGroup);
+    /**
+     * The projection on the subspace of a mode.
+     */
+    projector(i: number): Float64Array;
+    /**
+     * `[multiplicity, dimension of the irreducible part, size of the block, repetitions]` for each mode.
+     */
+    sizes(): Uint32Array;
+    /**
+     * `real`, `complex` or `quaternionic` for each mode.
+     */
+    types(): string[];
+    /**
+     * The dimension of the class of the commuting operators.
+     */
+    readonly classDimension: number;
+    readonly count: number;
+}
+
+/**
+ * An estimated versor with its covariance.
+ */
+export class WMotorEstimate {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    covariance(): WCovariance;
+    mean(): WSimilitude;
+}
+
+/**
+ * The Kalman filter for a pose.
+ */
+export class WMotorFilter {
+    free(): void;
+    [Symbol.dispose](): void;
+    estimate(): WMotorEstimate;
+    constructor(states: WMotorStates, mean: WSimilitude, covariance: WNoise, mode: string, outliers: Float64Array | number[] | null | undefined, history: boolean);
+    normalizedErrorSquared(x: WSimilitude): number;
+    /**
+     * A measured motion with its covariance.
+     */
+    predictMotion(motion: WSimilitude, covariance: WNoise, frame: string): void;
+    /**
+     * A motion with a constant velocity. `frame` is `body` or `world`.
+     */
+    predictVelocity(velocity: Float64Array | number[], time: number, noise: WNoise, frame: string): void;
+    sample(seed: number, count: number): WSimilitude[];
+    smooth(): WMotorEstimate[];
+    tell(report: WFitReport): void;
+    updateDirections(directions: Float64Array | number[], measured: Float64Array | number[], noise: WNoise, seen_from: string): WUpdateResult;
+    /**
+     * A measurement given by a function of the versor with its rates, which returns numbers.
+     */
+    updateNumbers(f: Function, value: Float64Array | number[], noise: WNoise): WUpdateResult;
+    /**
+     * Known planes and their measured normals and distances.
+     */
+    updatePlanes(normals: Float64Array | number[], distances: Float64Array | number[], measured_normals: Float64Array | number[], measured_distances: Float64Array | number[], noise: WNoise, seen_from: string): WUpdateResult;
+    /**
+     * Measured points that lie on known planes.
+     */
+    updatePointsOnPlanes(points: Float64Array | number[], normals: Float64Array | number[], distances: Float64Array | number[], noise: WNoise, points_of: string): WUpdateResult;
+    /**
+     * Known points and their measured positions, packed. `seen_from` says where the sensor is.
+     */
+    updatePoints(points: Float64Array | number[], measured: Float64Array | number[], noise: WNoise, seen_from: string): WUpdateResult;
+    readonly logLikelihood: number;
+}
+
+/**
+ * The motions of a group as versors of PGA or CGA.
+ */
+export class WMotorStates {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    static cga(space: WCga, group: string, world: boolean): WMotorStates;
+    changeVersor(change: Float64Array | number[]): WSimilitude;
+    /**
+     * The coordinates of a velocity `a + Ω x + λ x`. The matrix Ω is skew.
+     */
+    change(linear: Float64Array | number[], angular: Float64Array | number[], scale: number): Float64Array;
+    /**
+     * Independent errors with one deviation for lengths, angles and relative lengths.
+     */
+    covariance(linear: number, angular: number, scale: number): WCovariance;
+    /**
+     * The entries of R by rows, then t, then s.
+     */
+    decode(versor: WSimilitude): Float64Array;
+    difference(x: WSimilitude, y: WSimilitude): Float64Array;
+    /**
+     * The versor of `x ↦ s R x + t`.
+     */
+    encode(rotation: Float64Array | number[], translation: Float64Array | number[], scale: number): WSimilitude;
+    moveBy(x: WSimilitude, change: Float64Array | number[]): WSimilitude;
+    /**
+     * `group` is `translation`, `rotation`, `rigid`, or `similarity` for a conformal space. `world` puts the error on the side of the world.
+     */
+    static pga(space: WPga, group: string, world: boolean): WMotorStates;
+    /**
+     * The symmetries of a pose measured with markers, given as packed points.
+     */
+    poseSymmetry(markers: Float64Array | number[]): WPoseSymmetry;
+    /**
+     * The same versors for a filter with other states or with a function of its own.
+     */
+    toStates(): WStates;
+    readonly dimension: number;
+    /**
+     * The dimension of the Euclidean space.
+     */
+    readonly n: number;
+}
+
+/**
  * Sparse multivector of a geometric algebra (at most 128 basis vectors).
  */
 export class WMultivector {
@@ -274,6 +703,7 @@ export class WMultivector {
     cliffordConjugate(): WMultivector;
     coefficients(): Float64Array;
     commutator(o: WMultivector): WMultivector;
+    copy(): WMultivector;
     cos(): WMultivector;
     cosh(): WMultivector;
     dropSmallTerms(tolerance: number): WMultivector;
@@ -332,6 +762,133 @@ export class WMultivector {
     vectorPart(n?: number | null): Float64Array;
     static vector(p: number, q: number, r: number, coordinates: Float64Array | number[]): WMultivector;
     versorInverse(): WMultivector;
+}
+
+/**
+ * A multivector with its derivatives.
+ */
+export class WMultivectorJet {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    add(o: WMultivectorJet): WMultivectorJet;
+    antiCommutator(o: WMultivectorJet): WMultivectorJet;
+    cliffordConjugate(): WMultivectorJet;
+    commutator(o: WMultivectorJet): WMultivectorJet;
+    constantLike(value: WMultivector): WMultivectorJet;
+    copy(): WMultivectorJet;
+    cos(): WMultivectorJet;
+    cosh(): WMultivectorJet;
+    derivative(k: number): WMultivector;
+    dual(): WMultivectorJet;
+    exp(): WMultivectorJet;
+    fdp(o: WMultivectorJet): WMultivectorJet;
+    /**
+     * A number as a multivector of the algebra of `like`.
+     */
+    static fromScalar(like: WMultivectorJet, x: WScalarJet): WMultivectorJet;
+    /**
+     * The coefficient of a basis blade, given by its indices from 0.
+     */
+    get(indices: Uint32Array | number[]): WScalarJet;
+    gp(o: WMultivectorJet): WMultivectorJet;
+    gradeInvolution(): WMultivectorJet;
+    grade(k: number): WMultivectorJet;
+    hip(o: WMultivectorJet): WMultivectorJet;
+    inverse(): WMultivectorJet;
+    lc(o: WMultivectorJet): WMultivectorJet;
+    normSquared(): WScalarJet;
+    norm(): WScalarJet;
+    normalized(): WMultivectorJet;
+    op(o: WMultivectorJet): WMultivectorJet;
+    pow(n: number): WMultivectorJet;
+    rc(o: WMultivectorJet): WMultivectorJet;
+    reverse(): WMultivectorJet;
+    scalarLike(value: number): WMultivectorJet;
+    /**
+     * The multivector `x M`.
+     */
+    static scaled(x: WScalarJet, m: WMultivector): WMultivectorJet;
+    sin(): WMultivectorJet;
+    sinh(): WMultivectorJet;
+    sp(o: WMultivectorJet): WScalarJet;
+    subtract(o: WMultivectorJet): WMultivectorJet;
+    timesJet(s: WScalarJet): WMultivectorJet;
+    times(s: number): WMultivectorJet;
+    undual(): WMultivectorJet;
+    value(): WMultivector;
+    /**
+     * `value + direction t` up to an order in t.
+     */
+    static variable(value: WMultivector, direction: WMultivector, order: number): WMultivectorJet;
+    versorInverse(): WMultivectorJet;
+}
+
+/**
+ * An argument that is a covariance.
+ */
+export class WNoise {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    static any(p: WCovariance): WNoise;
+    /**
+     * The noise that a filter estimates.
+     */
+    static estimate(e: WNoiseEstimate): WNoise;
+    /**
+     * The noise `G w` for an estimated noise w.
+     */
+    static mapped(e: WNoiseEstimate, matrix: Float64Array | number[], rows: number): WNoise;
+    static same(variance: number): WNoise;
+    /**
+     * The covariance for n numbers.
+     */
+    sized(n: number): WCovariance;
+    static variances(variances: Float64Array | number[]): WNoise;
+}
+
+/**
+ * A noise covariance that a filter estimates.
+ */
+export class WNoiseEstimate {
+    free(): void;
+    [Symbol.dispose](): void;
+    matrix(): Float64Array;
+    /**
+     * `structure` is `full`, `diagonal` or `scale`. A group replaces it.
+     */
+    constructor(dimension: number, start: WNoise, structure: string, group: WSymmetryGroup | null | undefined, confidence: number, memory?: number | null);
+    /**
+     * Another handle of the same estimate.
+     */
+    same(): WNoiseEstimate;
+    setFixed(is_fixed: boolean): void;
+    varianceDeviations(): Float64Array;
+    readonly dimension: number;
+    readonly isFixed: boolean;
+}
+
+/**
+ * A subspace, a flat or a round object that is closest to some points.
+ */
+export class WObjectFit {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    attitude(): WSubspace;
+    center(): Float64Array;
+    static flat(points: Float64Array | number[], n: number, dimension: number, weights?: Float64Array | number[] | null): WObjectFit;
+    /**
+     * A circle has the dimension 2, and a sphere of the space the dimension 3.
+     */
+    static round(points: Float64Array | number[], n: number, dimension: number, weights?: Float64Array | number[] | null): WObjectFit;
+    /**
+     * The subspace of a dimension through the origin.
+     */
+    static subspace(points: Float64Array | number[], n: number, dimension: number): WObjectFit;
+    readonly radius: number;
+    readonly squaredError: number;
 }
 
 /**
@@ -445,6 +1002,96 @@ export class WPolarization {
 }
 
 /**
+ * The estimate of the components of a polyphase signal.
+ */
+export class WPolyphaseEstimate {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    amplitudeDeviations(): Float64Array;
+    amplitudes(): Float64Array;
+    /**
+     * The path of the phases at one frequency as an uncertain ellipse.
+     */
+    ellipse(harmonic: number, tone: number): WUncertainEllipse;
+    frequencies(): Float64Array;
+    frequencyDeviations(): Float64Array;
+    /**
+     * The phasors of the phases at one frequency.
+     */
+    phasePhasors(harmonic: number, tone: number): WComplexArray;
+    phaseValues(): Float64Array;
+    phasors(): WComplexArray;
+    synchronousPhasors(): WComplexArray;
+    readonly time: number;
+}
+
+/**
+ * The filter for the sequences, harmonics and frequencies of a polyphase signal.
+ */
+export class WPolyphaseTracker {
+    free(): void;
+    [Symbol.dispose](): void;
+    estimate(): WPolyphaseEstimate;
+    /**
+     * `components` has the sequence, the harmonic and the tone of each component, packed.
+     */
+    constructor(rate: number, frequencies: Float64Array | number[], phases: number, noise: WNoise, components: Float64Array | number[], amplitude_noise: Float64Array | number[], frequency_deviation: Float64Array | number[] | null | undefined, frequency_noise: Float64Array | number[] | null | undefined, phasor_noise: WNoise | null | undefined, outliers: Float64Array | number[] | null | undefined, history: boolean);
+    smooth(): WPolyphaseEstimate[];
+    tell(report: WFitReport): void;
+    /**
+     * The estimates after each of T packed samples.
+     */
+    track(samples: Float64Array | number[], phases: number, gate?: number | null): WPolyphaseEstimate[];
+    /**
+     * One sample of all phases. NaN means that a phase is missing.
+     */
+    update(sample: Float64Array | number[], gate?: number | null): WUpdateResult;
+    readonly logLikelihood: number;
+    readonly usesModes: boolean;
+}
+
+export class WPoseSymmetry {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    defect(p: WNoise): number;
+    /**
+     * 1 for the entries of a covariance at the centre that can be different from zero.
+     */
+    pattern(): Uint8Array;
+    readonly modeCount: number;
+    /**
+     * The number of rotations and reflections that keep the markers.
+     */
+    readonly order: number;
+}
+
+/**
+ * The next state, its derivative and the noise, as a function for `predictWith` returns them.
+ */
+export class WPrediction {
+    free(): void;
+    [Symbol.dispose](): void;
+    constructor(state: WState, matrix: Float64Array | number[], noise: WNoise);
+}
+
+/**
+ * The filter for a model that is constant in a rotating frame.
+ */
+export class WRotatingFrameFilter {
+    free(): void;
+    [Symbol.dispose](): void;
+    estimate(): WVectorEstimate;
+    frameEstimate(): WVectorEstimate;
+    constructor(mean: Float64Array | number[], covariance: WNoise, step: WFilterStep, rotation: Float64Array | number[], measurement_rotation: Float64Array | number[], steady: boolean);
+    predict(offset?: Float64Array | number[] | null): void;
+    smooth(): WVectorEstimate[];
+    steadyState(): WSteadyState;
+    update(measured: Float64Array | number[], outliers?: Float64Array | number[] | null): WUpdateResult;
+}
+
+/**
  * A linear time-periodic operator w = A∗z + e^{j2ω₀t} B∗conj(z) given by gains on the d and q axes.
  */
 export class WRotatingFrameOperator {
@@ -463,6 +1110,78 @@ export class WRotatingFrameOperator {
     mirrorBin(bin: number): number;
     pairRho(bin: number): number;
     passivityMargin(): number;
+}
+
+/**
+ * The filter for a circle, a sphere or another round object.
+ */
+export class WRoundFilter {
+    free(): void;
+    [Symbol.dispose](): void;
+    center(): Float64Array;
+    covariance(): WCovariance;
+    direction(): WSubspace | undefined;
+    /**
+     * `direction` is the plane of a circle. It is missing for a sphere of the full dimension.
+     */
+    constructor(space: WCga, dimension: number, center: Float64Array | number[], direction: WSubspace | null | undefined, radius: number, covariance: WNoise, mode: string, outliers: Float64Array | number[] | null | undefined, history: boolean);
+    /**
+     * The object moves with an uncertain motion of a [`WMotorStates`].
+     */
+    predictMotion(states: WMotorStates, motion: WSimilitude, covariance: WNoise): void;
+    radius(): number;
+    tell(report: WFitReport): void;
+    /**
+     * Measured points of the object, packed.
+     */
+    updatePoints(points: Float64Array | number[], variance: WNoise): WUpdateResult;
+}
+
+/**
+ * A number with its derivatives.
+ */
+export class WScalarJet {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    abs(): WScalarJet;
+    acos(): WScalarJet;
+    acosh(): WScalarJet;
+    addNumber(s: number): WScalarJet;
+    add(o: WScalarJet): WScalarJet;
+    asin(): WScalarJet;
+    asinh(): WScalarJet;
+    atan2(x: WScalarJet): WScalarJet;
+    atan(): WScalarJet;
+    atanh(): WScalarJet;
+    coefficients(): Float64Array;
+    constantLike(value: number): WScalarJet;
+    copy(): WScalarJet;
+    cos(): WScalarJet;
+    cosh(): WScalarJet;
+    derivative(k: number): number;
+    divide(o: WScalarJet): WScalarJet;
+    exp(): WScalarJet;
+    /**
+     * A number with its first derivatives along several directions.
+     */
+    static fromRates(value: number, rates: Float64Array | number[]): WScalarJet;
+    log(): WScalarJet;
+    pow(p: number): WScalarJet;
+    recip(): WScalarJet;
+    sin(): WScalarJet;
+    sinh(): WScalarJet;
+    sqrt(): WScalarJet;
+    subtract(o: WScalarJet): WScalarJet;
+    tan(): WScalarJet;
+    tanh(): WScalarJet;
+    timesNumber(s: number): WScalarJet;
+    times(o: WScalarJet): WScalarJet;
+    /**
+     * `value + rate t` up to an order in t.
+     */
+    static variable(value: number, rate: number, order: number): WScalarJet;
+    readonly value: number;
 }
 
 export class WSimilitude {
@@ -498,6 +1217,39 @@ export class WSimilitude {
     readonly count: number;
     readonly scalingFactor: number;
     readonly spaceDimensions: number;
+}
+
+/**
+ * A versor with its rates.
+ */
+export class WSimilitudeTangent {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    compose(o: WSimilitudeTangent): WSimilitudeTangent;
+    static constant(value: WSimilitude, count: number): WSimilitudeTangent;
+    copy(): WSimilitudeTangent;
+    divide(o: WSimilitudeTangent): WSimilitudeTangent;
+    static gradientFrom(value: WSimilitude, derivatives: Float64Array | number[]): Float64Array;
+    inverse(): WSimilitudeTangent;
+    logarithm(): WBivectorTangent;
+    mapBivector(b: WBivectorTangent): WBivectorTangent;
+    mapSimilitude(t: WSimilitudeTangent): WSimilitudeTangent;
+    mapSubspace(s: WSubspaceTangent): WSubspaceTangent;
+    mapVector(v: WVectorTangent): WVectorTangent;
+    static rateDimension(value: WSimilitude): number;
+    rate(k: number): Float64Array;
+    scalingFactor(): WScalarJet;
+    value(): WSimilitude;
+    /**
+     * The rate of a versor in n dimensions has `n (n − 1) / 2 + 1` coordinates: the bivector of the motion and the scale.
+     */
+    static withRates(value: WSimilitude, rates: Float64Array | number[]): WSimilitudeTangent;
+    withScalingFactor(s: WScalarJet): WSimilitudeTangent;
+    /**
+     * The number of directions.
+     */
+    readonly count: number;
 }
 
 export class WSpace {
@@ -570,6 +1322,140 @@ export class WSpace {
     readonly family: string;
 }
 
+/**
+ * The smallest complex perturbation that makes a stable loop unstable.
+ */
+export class WStabilityMargin {
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * True if the margin proves that the loop stays stable with this perturbation.
+     */
+    certifies(perturbation: Float64Array | number[], n: number): boolean;
+    constructor(matrix: Float64Array | number[], n: number, is_discrete: boolean, modes?: WModeDecomposition | null);
+    /**
+     * The distance of the eigenvalues from the boundary of the stability region.
+     */
+    readonly eigenvalueMargin: number;
+    readonly frequency: number;
+    readonly isStable: boolean;
+    readonly margin: number;
+}
+
+/**
+ * One state.
+ */
+export class WState {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    parts(): WState[];
+    static product(parts: WState[]): WState;
+    static subspace(x: WSubspace): WState;
+    toSubspace(): WSubspace | undefined;
+    toVector(): Float64Array | undefined;
+    toVersor(): WSimilitude | undefined;
+    static vector(x: Float64Array | number[]): WState;
+    static versor(x: WSimilitude): WState;
+    /**
+     * `vector`, `versor`, `subspace` or `product`.
+     */
+    readonly kind: string;
+}
+
+/**
+ * `x' = A x + B u, y = C x + D u`, in continuous or in discrete time.
+ */
+export class WStateSpaceModel {
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * The same three numbers for each mode of a group that acts on the ports.
+     */
+    modePassivity(modes: WModeDecomposition): Float64Array;
+    constructor(a: Float64Array | number[], b: Float64Array | number[], c: Float64Array | number[], d: Float64Array | number[], states: number, ports: number, is_discrete: boolean);
+    /**
+     * `[margin, frequency, 1 if passive]`.
+     */
+    passivity(): Float64Array;
+    /**
+     * The transfer matrix at an angular frequency.
+     */
+    response(frequency: number): WComplexArray;
+}
+
+/**
+ * A state with its rates, as a function of a filter gets and returns it.
+ */
+export class WStateTangent {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    static numbers(jets: WScalarJet[]): WStateTangent;
+    parts(): WStateTangent[];
+    static product(parts: WStateTangent[]): WStateTangent;
+    static subspace(x: WSubspaceTangent): WStateTangent;
+    toNumbers(): WScalarJet[];
+    toSubspace(): WSubspaceTangent | undefined;
+    toVersor(): WSimilitudeTangent | undefined;
+    static versor(x: WSimilitudeTangent): WStateTangent;
+    /**
+     * The number of directions.
+     */
+    readonly count: number;
+    readonly kind: string;
+}
+
+/**
+ * The states that a filter can estimate: vectors, versors, subspaces, or several of them together.
+ */
+export class WStates {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    copy(): WStates;
+    difference(x: WState, y: WState): Float64Array;
+    moveBy(x: WState, change: Float64Array | number[]): WState;
+    moveDerivative(x: WState, change: Float64Array | number[]): Float64Array;
+    static product(parts: WStates[]): WStates;
+    static subspaces(space: WSpace, dimension: number): WStates;
+    static vectors(n: number): WStates;
+    /**
+     * The versors that are products of exponentials of some bivectors, or of all.
+     */
+    static versors(space: WSpace, generators: WBivector[], world: boolean): WStates;
+    readonly dimension: number;
+}
+
+/**
+ * The transfer matrices of a steady filter: `filter`, `prediction` or `smoother`, at an angle in radians for each step.
+ */
+export class WSteadyResponse {
+    free(): void;
+    [Symbol.dispose](): void;
+    at(kind: string, angle: number): WComplexArray;
+    constructor(step: WFilterStep);
+}
+
+export class WSteadyState {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    closedLoop(): Float64Array;
+    estimate(): WCovariance;
+    gain(): Float64Array;
+    /**
+     * The absolute values of the eigenvalues of the closed loop.
+     */
+    poles(): Float64Array;
+    prediction(): WCovariance;
+    readonly isStable: boolean;
+    /**
+     * The number of small problems that were solved.
+     */
+    readonly modeCount: number;
+}
+
 export class WSubspace {
     private constructor();
     free(): void;
@@ -587,6 +1473,7 @@ export class WSubspace {
     cliffordConjugate(): WSubspace;
     complement(scale: number): WSubspace;
     containsVector(v: Float64Array | number[]): boolean;
+    copy(): WSubspace;
     /**
      * `[a_part..., b_part...]` decomposition of v along this ⊕ other.
      */
@@ -641,6 +1528,111 @@ export class WSubspace {
     readonly weight: number;
 }
 
+export class WSubspaceMotionEstimate {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    covariance(): WCovariance;
+    subspace(): WSubspace;
+    velocity(): WBivector;
+}
+
+/**
+ * The filter for a subspace that turns with an unknown velocity.
+ */
+export class WSubspaceMotionFilter {
+    free(): void;
+    [Symbol.dispose](): void;
+    estimate(): WSubspaceMotionEstimate;
+    /**
+     * The covariance belongs to the turn of the subspace, and then to its velocity.
+     */
+    constructor(start: WSubspace, velocity: WBivector, covariance: WNoise, mode: string, outliers: Float64Array | number[] | null | undefined, history: boolean);
+    predict(time: number, acceleration: number): void;
+    smooth(): WSubspaceMotionEstimate[];
+    tell(report: WFitReport): void;
+    updateSubspace(blade: WSubspace, noise: WNoise): WUpdateResult;
+    /**
+     * Measured vectors that lie in the subspace, packed.
+     */
+    updateVectors(vectors: Float64Array | number[], variance: WNoise): WUpdateResult;
+}
+
+/**
+ * A blade with its rates.
+ */
+export class WSubspaceTangent {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    addSubspace(o: WSubspaceTangent): WSubspaceTangent;
+    static constant(value: WSubspace, count: number): WSubspaceTangent;
+    copy(): WSubspaceTangent;
+    divideByMagnitude(): WSubspaceTangent;
+    divide(s: WScalarJet): WSubspaceTangent;
+    gaDual(): WSubspaceTangent;
+    gaInverse(): WSubspaceTangent;
+    gaOp(o: WSubspaceTangent): WSubspaceTangent;
+    gaReverse(): WSubspaceTangent;
+    gaUndual(): WSubspaceTangent;
+    geodesicDistance(o: WSubspaceTangent): WScalarJet;
+    static gradientFrom(value: WSubspace, derivatives: Float64Array | number[]): Float64Array;
+    hodgeDual(): WSubspaceTangent;
+    hodgeUndual(): WSubspaceTangent;
+    innerProduct(o: WSubspaceTangent): WScalarJet;
+    join(o: WSubspaceTangent): WSubspaceTangent;
+    leftContraction(o: WSubspaceTangent): WSubspaceTangent;
+    magnitudeSquared(): WScalarJet;
+    magnitude(): WScalarJet;
+    mapUsingSimilitude(s: WSimilitudeTangent): WSubspaceTangent;
+    meet(o: WSubspaceTangent): WSubspaceTangent;
+    negative(): WSubspaceTangent;
+    outerProductWithVector(v: WVectorTangent): WSubspaceTangent;
+    projectSubspace(o: WSubspaceTangent): WSubspaceTangent;
+    projectVector(v: WVectorTangent): WVectorTangent;
+    static rateDimension(value: WSubspace): number;
+    rate(k: number): Float64Array;
+    reflectSubspace(o: WSubspaceTangent): WSubspaceTangent;
+    reflectVector(v: WVectorTangent): WVectorTangent;
+    rejectSubspace(o: WSubspaceTangent): WSubspaceTangent;
+    rejectVector(v: WVectorTangent): WVectorTangent;
+    rightContraction(o: WSubspaceTangent): WSubspaceTangent;
+    slerp(target: WSubspaceTangent, t: WScalarJet): WSubspaceTangent;
+    squared(): WScalarJet;
+    times(s: WScalarJet): WSubspaceTangent;
+    toBivector(): WBivectorTangent;
+    toScalar(): WScalarJet;
+    toVector(): WVectorTangent;
+    value(): WSubspace;
+    vectorLeftContraction(v: WVectorTangent): WSubspaceTangent;
+    weight(): WScalarJet;
+    /**
+     * The rate of a k-blade in n dimensions has `k (n − k) + 1` coordinates.
+     */
+    static withRates(value: WSubspace, rates: Float64Array | number[]): WSubspaceTangent;
+    withWeight(s: WScalarJet): WSubspaceTangent;
+    /**
+     * The number of directions.
+     */
+    readonly count: number;
+}
+
+/**
+ * The Kalman filter of a system with a symmetry, with one small filter for each mode.
+ */
+export class WSymmetricKalmanFilter {
+    free(): void;
+    [Symbol.dispose](): void;
+    covariance(): WCovariance;
+    mean(): Float64Array;
+    modeCovariances(): WCovariance[];
+    constructor(modes: WModeDecomposition, mean: Float64Array | number[], covariance: WNoise, history: boolean);
+    predict(f: Float64Array | number[], noise: WNoise, offset?: Float64Array | number[] | null): void;
+    smooth(): WVectorEstimate[];
+    update(measured: Float64Array | number[], h: Float64Array | number[], noise: WNoise, gate?: number | null): WUpdateResult;
+    readonly logLikelihood: number;
+}
+
 /**
  * A compact group of real matrices, given by its generators and its exact Haar average.
  */
@@ -661,6 +1653,10 @@ export class WSymmetryGroup {
      */
     commutantBasis(): Float64Array;
     commutantDimension(): number;
+    /**
+     * Another handle of the same group.
+     */
+    copy(): WSymmetryGroup;
     dimension(): number;
     /**
      * The finite group generated by `count` packed d×d orthogonal matrices.
@@ -686,6 +1682,111 @@ export class WSymmetryGroup {
 }
 
 /**
+ * Finds the motion, similarity or conformal map that moves some objects to others.
+ */
+export class WTransformationFit {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    static cga(space: WCga, group: string): WTransformationFit;
+    lines(points: Float64Array | number[], directions: Float64Array | number[], target_points: Float64Array | number[], target_directions: Float64Array | number[], direction_weight: number): WTransformationFitResult;
+    static pga(space: WPga, group: string): WTransformationFit;
+    planes(points: Float64Array | number[], normals: Float64Array | number[], target_points: Float64Array | number[], target_normals: Float64Array | number[], normal_weight: number): WTransformationFitResult;
+    pointsToPlanes(points: Float64Array | number[], plane_points: Float64Array | number[], normals: Float64Array | number[], weights?: Float64Array | number[] | null): WTransformationFitResult;
+    points(source: Float64Array | number[], target: Float64Array | number[], weights?: Float64Array | number[] | null): WTransformationFitResult;
+    spheres(centers: Float64Array | number[], radii: Float64Array | number[], target_centers: Float64Array | number[], target_radii: Float64Array | number[]): WTransformationFitResult;
+}
+
+export class WTransformationFitResult {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    residuals(): Float64Array;
+    transformation(): WSimilitude;
+    /**
+     * The root of the mean of the squared residuals.
+     */
+    readonly error: number;
+    readonly isConverged: boolean;
+    readonly iterations: number;
+}
+
+/**
+ * The ellipse of an uncertain phasor vector.
+ */
+export class WUncertainEllipse {
+    free(): void;
+    [Symbol.dispose](): void;
+    axesCovariance(): WCovariance;
+    majorAxis(): Float64Array;
+    minorAxis(): Float64Array;
+    constructor(re: Float64Array | number[], im: Float64Array | number[], covariance: WNoise);
+    /**
+     * The unit normal of the plane, for three phases.
+     */
+    normal(): Float64Array;
+    tiltDeviations(): Float64Array;
+    readonly directionDeviation: number;
+    readonly hasAxes: boolean;
+    readonly hasPlane: boolean;
+    readonly phaseDeviation: number;
+    readonly phase: number;
+    readonly semiMajor: number;
+    readonly semiMinor: number;
+}
+
+/**
+ * One update as a projection in a space with one dimension for each source of uncertainty.
+ */
+export class WUpdateGeometry {
+    free(): void;
+    [Symbol.dispose](): void;
+    covariance(): WCovariance;
+    dataVector(): Float64Array;
+    errorVectors(): Float64Array;
+    estimate(): Float64Array;
+    logLikelihood(): number;
+    measurementBlade(): WSubspace;
+    measurementVectors(): Float64Array;
+    constructor(mean: Float64Array | number[], covariance: WNoise, measured: Float64Array | number[], h: Float64Array | number[], noise: WNoise);
+    stateVectors(): Float64Array;
+    /**
+     * The dimension of the space.
+     */
+    readonly dimensions: number;
+}
+
+/**
+ * The result of an update.
+ */
+export class WUpdateResult {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    innovation(): Float64Array;
+    normalizedInnovationSquared(): number;
+    normalizedInnovation(): Float64Array;
+    /**
+     * With a robust loss, the weight of each group.
+     */
+    weights(): Float64Array | undefined;
+    readonly isAccepted: boolean;
+    readonly isConverged: boolean;
+    readonly logLikelihood: number;
+}
+
+/**
+ * The mean and the covariance of a vector.
+ */
+export class WVectorEstimate {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    covariance(): WCovariance;
+    mean(): Float64Array;
+}
+
+/**
  * An ordered list of independent vectors (the columns of an n×k matrix).
  */
 export class WVectorFrame {
@@ -707,6 +1808,39 @@ export class WVectorFrame {
     gramSchmidt(): WVectorFrame;
     reciprocal(): WVectorFrame;
     toMatrix(n: number): Float64Array;
+}
+
+/**
+ * A vector with its rates.
+ */
+export class WVectorTangent {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    add(o: WVectorTangent): WVectorTangent;
+    component(i: number): WScalarJet;
+    static constant(space: WSpace, value: Float64Array | number[], count: number): WVectorTangent;
+    copy(): WVectorTangent;
+    divide(s: WScalarJet): WVectorTangent;
+    dot(o: WVectorTangent): WScalarJet;
+    static gradientFrom(space: WSpace, value: Float64Array | number[], derivatives: Float64Array | number[], euclidean: boolean): Float64Array;
+    innerProduct(o: WVectorTangent): WScalarJet;
+    normSquared(): WScalarJet;
+    norm(): WScalarJet;
+    outerProduct(o: WVectorTangent): WBivectorTangent;
+    rate(k: number): Float64Array;
+    subtract(o: WVectorTangent): WVectorTangent;
+    times(s: WScalarJet): WVectorTangent;
+    toSubspace(): WSubspaceTangent;
+    value(): Float64Array;
+    /**
+     * `rates` has the components of each direction, one direction after the other.
+     */
+    static withRates(space: WSpace, value: Float64Array | number[], rates: Float64Array | number[]): WVectorTangent;
+    /**
+     * The number of directions.
+     */
+    readonly count: number;
 }
 
 /**
@@ -777,9 +1911,31 @@ export function algebraProject(blade: WMultivector, x: WMultivector): WMultivect
 export function algebraReflect(normal: WMultivector, x: WMultivector): WMultivector;
 
 /**
+ * The adjoint of the differential of f at x, applied to b.
+ */
+export function calculusAdjoint(f: Function, x: WMultivector, b: WMultivector, grades: Uint32Array | number[] | null | undefined, n: number | null | undefined, euclidean: boolean): WMultivector;
+
+/**
+ * The derivative of the given order of `f(x + t a)` at t = 0.
+ */
+export function calculusDifferential(f: Function, x: WMultivector, a: WMultivector, order: number): WMultivector;
+
+/**
+ * A derivative of a function of a multivector. `operator` is one of `derivative`, `right-derivative`, `full`, `divergence`, `curl` and `laplacian`.
+ */
+export function calculusOperator(operator: string, f: Function, x: WMultivector, grades: Uint32Array | number[] | null | undefined, n: number | null | undefined, within: WMultivector | null | undefined, euclidean: boolean): WMultivector;
+
+/**
+ * `[mean, lower limit, upper limit, p-value]` of a test of normalised squares.
+ */
+export function checkConsistency(squares: Float64Array | number[], degrees_of_freedom: number, probability: number): Float64Array;
+
+/**
  * Replay a Python-generated fixture document (JSON text); returns a JSON summary.
  */
 export function checkEquivalence(doc_json: string, rtol: number): string;
+
+export function chiSquaredQuantile(probability: number, degrees_of_freedom: number): number;
 
 /**
  * Weighted blend of K packed motions (K×8).
@@ -849,9 +2005,60 @@ export function dualQuaternionTransformPositions(a: Float64Array | number[], poi
 export function dualQuaternionTranslation(a: Float64Array | number[]): Float64Array;
 
 /**
+ * The best covariance with a symmetry for some samples.
+ */
+export function estimateSymmetricCovariance(samples: Float64Array | number[], n: number, group: WSymmetryGroup): Float64Array;
+
+/**
+ * How strongly the exponential of a bivector enlarges small relative changes.
+ */
+export function exponentialCondition(b: WBivector): number;
+
+/**
+ * `run` gets a report, runs a filter, and lets it `tell` the report. The result is `[log-likelihood, number of the best run, iterations, is converged]`.
+ */
+export function fitNoise(run: Function, estimates: WNoiseEstimate[], max_iterations: number, tolerance: number): Float64Array;
+
+/**
+ * The rotation of the pairs (Re, Im) of some complex numbers by an angle.
+ */
+export function frameRotation(angle: number, copies: number): Float64Array;
+
+export function geodesicExponential(start: WSubspace, direction: WBivector): WSubspace;
+
+/**
+ * The bivector of the shortest turn from one blade to another.
+ */
+export function geodesicLogarithm(start: WSubspace, target: WSubspace): WBivector;
+
+/**
+ * One step of inertial navigation without a filter: `[R by rows, v, p]`.
+ */
+export function inertialStep(state: Float64Array | number[], angular_velocity: Float64Array | number[], acceleration: Float64Array | number[], time: number, gravity: Float64Array | number[]): Float64Array;
+
+/**
  * The frame a fraction `t` of the way from `a` to `b` along the shortest rotation (n×k orthonormal columns).
  */
 export function interpolateOrthonormalFrames(a: Float64Array | number[], b: Float64Array | number[], n: number, k: number, t: number): Float64Array;
+
+/**
+ * `M x + b` for a vector with rates.
+ */
+export function linearTangent(space: WSpace, m: Float64Array | number[], x: WVectorTangent): WVectorTangent;
+
+export function logarithmCondition(s: WSimilitude): number;
+
+/**
+ * The part of a matrix that commutes with J, and then the part that reverses it.
+ */
+export function mirrorParts(p: Float64Array | number[], n: number): Float64Array;
+
+/**
+ * The principal angles that say how well a state is seen, in growing order. A zero belongs to a state that cannot be seen.
+ */
+export function observabilityAngles(f: Float64Array | number[], n: number, h: Float64Array | number[], m: number): Float64Array;
+
+export function parallelTransport(start: WSubspace, direction: WBivector, moved: WBivector): WBivector;
 
 /**
  * `[angle, x, y, z]` of the rotation axis.
@@ -880,6 +2087,18 @@ export function quaternionRotate(q: Float64Array | number[], points: Float64Arra
 export function quaternionSlerp(a: Float64Array | number[], b: Float64Array | number[], t: number): Float64Array;
 
 export function quaternionToMatrix(q: Float64Array | number[]): Float64Array;
+
+/**
+ * `[weight, cost, log density]` of a group of numbers with a squared distance.
+ */
+export function robustLoss(rule: Float64Array | number[], square: number, size: number): Float64Array;
+
+/**
+ * The gain of Wiener's filter for a scalar signal `s' = a s + w` with the given noises, at the frequencies `2πk/T`, and the variance of its error.
+ */
+export function scalarWienerFilter(a: number, noise: number, measurement_noise: number, period: number): Float64Array;
+
+export function sectionalCurvature(start: WSubspace, a: WBivector, b: WBivector): number;
 
 export function signalsCanonicalPlanes(n: number): Float64Array;
 
@@ -922,6 +2141,11 @@ export function signalsVvConvolve(x: Float64Array | number[], h: Float64Array | 
  */
 export function signalsVvConvolveAt(x: Float64Array | number[], h: Float64Array | number[], n: number, dt: number, indices: Uint32Array | number[], reference: number, antipodal: string, fallback?: Float64Array | number[] | null): Float64Array;
 
+/**
+ * The steady state of a system with a symmetry, from one small problem for each mode.
+ */
+export function symmetricSteadyState(modes: WModeDecomposition, f: Float64Array | number[], noise: WNoise, h: Float64Array | number[], m: number, measurement_noise: WNoise): WSteadyState;
+
 export function symmetryAnalyticSignal(x: Float64Array | number[], period: number, n: number): WComplexArray;
 
 /**
@@ -957,6 +2181,11 @@ export function symmetrySteeredConvolution(kernel: Float64Array | number[], x: F
 export function symmetryStft(x: Float64Array | number[], length: number, n: number, window: Float64Array | number[], hop: number, circular: boolean): WComplexArray;
 
 /**
+ * `[statistic, degrees of freedom, p-value]` of the test that the covariance of some samples has a symmetry.
+ */
+export function symmetryTest(samples: Float64Array | number[], n: number, modes: WModeDecomposition): Float64Array;
+
+/**
  * Collect pending numerical-accuracy warnings (Python's `NumericalAccuracyWarning`).
  */
 export function takeWarnings(): Array<any>;
@@ -969,33 +2198,83 @@ export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_waffine_free: (a: number, b: number) => void;
     readonly __wbg_walgebra_free: (a: number, b: number) => void;
+    readonly __wbg_waveragedfilterreport_free: (a: number, b: number) => void;
     readonly __wbg_wbasisspecs_free: (a: number, b: number) => void;
     readonly __wbg_wbivector_free: (a: number, b: number) => void;
+    readonly __wbg_wbivectortangent_free: (a: number, b: number) => void;
     readonly __wbg_wcga_free: (a: number, b: number) => void;
     readonly __wbg_wcgacomponents_free: (a: number, b: number) => void;
     readonly __wbg_wcomplexarray_free: (a: number, b: number) => void;
     readonly __wbg_wconformalspace_free: (a: number, b: number) => void;
+    readonly __wbg_wcovariance_free: (a: number, b: number) => void;
+    readonly __wbg_wfilterstep_free: (a: number, b: number) => void;
+    readonly __wbg_wfitreport_free: (a: number, b: number) => void;
+    readonly __wbg_wgaussian_free: (a: number, b: number) => void;
+    readonly __wbg_wgeometrycalculus_free: (a: number, b: number) => void;
     readonly __wbg_wharmonicspectrum_free: (a: number, b: number) => void;
+    readonly __wbg_winertialfilter_free: (a: number, b: number) => void;
+    readonly __wbg_wkalmanfilter_free: (a: number, b: number) => void;
+    readonly __wbg_wlinearkalmanfilter_free: (a: number, b: number) => void;
+    readonly __wbg_wmanifoldpoint_free: (a: number, b: number) => void;
     readonly __wbg_wmapsequence_free: (a: number, b: number) => void;
+    readonly __wbg_wmodedecomposition_free: (a: number, b: number) => void;
+    readonly __wbg_wmotorestimate_free: (a: number, b: number) => void;
+    readonly __wbg_wmotorfilter_free: (a: number, b: number) => void;
+    readonly __wbg_wmotorstates_free: (a: number, b: number) => void;
     readonly __wbg_wmultivector_free: (a: number, b: number) => void;
+    readonly __wbg_wmultivectorjet_free: (a: number, b: number) => void;
+    readonly __wbg_wnoise_free: (a: number, b: number) => void;
+    readonly __wbg_wnoiseestimate_free: (a: number, b: number) => void;
+    readonly __wbg_wobjectfit_free: (a: number, b: number) => void;
     readonly __wbg_woutermorphism_free: (a: number, b: number) => void;
     readonly __wbg_wpga_free: (a: number, b: number) => void;
     readonly __wbg_wplanes_free: (a: number, b: number) => void;
     readonly __wbg_wpolardecomposition_free: (a: number, b: number) => void;
     readonly __wbg_wpolarization_free: (a: number, b: number) => void;
+    readonly __wbg_wpolyphaseestimate_free: (a: number, b: number) => void;
+    readonly __wbg_wpolyphasetracker_free: (a: number, b: number) => void;
+    readonly __wbg_wposesymmetry_free: (a: number, b: number) => void;
+    readonly __wbg_wprediction_free: (a: number, b: number) => void;
+    readonly __wbg_wrotatingframefilter_free: (a: number, b: number) => void;
     readonly __wbg_wrotatingframeoperator_free: (a: number, b: number) => void;
+    readonly __wbg_wroundfilter_free: (a: number, b: number) => void;
+    readonly __wbg_wscalarjet_free: (a: number, b: number) => void;
     readonly __wbg_wsimilitude_free: (a: number, b: number) => void;
+    readonly __wbg_wsimilitudetangent_free: (a: number, b: number) => void;
     readonly __wbg_wspace_free: (a: number, b: number) => void;
+    readonly __wbg_wstabilitymargin_free: (a: number, b: number) => void;
+    readonly __wbg_wstate_free: (a: number, b: number) => void;
+    readonly __wbg_wstates_free: (a: number, b: number) => void;
+    readonly __wbg_wstatespacemodel_free: (a: number, b: number) => void;
+    readonly __wbg_wstatetangent_free: (a: number, b: number) => void;
+    readonly __wbg_wsteadyresponse_free: (a: number, b: number) => void;
+    readonly __wbg_wsteadystate_free: (a: number, b: number) => void;
     readonly __wbg_wsubspace_free: (a: number, b: number) => void;
+    readonly __wbg_wsubspacemotionestimate_free: (a: number, b: number) => void;
+    readonly __wbg_wsubspacemotionfilter_free: (a: number, b: number) => void;
+    readonly __wbg_wsubspacetangent_free: (a: number, b: number) => void;
+    readonly __wbg_wsymmetrickalmanfilter_free: (a: number, b: number) => void;
     readonly __wbg_wsymmetrygroup_free: (a: number, b: number) => void;
+    readonly __wbg_wtransformationfit_free: (a: number, b: number) => void;
+    readonly __wbg_wtransformationfitresult_free: (a: number, b: number) => void;
+    readonly __wbg_wuncertainellipse_free: (a: number, b: number) => void;
+    readonly __wbg_wupdategeometry_free: (a: number, b: number) => void;
+    readonly __wbg_wupdateresult_free: (a: number, b: number) => void;
+    readonly __wbg_wvectorestimate_free: (a: number, b: number) => void;
     readonly __wbg_wvectorframe_free: (a: number, b: number) => void;
+    readonly __wbg_wvectortangent_free: (a: number, b: number) => void;
     readonly __wbg_wversor_free: (a: number, b: number) => void;
     readonly __wbg_wvvconvolution_free: (a: number, b: number) => void;
     readonly __wbg_wwittconverter_free: (a: number, b: number) => void;
     readonly algebraDarbouxBlades: (a: number) => [number, number, number];
     readonly algebraProject: (a: number, b: number) => [number, number, number];
     readonly algebraReflect: (a: number, b: number) => [number, number, number];
+    readonly calculusAdjoint: (a: any, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+    readonly calculusDifferential: (a: any, b: number, c: number, d: number) => [number, number, number];
+    readonly calculusOperator: (a: number, b: number, c: any, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
+    readonly checkConsistency: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly checkEquivalence: (a: number, b: number, c: number) => [number, number];
+    readonly chiSquaredQuantile: (a: number, b: number) => [number, number, number];
     readonly dualQuaternionBlend: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly dualQuaternionDistance: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly dualQuaternionExp: (a: number, b: number) => [number, number, number, number];
@@ -1022,7 +2301,19 @@ export interface InitOutput {
     readonly dualQuaternionTransformPlane: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly dualQuaternionTransformPositions: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly dualQuaternionTranslation: (a: number, b: number) => [number, number, number, number];
+    readonly estimateSymmetricCovariance: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly exponentialCondition: (a: number) => [number, number, number];
+    readonly fitNoise: (a: any, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly frameRotation: (a: number, b: number) => [number, number];
+    readonly geodesicExponential: (a: number, b: number) => [number, number, number];
+    readonly geodesicLogarithm: (a: number, b: number) => [number, number, number];
+    readonly inertialStep: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number, number];
     readonly interpolateOrthonormalFrames: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
+    readonly linearTangent: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly logarithmCondition: (a: number) => [number, number, number];
+    readonly mirrorParts: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly observabilityAngles: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
+    readonly parallelTransport: (a: number, b: number, c: number) => [number, number, number];
     readonly quaternionAngleAxis: (a: number, b: number) => [number, number, number, number];
     readonly quaternionBetween: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly quaternionFromAxisAngle: (a: number, b: number, c: number) => [number, number, number, number];
@@ -1034,6 +2325,9 @@ export interface InitOutput {
     readonly quaternionRotate: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly quaternionSlerp: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly quaternionToMatrix: (a: number, b: number) => [number, number, number, number];
+    readonly robustLoss: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly scalarWienerFilter: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly sectionalCurvature: (a: number, b: number, c: number) => [number, number, number];
     readonly signalsCanonicalPlanes: (a: number) => [number, number, number, number];
     readonly signalsInvariantPlanes: (a: number) => [number, number, number];
     readonly signalsMapByReflectionsBatch: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
@@ -1047,6 +2341,7 @@ export interface InitOutput {
     readonly signalsScaleRotateBatch: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number) => [number, number, number, number];
     readonly signalsVvConvolve: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number, q: number) => [number, number, number];
     readonly signalsVvConvolveAt: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => [number, number, number, number];
+    readonly symmetricSteadyState: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
     readonly symmetryAnalyticSignal: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly symmetryClassify: (a: number, b: number, c: number) => [number, number, number, number];
     readonly symmetryFractionalDft: (a: number, b: number, c: number) => [number, number, number];
@@ -1058,6 +2353,7 @@ export interface InitOutput {
     readonly symmetrySequenceSynthesis: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly symmetrySteeredConvolution: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
     readonly symmetryStft: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
+    readonly symmetryTest: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly takeWarnings: () => any;
     readonly version: () => [number, number];
     readonly waffine_distanceToPoint: (a: number, b: number, c: number) => [number, number, number];
@@ -1083,6 +2379,11 @@ export interface InitOutput {
     readonly walgebra_randomMultivector: (a: number, b: bigint, c: number) => [number, number, number];
     readonly walgebra_scalar: (a: number, b: number) => number;
     readonly walgebra_vector: (a: number, b: number, c: number) => [number, number, number];
+    readonly waveragedfilterreport_actual: (a: number) => number;
+    readonly waveragedfilterreport_averaged: (a: number) => number;
+    readonly waveragedfilterreport_loss: (a: number) => number;
+    readonly waveragedfilterreport_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
+    readonly waveragedfilterreport_optimal: (a: number) => number;
     readonly wbasisspecs_cga: (a: number, b: number) => [number, number, number];
     readonly wbasisspecs_displayTerms: (a: number, b: number, c: number) => [number, number, number, number];
     readonly wbasisspecs_toLatex: (a: number, b: number, c: number) => [number, number, number, number];
@@ -1095,6 +2396,7 @@ export interface InitOutput {
     readonly wbivector_cayleyRotor: (a: number) => [number, number, number, number];
     readonly wbivector_coefficientsMatrix: (a: number) => [number, number];
     readonly wbivector_commutator: (a: number, b: number) => [number, number, number];
+    readonly wbivector_copy: (a: number) => number;
     readonly wbivector_decomposeToBlades: (a: number) => [number, number, number];
     readonly wbivector_dimensions: (a: number) => number;
     readonly wbivector_exp: (a: number) => [number, number, number];
@@ -1111,6 +2413,26 @@ export interface InitOutput {
     readonly wbivector_slerp: (a: number, b: number, c: number) => [number, number, number];
     readonly wbivector_subtract: (a: number, b: number) => [number, number, number];
     readonly wbivector_times: (a: number, b: number) => [number, number, number];
+    readonly wbivectortangent_add: (a: number, b: number) => [number, number, number];
+    readonly wbivectortangent_cayley: (a: number) => [number, number, number];
+    readonly wbivectortangent_coefficient: (a: number, b: number, c: number) => number;
+    readonly wbivectortangent_commutator: (a: number, b: number) => [number, number, number];
+    readonly wbivectortangent_constant: (a: number, b: number) => [number, number, number];
+    readonly wbivectortangent_copy: (a: number) => number;
+    readonly wbivectortangent_count: (a: number) => number;
+    readonly wbivectortangent_divide: (a: number, b: number) => [number, number, number];
+    readonly wbivectortangent_exp: (a: number) => [number, number, number];
+    readonly wbivectortangent_gradientFrom: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly wbivectortangent_innerProduct: (a: number, b: number) => [number, number, number];
+    readonly wbivectortangent_leftContractionWithVector: (a: number, b: number) => [number, number, number];
+    readonly wbivectortangent_mapUsingSimilitude: (a: number, b: number) => [number, number, number];
+    readonly wbivectortangent_normSquared: (a: number) => number;
+    readonly wbivectortangent_rate: (a: number, b: number) => [number, number, number, number];
+    readonly wbivectortangent_rightContractionWithVector: (a: number, b: number) => [number, number, number];
+    readonly wbivectortangent_subtract: (a: number, b: number) => [number, number, number];
+    readonly wbivectortangent_times: (a: number, b: number) => [number, number, number];
+    readonly wbivectortangent_value: (a: number) => number;
+    readonly wbivectortangent_withRates: (a: number, b: number, c: number) => [number, number, number];
     readonly wcga_bladeKind: (a: number, b: number) => [number, number];
     readonly wcga_canonical: (a: number) => [number, number, number];
     readonly wcga_decodeIpns: (a: number, b: number) => [number, number, number];
@@ -1176,12 +2498,110 @@ export interface InitOutput {
     readonly wconformalspace_squaredRadius: (a: number, b: number) => [number, number, number];
     readonly wconformalspace_toIpns: (a: number, b: number) => [number, number, number];
     readonly wconformalspace_toOpns: (a: number, b: number) => [number, number, number];
+    readonly wcovariance_block: (a: number, b: number, c: number) => number;
+    readonly wcovariance_circularityCoefficients: (a: number) => [number, number, number, number];
+    readonly wcovariance_copy: (a: number) => number;
+    readonly wcovariance_deviations: (a: number) => [number, number];
+    readonly wcovariance_dimension: (a: number) => number;
+    readonly wcovariance_distance: (a: number, b: number) => [number, number, number];
+    readonly wcovariance_fromBlade: (a: number) => [number, number, number];
+    readonly wcovariance_fromDeviations: (a: number, b: number) => [number, number, number];
+    readonly wcovariance_fromMatrix: (a: number, b: number, c: number) => [number, number, number];
+    readonly wcovariance_fromRoot: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wcovariance_isFinite: (a: number) => number;
+    readonly wcovariance_join: (a: number, b: number) => number;
+    readonly wcovariance_map: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wcovariance_matrix: (a: number) => [number, number, number, number];
+    readonly wcovariance_normalizedSquare: (a: number, b: number, c: number) => number;
+    readonly wcovariance_plus: (a: number, b: number) => number;
+    readonly wcovariance_root: (a: number) => [number, number];
+    readonly wcovariance_toBlade: (a: number) => [number, number, number];
+    readonly wcovariance_unknown: (a: number) => number;
+    readonly wcovariance_unknownDirections: (a: number) => [number, number];
+    readonly wcovariance_unknownIn: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wcovariance_zero: (a: number) => number;
+    readonly wfilterstep_apply: (a: number, b: number, c: number) => [number, number, number];
+    readonly wfilterstep_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
+    readonly wfilterstep_steadyState: (a: number) => [number, number, number];
+    readonly wgaussian_covariance: (a: number) => number;
+    readonly wgaussian_map: (a: number, b: number, c: any, d: number) => [number, number, number];
+    readonly wgaussian_mapQuadrature: (a: number, b: number, c: any, d: number, e: number) => [number, number, number];
+    readonly wgaussian_mapUnscented: (a: number, b: number, c: any, d: number) => [number, number, number];
+    readonly wgaussian_mean: (a: number) => number;
+    readonly wgaussian_new: (a: number, b: number, c: number) => [number, number, number];
+    readonly wgaussian_normalizedErrorSquared: (a: number, b: number) => [number, number, number];
+    readonly wgaussian_sample: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly wgaussian_states: (a: number) => number;
+    readonly wgeometrycalculus_cga: (a: number, b: number) => number;
+    readonly wgeometrycalculus_decodePoint: (a: number, b: number) => [number, number, number];
+    readonly wgeometrycalculus_euclideanRotation: (a: number, b: number) => [number, number, number];
+    readonly wgeometrycalculus_flatDistanceToPoint: (a: number, b: number, c: number) => [number, number, number];
+    readonly wgeometrycalculus_ipnsHyperSphere: (a: number, b: number, c: number) => [number, number, number];
+    readonly wgeometrycalculus_pga: (a: number, b: number) => number;
+    readonly wgeometrycalculus_point: (a: number, b: number) => [number, number, number];
+    readonly wgeometrycalculus_rotationAroundAxis3D: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wgeometrycalculus_rotationAroundPoint2D: (a: number, b: number, c: number) => [number, number, number];
+    readonly wgeometrycalculus_roundCenter: (a: number, b: number) => [number, number, number];
+    readonly wgeometrycalculus_roundSquaredRadius: (a: number, b: number) => [number, number, number];
+    readonly wgeometrycalculus_scaling: (a: number, b: number, c: number) => [number, number, number];
+    readonly wgeometrycalculus_sphereCenter: (a: number, b: number) => [number, number, number];
+    readonly wgeometrycalculus_sphereSquaredRadius: (a: number, b: number) => [number, number, number];
+    readonly wgeometrycalculus_translation: (a: number, b: number) => [number, number, number];
     readonly wharmonicspectrum_analyze: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly wharmonicspectrum_component: (a: number, b: number) => [number, number, number, number];
     readonly wharmonicspectrum_count: (a: number) => number;
     readonly wharmonicspectrum_energy: (a: number) => number;
     readonly wharmonicspectrum_phasor: (a: number, b: number) => [number, number, number];
     readonly wharmonicspectrum_reconstruct: (a: number) => [number, number];
+    readonly winertialfilter_addLandmark: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly winertialfilter_biases: (a: number) => [number, number];
+    readonly winertialfilter_covariance: (a: number) => number;
+    readonly winertialfilter_landmarks: (a: number) => [number, number];
+    readonly winertialfilter_logLikelihood: (a: number) => number;
+    readonly winertialfilter_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number, q: number) => [number, number, number];
+    readonly winertialfilter_position: (a: number) => [number, number];
+    readonly winertialfilter_predict: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number];
+    readonly winertialfilter_rotation: (a: number) => [number, number];
+    readonly winertialfilter_tell: (a: number, b: number) => void;
+    readonly winertialfilter_updateDirections: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly winertialfilter_updateLandmarks: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly winertialfilter_updatePoints: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly winertialfilter_updatePosition: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly winertialfilter_updateVelocity: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly winertialfilter_vector: (a: number, b: number) => [number, number, number];
+    readonly winertialfilter_velocity: (a: number) => [number, number];
+    readonly wkalmanfilter_estimate: (a: number) => number;
+    readonly wkalmanfilter_logLikelihood: (a: number) => number;
+    readonly wkalmanfilter_new: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly wkalmanfilter_predict: (a: number, b: any, c: number) => [number, number];
+    readonly wkalmanfilter_predictUnscented: (a: number, b: any, c: number) => [number, number];
+    readonly wkalmanfilter_predictWith: (a: number, b: any) => [number, number];
+    readonly wkalmanfilter_smooth: (a: number) => [number, number, number, number];
+    readonly wkalmanfilter_tell: (a: number, b: number) => void;
+    readonly wkalmanfilter_updateNumbers: (a: number, b: any, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number];
+    readonly wkalmanfilter_updateState: (a: number, b: any, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
+    readonly wlinearkalmanfilter_copy: (a: number) => number;
+    readonly wlinearkalmanfilter_covariance: (a: number) => number;
+    readonly wlinearkalmanfilter_logLikelihood: (a: number) => number;
+    readonly wlinearkalmanfilter_mean: (a: number) => [number, number];
+    readonly wlinearkalmanfilter_new: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wlinearkalmanfilter_predict: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
+    readonly wlinearkalmanfilter_smooth: (a: number) => [number, number, number, number];
+    readonly wlinearkalmanfilter_tell: (a: number, b: number) => void;
+    readonly wlinearkalmanfilter_update: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
+    readonly wmanifoldpoint_curvatureBivector: (a: number, b: number, c: number) => [number, number, number];
+    readonly wmanifoldpoint_fromEquations: (a: any, b: number, c: number) => [number, number, number];
+    readonly wmanifoldpoint_fromParametrization: (a: any, b: number, c: number, d: number) => [number, number, number];
+    readonly wmanifoldpoint_gramMatrix: (a: number) => [number, number];
+    readonly wmanifoldpoint_laplacian: (a: number, b: any) => [number, number, number];
+    readonly wmanifoldpoint_meanCurvature: (a: number) => [number, number, number];
+    readonly wmanifoldpoint_normal: (a: number) => [number, number, number];
+    readonly wmanifoldpoint_position: (a: number) => number;
+    readonly wmanifoldpoint_principalCurvatures: (a: number) => [number, number, number, number];
+    readonly wmanifoldpoint_scalarCurvature: (a: number) => number;
+    readonly wmanifoldpoint_shapeOperator: (a: number, b: number) => [number, number, number];
+    readonly wmanifoldpoint_tangentBlade: (a: number) => number;
+    readonly wmanifoldpoint_vectorDerivative: (a: number, b: any, c: number, d: number, e: number) => [number, number, number];
     readonly wmapsequence_count: (a: number) => number;
     readonly wmapsequence_dimension: (a: number) => number;
     readonly wmapsequence_factor: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
@@ -1190,12 +2610,50 @@ export interface InitOutput {
     readonly wmapsequence_reduced: (a: number) => [number, number, number];
     readonly wmapsequence_toMatrix: (a: number) => [number, number];
     readonly wmapsequence_toReflections: (a: number) => [number, number, number];
+    readonly wmodedecomposition_blocks: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly wmodedecomposition_classDimension: (a: number) => number;
+    readonly wmodedecomposition_count: (a: number) => number;
+    readonly wmodedecomposition_defect: (a: number, b: number, c: number) => [number, number, number];
+    readonly wmodedecomposition_new: (a: number) => [number, number, number];
+    readonly wmodedecomposition_projector: (a: number, b: number) => [number, number, number, number];
+    readonly wmodedecomposition_sizes: (a: number) => [number, number];
+    readonly wmodedecomposition_types: (a: number) => [number, number];
+    readonly wmotorestimate_covariance: (a: number) => number;
+    readonly wmotorestimate_mean: (a: number) => number;
+    readonly wmotorfilter_estimate: (a: number) => number;
+    readonly wmotorfilter_logLikelihood: (a: number) => number;
+    readonly wmotorfilter_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
+    readonly wmotorfilter_normalizedErrorSquared: (a: number, b: number) => [number, number, number];
+    readonly wmotorfilter_predictMotion: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+    readonly wmotorfilter_predictVelocity: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
+    readonly wmotorfilter_sample: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly wmotorfilter_smooth: (a: number) => [number, number, number, number];
+    readonly wmotorfilter_tell: (a: number, b: number) => void;
+    readonly wmotorfilter_updateDirections: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
+    readonly wmotorfilter_updateNumbers: (a: number, b: any, c: number, d: number, e: number) => [number, number, number];
+    readonly wmotorfilter_updatePlanes: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => [number, number, number];
+    readonly wmotorfilter_updatePoints: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
+    readonly wmotorfilter_updatePointsOnPlanes: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number];
+    readonly wmotorstates_cga: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wmotorstates_change: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
+    readonly wmotorstates_changeVersor: (a: number, b: number, c: number) => [number, number, number];
+    readonly wmotorstates_covariance: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wmotorstates_decode: (a: number, b: number) => [number, number, number, number];
+    readonly wmotorstates_difference: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly wmotorstates_dimension: (a: number) => number;
+    readonly wmotorstates_encode: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly wmotorstates_moveBy: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wmotorstates_n: (a: number) => number;
+    readonly wmotorstates_pga: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wmotorstates_poseSymmetry: (a: number, b: number, c: number) => [number, number, number];
+    readonly wmotorstates_toStates: (a: number) => number;
     readonly wmultivector_add: (a: number, b: number) => [number, number, number];
     readonly wmultivector_algebra: (a: number) => number;
     readonly wmultivector_antiCommutator: (a: number, b: number) => [number, number, number];
     readonly wmultivector_cliffordConjugate: (a: number) => number;
     readonly wmultivector_coefficients: (a: number) => [number, number, number, number];
     readonly wmultivector_commutator: (a: number, b: number) => [number, number, number];
+    readonly wmultivector_copy: (a: number) => number;
     readonly wmultivector_cos: (a: number) => [number, number, number];
     readonly wmultivector_cosh: (a: number) => [number, number, number];
     readonly wmultivector_dropSmallTerms: (a: number, b: number) => number;
@@ -1245,6 +2703,65 @@ export interface InitOutput {
     readonly wmultivector_vector: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly wmultivector_vectorPart: (a: number, b: number) => [number, number, number, number];
     readonly wmultivector_versorInverse: (a: number) => [number, number, number];
+    readonly wmultivectorjet_add: (a: number, b: number) => [number, number, number];
+    readonly wmultivectorjet_antiCommutator: (a: number, b: number) => [number, number, number];
+    readonly wmultivectorjet_cliffordConjugate: (a: number) => number;
+    readonly wmultivectorjet_commutator: (a: number, b: number) => [number, number, number];
+    readonly wmultivectorjet_constantLike: (a: number, b: number) => number;
+    readonly wmultivectorjet_copy: (a: number) => number;
+    readonly wmultivectorjet_cos: (a: number) => [number, number, number];
+    readonly wmultivectorjet_cosh: (a: number) => [number, number, number];
+    readonly wmultivectorjet_derivative: (a: number, b: number) => number;
+    readonly wmultivectorjet_dual: (a: number) => [number, number, number];
+    readonly wmultivectorjet_exp: (a: number) => [number, number, number];
+    readonly wmultivectorjet_fdp: (a: number, b: number) => [number, number, number];
+    readonly wmultivectorjet_fromScalar: (a: number, b: number) => number;
+    readonly wmultivectorjet_get: (a: number, b: number, c: number) => number;
+    readonly wmultivectorjet_gp: (a: number, b: number) => [number, number, number];
+    readonly wmultivectorjet_grade: (a: number, b: number) => number;
+    readonly wmultivectorjet_gradeInvolution: (a: number) => number;
+    readonly wmultivectorjet_hip: (a: number, b: number) => [number, number, number];
+    readonly wmultivectorjet_inverse: (a: number) => [number, number, number];
+    readonly wmultivectorjet_lc: (a: number, b: number) => [number, number, number];
+    readonly wmultivectorjet_norm: (a: number) => [number, number, number];
+    readonly wmultivectorjet_normSquared: (a: number) => [number, number, number];
+    readonly wmultivectorjet_normalized: (a: number) => [number, number, number];
+    readonly wmultivectorjet_op: (a: number, b: number) => [number, number, number];
+    readonly wmultivectorjet_pow: (a: number, b: number) => [number, number, number];
+    readonly wmultivectorjet_rc: (a: number, b: number) => [number, number, number];
+    readonly wmultivectorjet_reverse: (a: number) => number;
+    readonly wmultivectorjet_scalarLike: (a: number, b: number) => number;
+    readonly wmultivectorjet_scaled: (a: number, b: number) => [number, number, number];
+    readonly wmultivectorjet_sin: (a: number) => [number, number, number];
+    readonly wmultivectorjet_sinh: (a: number) => [number, number, number];
+    readonly wmultivectorjet_sp: (a: number, b: number) => [number, number, number];
+    readonly wmultivectorjet_subtract: (a: number, b: number) => [number, number, number];
+    readonly wmultivectorjet_times: (a: number, b: number) => number;
+    readonly wmultivectorjet_timesJet: (a: number, b: number) => [number, number, number];
+    readonly wmultivectorjet_undual: (a: number) => [number, number, number];
+    readonly wmultivectorjet_value: (a: number) => number;
+    readonly wmultivectorjet_variable: (a: number, b: number, c: number) => [number, number, number];
+    readonly wmultivectorjet_versorInverse: (a: number) => [number, number, number];
+    readonly wnoise_any: (a: number) => number;
+    readonly wnoise_estimate: (a: number) => number;
+    readonly wnoise_mapped: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wnoise_same: (a: number) => number;
+    readonly wnoise_sized: (a: number, b: number) => [number, number, number];
+    readonly wnoise_variances: (a: number, b: number) => number;
+    readonly wnoiseestimate_dimension: (a: number) => number;
+    readonly wnoiseestimate_isFixed: (a: number) => number;
+    readonly wnoiseestimate_matrix: (a: number) => [number, number];
+    readonly wnoiseestimate_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
+    readonly wnoiseestimate_same: (a: number) => number;
+    readonly wnoiseestimate_setFixed: (a: number, b: number) => void;
+    readonly wnoiseestimate_varianceDeviations: (a: number) => [number, number, number, number];
+    readonly wobjectfit_attitude: (a: number) => number;
+    readonly wobjectfit_center: (a: number) => [number, number];
+    readonly wobjectfit_flat: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly wobjectfit_radius: (a: number) => number;
+    readonly wobjectfit_round: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly wobjectfit_squaredError: (a: number) => number;
+    readonly wobjectfit_subspace: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly woutermorphism_apply: (a: number, b: number) => [number, number, number];
     readonly woutermorphism_compoundMatrix: (a: number, b: number, c: number) => [number, number, number, number];
     readonly woutermorphism_create: (a: number, b: number, c: number, d: number) => [number, number, number];
@@ -1286,12 +2803,82 @@ export interface InitOutput {
     readonly wpolarization_radii: (a: number) => [number, number];
     readonly wpolarization_semiMajor: (a: number) => number;
     readonly wpolarization_semiMinor: (a: number) => number;
+    readonly wpolyphaseestimate_amplitudeDeviations: (a: number) => [number, number];
+    readonly wpolyphaseestimate_amplitudes: (a: number) => [number, number];
+    readonly wpolyphaseestimate_ellipse: (a: number, b: number, c: number) => [number, number, number];
+    readonly wpolyphaseestimate_frequencies: (a: number) => [number, number];
+    readonly wpolyphaseestimate_frequencyDeviations: (a: number) => [number, number];
+    readonly wpolyphaseestimate_phasePhasors: (a: number, b: number, c: number) => number;
+    readonly wpolyphaseestimate_phaseValues: (a: number) => [number, number];
+    readonly wpolyphaseestimate_phasors: (a: number) => number;
+    readonly wpolyphaseestimate_synchronousPhasors: (a: number) => number;
+    readonly wpolyphaseestimate_time: (a: number) => number;
+    readonly wpolyphasetracker_estimate: (a: number) => number;
+    readonly wpolyphasetracker_logLikelihood: (a: number) => number;
+    readonly wpolyphasetracker_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number, q: number) => [number, number, number];
+    readonly wpolyphasetracker_smooth: (a: number) => [number, number, number, number];
+    readonly wpolyphasetracker_tell: (a: number, b: number) => void;
+    readonly wpolyphasetracker_track: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
+    readonly wpolyphasetracker_update: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly wpolyphasetracker_usesModes: (a: number) => number;
+    readonly wposesymmetry_defect: (a: number, b: number) => [number, number, number];
+    readonly wposesymmetry_modeCount: (a: number) => number;
+    readonly wposesymmetry_order: (a: number) => number;
+    readonly wposesymmetry_pattern: (a: number) => [number, number];
+    readonly wprediction_new: (a: number, b: number, c: number, d: number) => number;
+    readonly wrotatingframefilter_estimate: (a: number) => number;
+    readonly wrotatingframefilter_frameEstimate: (a: number) => number;
+    readonly wrotatingframefilter_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
+    readonly wrotatingframefilter_predict: (a: number, b: number, c: number) => [number, number];
+    readonly wrotatingframefilter_smooth: (a: number) => [number, number, number, number];
+    readonly wrotatingframefilter_steadyState: (a: number) => [number, number, number];
+    readonly wrotatingframefilter_update: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly wrotatingframeoperator_apply: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly wrotatingframeoperator_fromDqGains: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly wrotatingframeoperator_fromMultipliers: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
     readonly wrotatingframeoperator_mirrorBin: (a: number, b: number) => number;
     readonly wrotatingframeoperator_pairRho: (a: number, b: number) => number;
     readonly wrotatingframeoperator_passivityMargin: (a: number) => number;
+    readonly wroundfilter_center: (a: number) => [number, number];
+    readonly wroundfilter_covariance: (a: number) => number;
+    readonly wroundfilter_direction: (a: number) => number;
+    readonly wroundfilter_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => [number, number, number];
+    readonly wroundfilter_predictMotion: (a: number, b: number, c: number, d: number) => [number, number];
+    readonly wroundfilter_radius: (a: number) => number;
+    readonly wroundfilter_tell: (a: number, b: number) => void;
+    readonly wroundfilter_updatePoints: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wscalarjet_abs: (a: number) => number;
+    readonly wscalarjet_acos: (a: number) => number;
+    readonly wscalarjet_acosh: (a: number) => number;
+    readonly wscalarjet_add: (a: number, b: number) => number;
+    readonly wscalarjet_addNumber: (a: number, b: number) => number;
+    readonly wscalarjet_asin: (a: number) => number;
+    readonly wscalarjet_asinh: (a: number) => number;
+    readonly wscalarjet_atan: (a: number) => number;
+    readonly wscalarjet_atan2: (a: number, b: number) => number;
+    readonly wscalarjet_atanh: (a: number) => number;
+    readonly wscalarjet_coefficients: (a: number) => [number, number];
+    readonly wscalarjet_constantLike: (a: number, b: number) => number;
+    readonly wscalarjet_copy: (a: number) => number;
+    readonly wscalarjet_cos: (a: number) => number;
+    readonly wscalarjet_cosh: (a: number) => number;
+    readonly wscalarjet_derivative: (a: number, b: number) => number;
+    readonly wscalarjet_divide: (a: number, b: number) => number;
+    readonly wscalarjet_exp: (a: number) => number;
+    readonly wscalarjet_fromRates: (a: number, b: number, c: number) => number;
+    readonly wscalarjet_log: (a: number) => number;
+    readonly wscalarjet_pow: (a: number, b: number) => number;
+    readonly wscalarjet_recip: (a: number) => number;
+    readonly wscalarjet_sin: (a: number) => number;
+    readonly wscalarjet_sinh: (a: number) => number;
+    readonly wscalarjet_sqrt: (a: number) => number;
+    readonly wscalarjet_subtract: (a: number, b: number) => number;
+    readonly wscalarjet_tan: (a: number) => number;
+    readonly wscalarjet_tanh: (a: number) => number;
+    readonly wscalarjet_times: (a: number, b: number) => number;
+    readonly wscalarjet_timesNumber: (a: number, b: number) => number;
+    readonly wscalarjet_value: (a: number) => number;
+    readonly wscalarjet_variable: (a: number, b: number, c: number) => number;
     readonly wsimilitude_compose: (a: number, b: number) => [number, number, number];
     readonly wsimilitude_count: (a: number) => number;
     readonly wsimilitude_hasBivectorLogarithm: (a: number) => number;
@@ -1312,6 +2899,24 @@ export interface InitOutput {
     readonly wsimilitude_similarityMatrix: (a: number) => [number, number, number, number];
     readonly wsimilitude_spaceDimensions: (a: number) => number;
     readonly wsimilitude_withScalingFactor: (a: number, b: number) => [number, number, number];
+    readonly wsimilitudetangent_compose: (a: number, b: number) => [number, number, number];
+    readonly wsimilitudetangent_constant: (a: number, b: number) => [number, number, number];
+    readonly wsimilitudetangent_copy: (a: number) => number;
+    readonly wsimilitudetangent_count: (a: number) => number;
+    readonly wsimilitudetangent_divide: (a: number, b: number) => [number, number, number];
+    readonly wsimilitudetangent_gradientFrom: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly wsimilitudetangent_inverse: (a: number) => [number, number, number];
+    readonly wsimilitudetangent_logarithm: (a: number) => [number, number, number];
+    readonly wsimilitudetangent_mapBivector: (a: number, b: number) => [number, number, number];
+    readonly wsimilitudetangent_mapSimilitude: (a: number, b: number) => [number, number, number];
+    readonly wsimilitudetangent_mapSubspace: (a: number, b: number) => [number, number, number];
+    readonly wsimilitudetangent_mapVector: (a: number, b: number) => [number, number, number];
+    readonly wsimilitudetangent_rate: (a: number, b: number) => [number, number];
+    readonly wsimilitudetangent_rateDimension: (a: number) => number;
+    readonly wsimilitudetangent_scalingFactor: (a: number) => number;
+    readonly wsimilitudetangent_value: (a: number) => number;
+    readonly wsimilitudetangent_withRates: (a: number, b: number, c: number) => [number, number, number];
+    readonly wsimilitudetangent_withScalingFactor: (a: number, b: number) => [number, number, number];
     readonly wspace_basisSubspace: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly wspace_bivector: (a: number, b: number, c: number) => [number, number, number];
     readonly wspace_bivectorFromBlade: (a: number, b: number) => [number, number, number];
@@ -1355,6 +2960,53 @@ export interface InitOutput {
     readonly wspace_vector: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly wspace_witt: (a: number, b: number) => [number, number, number];
     readonly wspace_wittFromSignature: (a: number, b: number, c: number) => [number, number, number];
+    readonly wstabilitymargin_certifies: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wstabilitymargin_eigenvalueMargin: (a: number) => number;
+    readonly wstabilitymargin_frequency: (a: number) => number;
+    readonly wstabilitymargin_isStable: (a: number) => number;
+    readonly wstabilitymargin_margin: (a: number) => number;
+    readonly wstabilitymargin_new: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly wstate_kind: (a: number) => [number, number];
+    readonly wstate_parts: (a: number) => [number, number];
+    readonly wstate_product: (a: number, b: number) => number;
+    readonly wstate_subspace: (a: number) => number;
+    readonly wstate_toSubspace: (a: number) => number;
+    readonly wstate_toVector: (a: number) => [number, number];
+    readonly wstate_toVersor: (a: number) => number;
+    readonly wstate_vector: (a: number, b: number) => number;
+    readonly wstate_versor: (a: number) => number;
+    readonly wstates_copy: (a: number) => number;
+    readonly wstates_difference: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly wstates_dimension: (a: number) => number;
+    readonly wstates_moveBy: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wstates_moveDerivative: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly wstates_product: (a: number, b: number) => number;
+    readonly wstates_subspaces: (a: number, b: number) => [number, number, number];
+    readonly wstates_vectors: (a: number) => number;
+    readonly wstates_versors: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wstatespacemodel_modePassivity: (a: number, b: number) => [number, number, number, number];
+    readonly wstatespacemodel_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number];
+    readonly wstatespacemodel_passivity: (a: number) => [number, number, number, number];
+    readonly wstatespacemodel_response: (a: number, b: number) => [number, number, number];
+    readonly wstatetangent_count: (a: number) => number;
+    readonly wstatetangent_kind: (a: number) => [number, number];
+    readonly wstatetangent_numbers: (a: number, b: number) => number;
+    readonly wstatetangent_parts: (a: number) => [number, number];
+    readonly wstatetangent_product: (a: number, b: number) => number;
+    readonly wstatetangent_subspace: (a: number) => number;
+    readonly wstatetangent_toNumbers: (a: number) => [number, number];
+    readonly wstatetangent_toSubspace: (a: number) => number;
+    readonly wstatetangent_toVersor: (a: number) => number;
+    readonly wstatetangent_versor: (a: number) => number;
+    readonly wsteadyresponse_at: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wsteadyresponse_new: (a: number) => [number, number, number];
+    readonly wsteadystate_closedLoop: (a: number) => [number, number];
+    readonly wsteadystate_estimate: (a: number) => number;
+    readonly wsteadystate_gain: (a: number) => [number, number];
+    readonly wsteadystate_isStable: (a: number) => number;
+    readonly wsteadystate_modeCount: (a: number) => number;
+    readonly wsteadystate_poles: (a: number) => [number, number];
+    readonly wsteadystate_prediction: (a: number) => number;
     readonly wsubspace_add: (a: number, b: number) => [number, number, number];
     readonly wsubspace_basisMatrix: (a: number) => [number, number];
     readonly wsubspace_bivectorMatrix: (a: number) => [number, number, number, number];
@@ -1362,6 +3014,7 @@ export interface InitOutput {
     readonly wsubspace_cliffordConjugate: (a: number) => [number, number, number];
     readonly wsubspace_complement: (a: number, b: number) => [number, number, number];
     readonly wsubspace_containsVector: (a: number, b: number, c: number) => [number, number, number];
+    readonly wsubspace_copy: (a: number) => number;
     readonly wsubspace_decompose: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly wsubspace_dual: (a: number, b: number) => [number, number, number];
     readonly wsubspace_factorOut: (a: number, b: number) => [number, number, number];
@@ -1408,10 +3061,73 @@ export interface InitOutput {
     readonly wsubspace_vectorLeftContraction: (a: number, b: number, c: number) => [number, number, number];
     readonly wsubspace_weight: (a: number) => number;
     readonly wsubspace_withWeight: (a: number, b: number) => [number, number, number];
+    readonly wsubspacemotionestimate_covariance: (a: number) => number;
+    readonly wsubspacemotionestimate_subspace: (a: number) => number;
+    readonly wsubspacemotionestimate_velocity: (a: number) => number;
+    readonly wsubspacemotionfilter_estimate: (a: number) => number;
+    readonly wsubspacemotionfilter_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
+    readonly wsubspacemotionfilter_predict: (a: number, b: number, c: number) => [number, number];
+    readonly wsubspacemotionfilter_smooth: (a: number) => [number, number, number, number];
+    readonly wsubspacemotionfilter_tell: (a: number, b: number) => void;
+    readonly wsubspacemotionfilter_updateSubspace: (a: number, b: number, c: number) => [number, number, number];
+    readonly wsubspacemotionfilter_updateVectors: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wsubspacetangent_addSubspace: (a: number, b: number) => [number, number, number];
+    readonly wsubspacetangent_constant: (a: number, b: number) => [number, number, number];
+    readonly wsubspacetangent_copy: (a: number) => number;
+    readonly wsubspacetangent_count: (a: number) => number;
+    readonly wsubspacetangent_divide: (a: number, b: number) => [number, number, number];
+    readonly wsubspacetangent_divideByMagnitude: (a: number) => [number, number, number];
+    readonly wsubspacetangent_gaDual: (a: number) => [number, number, number];
+    readonly wsubspacetangent_gaInverse: (a: number) => [number, number, number];
+    readonly wsubspacetangent_gaOp: (a: number, b: number) => [number, number, number];
+    readonly wsubspacetangent_gaReverse: (a: number) => [number, number, number];
+    readonly wsubspacetangent_gaUndual: (a: number) => [number, number, number];
+    readonly wsubspacetangent_geodesicDistance: (a: number, b: number) => [number, number, number];
+    readonly wsubspacetangent_gradientFrom: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly wsubspacetangent_hodgeDual: (a: number) => [number, number, number];
+    readonly wsubspacetangent_hodgeUndual: (a: number) => [number, number, number];
+    readonly wsubspacetangent_innerProduct: (a: number, b: number) => [number, number, number];
+    readonly wsubspacetangent_join: (a: number, b: number) => [number, number, number];
+    readonly wsubspacetangent_leftContraction: (a: number, b: number) => [number, number, number];
+    readonly wsubspacetangent_magnitude: (a: number) => [number, number, number];
+    readonly wsubspacetangent_magnitudeSquared: (a: number) => [number, number, number];
+    readonly wsubspacetangent_mapUsingSimilitude: (a: number, b: number) => [number, number, number];
+    readonly wsubspacetangent_meet: (a: number, b: number) => [number, number, number];
+    readonly wsubspacetangent_negative: (a: number) => [number, number, number];
+    readonly wsubspacetangent_outerProductWithVector: (a: number, b: number) => [number, number, number];
+    readonly wsubspacetangent_projectSubspace: (a: number, b: number) => [number, number, number];
+    readonly wsubspacetangent_projectVector: (a: number, b: number) => [number, number, number];
+    readonly wsubspacetangent_rate: (a: number, b: number) => [number, number];
+    readonly wsubspacetangent_rateDimension: (a: number) => number;
+    readonly wsubspacetangent_reflectSubspace: (a: number, b: number) => [number, number, number];
+    readonly wsubspacetangent_reflectVector: (a: number, b: number) => [number, number, number];
+    readonly wsubspacetangent_rejectSubspace: (a: number, b: number) => [number, number, number];
+    readonly wsubspacetangent_rejectVector: (a: number, b: number) => [number, number, number];
+    readonly wsubspacetangent_rightContraction: (a: number, b: number) => [number, number, number];
+    readonly wsubspacetangent_slerp: (a: number, b: number, c: number) => [number, number, number];
+    readonly wsubspacetangent_squared: (a: number) => [number, number, number];
+    readonly wsubspacetangent_times: (a: number, b: number) => [number, number, number];
+    readonly wsubspacetangent_toBivector: (a: number) => [number, number, number];
+    readonly wsubspacetangent_toScalar: (a: number) => [number, number, number];
+    readonly wsubspacetangent_toVector: (a: number) => [number, number, number];
+    readonly wsubspacetangent_value: (a: number) => number;
+    readonly wsubspacetangent_vectorLeftContraction: (a: number, b: number) => [number, number, number];
+    readonly wsubspacetangent_weight: (a: number) => number;
+    readonly wsubspacetangent_withRates: (a: number, b: number, c: number) => [number, number, number];
+    readonly wsubspacetangent_withWeight: (a: number, b: number) => [number, number, number];
+    readonly wsymmetrickalmanfilter_covariance: (a: number) => number;
+    readonly wsymmetrickalmanfilter_logLikelihood: (a: number) => number;
+    readonly wsymmetrickalmanfilter_mean: (a: number) => [number, number];
+    readonly wsymmetrickalmanfilter_modeCovariances: (a: number) => [number, number];
+    readonly wsymmetrickalmanfilter_new: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly wsymmetrickalmanfilter_predict: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number];
+    readonly wsymmetrickalmanfilter_smooth: (a: number) => [number, number, number, number];
+    readonly wsymmetrickalmanfilter_update: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
     readonly wsymmetrygroup_average: (a: number, b: number, c: number) => [number, number, number, number];
     readonly wsymmetrygroup_certifyPassivity: (a: number, b: number, c: number) => [number, number, number, number];
     readonly wsymmetrygroup_commutantBasis: (a: number) => [number, number, number, number];
     readonly wsymmetrygroup_commutantDimension: (a: number) => [number, number, number];
+    readonly wsymmetrygroup_copy: (a: number) => number;
     readonly wsymmetrygroup_dimension: (a: number) => number;
     readonly wsymmetrygroup_finite: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly wsymmetrygroup_irreducibleType: (a: number) => [number, number, number, number];
@@ -1419,6 +3135,50 @@ export interface InitOutput {
     readonly wsymmetrygroup_named: (a: number, b: number, c: number) => [number, number, number];
     readonly wsymmetrygroup_onSignals: (a: number, b: number, c: number) => [number, number, number];
     readonly wsymmetrygroup_rho: (a: number, b: number, c: number) => [number, number, number];
+    readonly wtransformationfit_cga: (a: number, b: number, c: number) => [number, number, number];
+    readonly wtransformationfit_lines: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number];
+    readonly wtransformationfit_pga: (a: number, b: number, c: number) => [number, number, number];
+    readonly wtransformationfit_planes: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number];
+    readonly wtransformationfit_points: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+    readonly wtransformationfit_pointsToPlanes: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
+    readonly wtransformationfit_spheres: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
+    readonly wtransformationfitresult_error: (a: number) => number;
+    readonly wtransformationfitresult_isConverged: (a: number) => number;
+    readonly wtransformationfitresult_iterations: (a: number) => number;
+    readonly wtransformationfitresult_residuals: (a: number) => [number, number];
+    readonly wtransformationfitresult_transformation: (a: number) => number;
+    readonly wuncertainellipse_axesCovariance: (a: number) => number;
+    readonly wuncertainellipse_directionDeviation: (a: number) => number;
+    readonly wuncertainellipse_hasAxes: (a: number) => number;
+    readonly wuncertainellipse_hasPlane: (a: number) => number;
+    readonly wuncertainellipse_majorAxis: (a: number) => [number, number];
+    readonly wuncertainellipse_minorAxis: (a: number) => [number, number];
+    readonly wuncertainellipse_new: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly wuncertainellipse_normal: (a: number) => [number, number, number, number];
+    readonly wuncertainellipse_phase: (a: number) => number;
+    readonly wuncertainellipse_phaseDeviation: (a: number) => number;
+    readonly wuncertainellipse_semiMajor: (a: number) => number;
+    readonly wuncertainellipse_semiMinor: (a: number) => number;
+    readonly wuncertainellipse_tiltDeviations: (a: number) => [number, number];
+    readonly wupdategeometry_covariance: (a: number) => [number, number, number];
+    readonly wupdategeometry_dataVector: (a: number) => [number, number, number, number];
+    readonly wupdategeometry_dimensions: (a: number) => number;
+    readonly wupdategeometry_errorVectors: (a: number) => [number, number];
+    readonly wupdategeometry_estimate: (a: number) => [number, number, number, number];
+    readonly wupdategeometry_logLikelihood: (a: number) => [number, number, number];
+    readonly wupdategeometry_measurementBlade: (a: number) => number;
+    readonly wupdategeometry_measurementVectors: (a: number) => [number, number];
+    readonly wupdategeometry_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
+    readonly wupdategeometry_stateVectors: (a: number) => [number, number];
+    readonly wupdateresult_innovation: (a: number) => [number, number];
+    readonly wupdateresult_isAccepted: (a: number) => number;
+    readonly wupdateresult_isConverged: (a: number) => number;
+    readonly wupdateresult_logLikelihood: (a: number) => number;
+    readonly wupdateresult_normalizedInnovation: (a: number) => [number, number];
+    readonly wupdateresult_normalizedInnovationSquared: (a: number) => number;
+    readonly wupdateresult_weights: (a: number) => [number, number];
+    readonly wvectorestimate_covariance: (a: number) => number;
+    readonly wvectorestimate_mean: (a: number) => [number, number];
     readonly wvectorframe_blade: (a: number) => [number, number, number];
     readonly wvectorframe_count: (a: number) => number;
     readonly wvectorframe_curvatures: (a: number) => [number, number, number, number];
@@ -1428,6 +3188,24 @@ export interface InitOutput {
     readonly wvectorframe_gramSchmidt: (a: number) => [number, number, number];
     readonly wvectorframe_reciprocal: (a: number) => [number, number, number];
     readonly wvectorframe_toMatrix: (a: number, b: number) => [number, number, number, number];
+    readonly wvectortangent_add: (a: number, b: number) => [number, number, number];
+    readonly wvectortangent_component: (a: number, b: number) => number;
+    readonly wvectortangent_constant: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wvectortangent_copy: (a: number) => number;
+    readonly wvectortangent_count: (a: number) => number;
+    readonly wvectortangent_divide: (a: number, b: number) => [number, number, number];
+    readonly wvectortangent_dot: (a: number, b: number) => [number, number, number];
+    readonly wvectortangent_gradientFrom: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
+    readonly wvectortangent_innerProduct: (a: number, b: number) => [number, number, number];
+    readonly wvectortangent_norm: (a: number) => [number, number, number];
+    readonly wvectortangent_normSquared: (a: number) => [number, number, number];
+    readonly wvectortangent_outerProduct: (a: number, b: number) => [number, number, number];
+    readonly wvectortangent_rate: (a: number, b: number) => [number, number];
+    readonly wvectortangent_subtract: (a: number, b: number) => [number, number, number];
+    readonly wvectortangent_times: (a: number, b: number) => [number, number, number];
+    readonly wvectortangent_toSubspace: (a: number) => [number, number, number];
+    readonly wvectortangent_value: (a: number) => [number, number];
+    readonly wvectortangent_withRates: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly wversor_apply: (a: number, b: number) => [number, number, number];
     readonly wversor_betweenVectors: (a: number, b: number) => [number, number, number];
     readonly wversor_create: (a: number) => [number, number, number];
@@ -1450,11 +3228,13 @@ export interface InitOutput {
     readonly wwittconverter_metricToWittVector: (a: number, b: number, c: number) => [number, number, number, number];
     readonly wwittconverter_wittToMetricMatrix: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly wwittconverter_wittToMetricVector: (a: number, b: number, c: number) => [number, number, number, number];
-    readonly __wbindgen_externrefs: WebAssembly.Table;
-    readonly __externref_table_dealloc: (a: number) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
+    readonly __wbindgen_exn_store: (a: number) => void;
+    readonly __externref_table_alloc: () => number;
+    readonly __wbindgen_externrefs: WebAssembly.Table;
+    readonly __externref_table_dealloc: (a: number) => void;
     readonly __externref_drop_slice: (a: number, b: number) => void;
     readonly __wbindgen_start: () => void;
 }

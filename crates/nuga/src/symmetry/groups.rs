@@ -338,6 +338,40 @@ impl SymmetryGroup for LiftedChannelGroup {
     }
 }
 
+/// All permutations of the coordinates of ℝⁿ. For n ≥ 2, only the matrices `a I + b 1 1ᵀ` commute with them.
+#[derive(Debug, Clone)]
+pub struct PermutationGroup {
+    name: String,
+    n: usize,
+    generators: Vec<Mat>,
+}
+impl PermutationGroup {
+    pub fn new(n: usize) -> Result<Self> {
+        if n < 2 {
+            return value_err("At least two coordinates are needed.");
+        }
+        let mut swap = mat::eye(n);
+        swap.swap_rows(0, 1);
+        Ok(PermutationGroup { name: format!("S{n} on ℝ^{n}"), n, generators: vec![cyclic_shift_matrix(n), swap] })
+    }
+}
+impl SymmetryGroup for PermutationGroup {
+    fn name(&self) -> &str {
+        &self.name
+    }
+    fn dimension(&self) -> usize {
+        self.n
+    }
+    fn generators(&self) -> &[Mat] {
+        &self.generators
+    }
+    fn average_of_checked(&self, a: &Mat) -> Mat {
+        let n = self.n as f64;
+        let (diagonal, others) = (a.trace() / n, (a.sum() - a.trace()) / (n * (n - 1.0)));
+        Mat::from_fn(self.n, self.n, |i, j| if i == j { diagonal } else { others })
+    }
+}
+
 // ---------------------------------------------------------------- channel symmetries
 
 fn need(n: usize) -> Result<()> {
@@ -371,13 +405,37 @@ pub fn phasor_conjugation(n: usize) -> Result<Group> {
 pub fn cyclic_phase_shift_with_quarter_turn(n: usize) -> Result<Group> {
     Ok(Arc::new(ProductGroup::new(cyclic_phase_shift(n)?, quarter_turn(n)?, Some(format!("ℤ{n} × U(1)_J on ℝ^{}", 2 * n)))?))
 }
-/// ℤₙ × U(1)_J × ⟨K⟩: one real gain per sequence (dimension n).
+/// ℤₙ × U(1)_J × ⟨K⟩: the real circulant matrices, with conjugate gains for the sequences k and n − k (dimension n).
 ///
 /// Built as the finite group ⟨P, J, K⟩; ⟨J⟩ ≅ ℤ₄ and U(1)_J have the same commutant and hence the same average.
 pub fn cyclic_phase_shift_with_quarter_turn_and_conjugation(n: usize) -> Result<Group> {
     need(n)?;
     let generators = vec![mat::eye(2).kronecker(&cyclic_shift_matrix(n)), quarter_turn_matrix(n), conjugation_matrix(n)];
     Ok(Arc::new(FiniteMatrixGroup::new(format!("ℤ{n} × U(1)_J × ⟨K⟩ on ℝ^{}", 2 * n), generators)?))
+}
+/// All permutations of n phases: devices that treat every pair of phases in the same way.
+pub fn phase_permutations(n: usize) -> Result<Group> {
+    Ok(Arc::new(PermutationGroup::new(n)?))
+}
+/// Two three-phase windings a₁b₁c₁ and a₂b₂c₂ whose axes are 30° apart, on the six phase quantities.
+///
+/// A turn by 30° maps a₁ to a₂, and a₂ to −c₁, because the axis at 60° is opposite to the one at 240°. The group has 12 elements and three
+/// planes: one for the fundamental and the harmonics 12k ± 1, one for the harmonics 12k ± 5, and one for the zero sequences and the harmonics
+/// 12k ± 3. A reciprocal machine also has the reflection that keeps the axis of a₁.
+pub fn dual_three_phase(reciprocal: bool) -> Result<Group> {
+    let angles = [0i32, 120, 240, 30, 150, 270];
+    let turn = |image: fn(i32) -> i32| {
+        Mat::from_fn(6, 6, |i, j| match (angles[i] - image(angles[j])).rem_euclid(360) {
+            0 => 1.0,
+            180 => -1.0,
+            _ => 0.0,
+        })
+    };
+    let mut generators = vec![turn(|a| a + 30)];
+    if reciprocal {
+        generators.push(turn(|a| -a));
+    }
+    Ok(Arc::new(FiniteMatrixGroup::new(format!("dual three-phase windings{}", if reciprocal { " with reflection" } else { "" }), generators)?))
 }
 /// SO(n) on ℝⁿ.
 pub fn special_orthogonal(n: usize) -> Result<Group> {

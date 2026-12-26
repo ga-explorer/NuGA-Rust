@@ -78,6 +78,44 @@
 "symmetry/steered.py"          = { rust = ["crates/nuga/src/symmetry/steered.rs"], status = "ported" }
 "symmetry/time_frequency.py"   = { rust = ["crates/nuga/src/symmetry/time_frequency.rs"], status = "ported" }
 "symmetry/transforms.py"       = { rust = ["crates/nuga/src/symmetry/transforms.rs"], status = "ported" }
+"calculus/manifolds.py"        = { rust = ["crates/nuga/src/calculus/manifolds.rs"], status = "ported" }
+"calculus/multivector_jet.py"  = { rust = ["crates/nuga/src/calculus/multivector_jet.rs"], status = "ported" }
+"calculus/operators.py"        = { rust = ["crates/nuga/src/calculus/operators.rs"], status = "ported" }
+"calculus/scalar_jet.py"       = { rust = ["crates/nuga/src/calculus/scalar_jet.rs"], status = "ported" }
+"calculus/spaces/geodesics.py" = { rust = ["crates/nuga/src/calculus/spaces/geodesics.rs"], status = "ported" }
+"calculus/spaces/matrix_functions.py" = { rust = ["crates/nuga/src/calculus/spaces/matrix_functions.rs"], status = "ported" }
+"calculus/spaces/operators.py" = { rust = ["crates/nuga/src/calculus/spaces/operators.rs"], status = "ported" }
+"calculus/spaces/rates.py"     = { rust = ["crates/nuga/src/calculus/spaces/rates.rs"], status = "ported" }
+"calculus/spaces/sensitivity.py" = { rust = ["crates/nuga/src/calculus/spaces/sensitivity.rs"], status = "ported" }
+"calculus/spaces/tangents.py"  = { rust = ["crates/nuga/src/calculus/spaces/tangents.rs"], status = "ported" }
+"calculus/truncation.py"       = { rust = ["crates/nuga/src/calculus/truncation.rs"], status = "ported" }
+"estimation/fitted_objects.py" = { rust = ["crates/nuga/src/estimation/fitted_objects.rs"], status = "ported" }
+"estimation/least_squares.py"  = { rust = ["crates/nuga/src/estimation/least_squares.rs"], status = "ported" }
+"estimation/transformations.py" = { rust = ["crates/nuga/src/estimation/transformations.rs"], status = "ported" }
+"filtering/consistency.py"     = { rust = ["crates/nuga/src/filtering/consistency.rs"], status = "ported" }
+"filtering/covariance.py"      = { rust = ["crates/nuga/src/filtering/covariance.rs"], status = "ported" }
+"filtering/covariance_symmetry.py" = { rust = ["crates/nuga/src/filtering/covariance_symmetry.rs"], status = "ported" }
+"filtering/ellipse.py"         = { rust = ["crates/nuga/src/filtering/ellipse.rs"], status = "ported" }
+"filtering/extended_poses.py"  = { rust = ["crates/nuga/src/filtering/extended_poses.rs"], status = "ported" }
+"filtering/filters.py"         = { rust = ["crates/nuga/src/filtering/kalman_filter.rs"], status = "ported" }
+"filtering/gaussian.py"        = { rust = ["crates/nuga/src/filtering/gaussian.rs"], status = "ported" }
+"filtering/linear.py"          = { rust = ["crates/nuga/src/filtering/linear.rs"], status = "ported" }
+"filtering/motors.py"          = { rust = ["crates/nuga/src/filtering/motors.rs"], status = "ported" }
+"filtering/noise_estimation.py" = { rust = ["crates/nuga/src/filtering/noise_estimation.rs"], status = "ported" }
+"filtering/polyphase.py"       = { rust = ["crates/nuga/src/filtering/polyphase.rs"], status = "ported" }
+"filtering/pose_symmetry.py"   = { rust = ["crates/nuga/src/filtering/pose_symmetry.rs"], status = "ported" }
+"filtering/riccati.py"         = { rust = ["crates/nuga/src/filtering/riccati.rs"], status = "ported" }
+"filtering/robust.py"          = { rust = ["crates/nuga/src/filtering/robust.rs"], status = "ported" }
+"filtering/rotating_frame.py"  = { rust = ["crates/nuga/src/filtering/rotating_frame.rs"], status = "ported" }
+"filtering/spectral.py"        = { rust = ["crates/nuga/src/filtering/spectral.rs"], status = "ported" }
+"filtering/states.py"          = { rust = ["crates/nuga/src/filtering/states.rs", "crates/nuga/src/filtering/versor_states.rs", "crates/nuga/src/filtering/subspace_states.rs"], status = "ported" }
+"filtering/symmetric.py"       = { rust = ["crates/nuga/src/filtering/symmetric.rs"], status = "ported" }
+"filtering/tracking.py"        = { rust = ["crates/nuga/src/filtering/tracking.rs"], status = "ported" }
+"filtering/update_geometry.py" = { rust = ["crates/nuga/src/filtering/update_geometry.rs"], status = "ported" }
+"geometry/_rates.py"           = { rust = ["crates/nuga/src/geometry/calculus.rs"], status = "ported" }
+"geometry/motions.py"          = { rust = ["crates/nuga/src/geometry/motions.rs"], status = "ported" }
+"symmetry/causal.py"           = { rust = ["crates/nuga/src/symmetry/causal.rs"], status = "ported" }
+"symmetry/modes.py"            = { rust = ["crates/nuga/src/symmetry/modes.rs"], status = "ported" }
 
 # Files that are watched but never ported. A change to them is reported (it may mean the
 # fixtures generator should cover something new) but does not trigger a Rust update.

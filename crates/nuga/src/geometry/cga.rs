@@ -17,6 +17,7 @@ use crate::{Similitude, Subspace};
 
 use super::cga_components::CGaBladeComponents;
 use super::rounds::{self, NullCoordinates};
+use super::motions::EuclideanMotion;
 use super::vectors::{DualQuaternion, PolarAngle, Quaternion};
 use super::CGaBladeKind;
 
@@ -471,7 +472,7 @@ impl CGaGeometricSpace {
         self.space().subspace(&self.from_null_coordinates(&basis), factor * attitude.weight() * weight, true)
     }
     /// Columns `w·e_o + v + s·e_∞` in the coordinates of the model.
-    fn from_null_coordinates(&self, c: &NullCoordinates) -> Mat {
+    pub(crate) fn from_null_coordinates(&self, c: &NullCoordinates) -> Mat {
         let (dim, k) = (self.dim(), c.weights.len());
         let mut m = Mat::zeros(dim, k);
         let offset = if self.witt() { EUCLIDEAN_OFFSET } else { 0 };
@@ -488,7 +489,7 @@ impl CGaGeometricSpace {
         }
         m
     }
-    fn to_null_coordinates(&self, basis: &Mat) -> NullCoordinates {
+    pub(crate) fn to_null_coordinates(&self, basis: &Mat) -> NullCoordinates {
         let (dim, k) = (self.dim(), basis.ncols());
         let offset = if self.witt() { EUCLIDEAN_OFFSET } else { 0 };
         let pair = |j: usize| {
@@ -608,6 +609,35 @@ impl CGaGeometricSpace {
         self.space().similitude(&Mat::zeros(self.dim(), 0), 1.0)
     }
 
+    /// The vectors e_o and e_∞.
+    pub(crate) fn null_vectors(&self) -> (Vector, Vector) {
+        (self.0.cga_eo_vector.clone(), -&self.0.cga_ei_neg_vector)
+    }
+    /// The map `x ↦ s R x + t` of a versor that keeps `e_∞` up to a factor.
+    pub fn decode_motion(&self, similitude: &Similitude) -> Result<EuclideanMotion> {
+        let n = self.n_euc();
+        let s = similitude.get_similarity_matrix()?;
+        let c = self.to_null_coordinates(&(&s * self.null_basis()));
+        let w = c.weights[n];
+        if c.euclidean.column(n + 1).norm() > self.tolerances().geometric * s.norm() {
+            return Err(value("the versor does not map planes to planes, so it is not a Euclidean similarity"));
+        }
+        Ok(EuclideanMotion {
+            rotation: c.euclidean.columns(0, n) * w.signum(),
+            translation: c.euclidean.column(n) / w,
+            scaling_factor: 1.0 / w.abs(),
+        })
+    }
+    /// The columns `(e_1, …, e_n, e_o, e_∞)`.
+    pub(crate) fn null_basis(&self) -> Mat {
+        let n = self.n_euc();
+        let mut c = NullCoordinates { euclidean: Mat::zeros(n, n + 2), weights: Vector::zeros(n + 2), infinities: Vector::zeros(n + 2) };
+        c.euclidean.view_mut((0, 0), (n, n)).fill_with_identity();
+        c.weights[n] = 1.0;
+        c.infinities[n + 1] = 1.0;
+        self.from_null_coordinates(&c)
+    }
+
     // ================================================================ column writers
     fn write_ipns_sphere(&self, col: &mut [f64], center: &[f64], radius_squared: f64) {
         if self.witt() {
@@ -710,12 +740,17 @@ impl CGaGeometricSpace {
         m[(dim - 2, j + 1)] = -0.5 * distance;
         m[(dim - 1, j + 1)] = -0.5 * distance;
     }
+    /// Two concentric spheres of squared radius `scale·ρ²` and `ρ²` (applied first), with `ρ² = 1 + |c|²`.
+    ///
+    /// Every ρ gives the same versor. A small sphere far from the origin is nearly a null vector and loses digits, and this ρ keeps the
+    /// Euclidean size of the normals close to their metric size.
     fn write_dilation_pair(&self, m: &mut Mat, j: usize, center: &[f64], scale: f64) {
         let dim = self.dim();
         let mut c0 = vec![0.0; dim];
         let mut c1 = vec![0.0; dim];
-        self.write_ipns_sphere(&mut c0, center, scale);
-        self.write_ipns_sphere(&mut c1, center, 1.0);
+        let rho_sq = 1.0 + center.iter().map(|x| x * x).sum::<f64>();
+        self.write_ipns_sphere(&mut c0, center, scale * rho_sq);
+        self.write_ipns_sphere(&mut c1, center, rho_sq);
         set_col(m, j, &c0);
         set_col(m, j + 1, &c1);
     }
@@ -840,36 +875,7 @@ impl CGaGeometricSpace {
             return self.identity();
         }
         let mut normals = Mat::zeros(dim, 2);
-        if self.witt() {
-            self.write_dilation_pair(&mut normals, 0, center.unwrap_or(&[]), s);
-            return self.space().similitude(&normals, 1.0);
-        }
-        match center {
-            None => {
-                let e1 = -0.5;
-                normals[(n, 1)] = e1 - 0.5;
-                normals[(n + 1, 1)] = e1 + 0.5;
-                let e2 = -0.5 * s;
-                normals[(n, 0)] = e2 - 0.5;
-                normals[(n + 1, 0)] = e2 + 0.5;
-            }
-            Some(c) => {
-                let mut c_sq = 0.0;
-                for i in 0..n {
-                    c_sq += c[i] * c[i];
-                }
-                for i in 0..n {
-                    normals[(i, 0)] = c[i];
-                    normals[(i, 1)] = c[i];
-                }
-                let e1 = 0.5 * (c_sq - 1.0);
-                normals[(n, 1)] = e1 - 0.5;
-                normals[(n + 1, 1)] = e1 + 0.5;
-                let e2 = 0.5 * (c_sq - s);
-                normals[(n, 0)] = e2 - 0.5;
-                normals[(n + 1, 0)] = e2 + 0.5;
-            }
-        }
+        self.write_dilation_pair(&mut normals, 0, center.unwrap_or(&vec![0.0; n]), s);
         self.space().similitude(&normals, 1.0)
     }
     /// Embeds x ↦ s R x.

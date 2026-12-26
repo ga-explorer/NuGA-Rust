@@ -1,11 +1,12 @@
 //! `PGaGeometricSpace`: projective GA (dual / IPNS form) over a Galilean canonical space
 //! (port of `geometry/pga.py`). Points are grade-n blades, hyperplanes are vectors n + δ e0.
 use crate::error::{NugaError, Result};
-use crate::mat::{Mat, Vector};
+use crate::mat::{self, Mat, Vector};
 use crate::spaces::Space;
 use crate::tolerances::Tolerances;
 use crate::{Similitude, Subspace};
 
+use super::motions::EuclideanMotion;
 use super::vectors::{quaternion_rotation_matrix, DualQuaternion, PolarAngle, Quaternion};
 
 fn value(m: impl Into<String>) -> NugaError {
@@ -42,6 +43,27 @@ fn axis_frame_3d(a: &[f64], zero_tol: f64) -> Result<Option<([f64; 3], [f64; 3],
     u = [u[0] / un, u[1] / un, u[2] / un];
     let v = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
     Ok(Some((d, u, v)))
+}
+
+/// A hyperplane `n·x + δ = 0` with a unit normal, and the weight of its blade.
+#[derive(Debug, Clone)]
+pub struct PGaPlane {
+    pub normal: Vector,
+    pub origin_distance: f64,
+    pub weight: f64,
+}
+/// A line of the three-dimensional space with a unit direction, its moment `c × d` for any point c of the line, and the weight of its blade.
+#[derive(Debug, Clone)]
+pub struct PGaLine {
+    pub direction: Vector,
+    pub moment: Vector,
+    pub weight: f64,
+}
+/// The attitude of a flat, whose weight is the weight of the flat, and the point of the flat nearest to a probe.
+#[derive(Clone)]
+pub struct PGaFlat {
+    pub attitude: Subspace,
+    pub center: Vector,
 }
 
 #[derive(Clone)]
@@ -203,6 +225,108 @@ impl PGaGeometricSpace {
         self.flat(center, attitude, weight)?.hodge_dual(1.0)
     }
 
+    // ------------------------------------------------------------- decoders (dual PGA / IPNS)
+    /// The sign between the attitude of a flat and the normal blade that `flat` stores.
+    pub(crate) fn parity(attitude_dimension: usize) -> f64 {
+        if attitude_dimension % 2 == 0 { -1.0 } else { 1.0 }
+    }
+    /// Whether the element lies at infinity: `e_0 ∧ X = 0`, so the blade has no finite point.
+    pub fn is_ideal(&self, blade: &Subspace) -> bool {
+        let q = blade.basis_matrix();
+        let (dim, k) = (self.dim(), q.ncols());
+        if k == 0 {
+            return false;
+        }
+        // The blade contains e_0 if the Euclidean parts of its vectors are dependent.
+        let smallest = if k < dim { mat::singular_values(&q.rows(0, dim - 1).into_owned()).last().copied().unwrap_or(0.0) } else { 0.0 };
+        smallest <= self.tolerances().geometric
+    }
+    fn check_finite(&self, blade: &Subspace) -> Result<()> {
+        if self.is_ideal(blade) {
+            return Err(value("the element lies at infinity, so it has no position"));
+        }
+        Ok(())
+    }
+    /// The point of a flat nearest to a probe point, or to the origin.
+    pub fn decode_center(&self, flat: &Subspace, probe_point: Option<&[f64]>) -> Result<Vector> {
+        let n = self.dim() - 1;
+        let x = probe_point.map_or(Vector::zeros(n), Vector::from_column_slice);
+        self.check(x.as_slice(), "Point")?;
+        self.check_finite(flat)?;
+        if flat.subspace_dimensions() == 0 {
+            return Ok(x);
+        }
+        // The planes nⱼ·x + δⱼ = 0 of the flat are the columns of the basis.
+        let b = flat.basis_matrix();
+        let (a, d) = (b.rows(0, n).into_owned(), b.row(n).transpose());
+        let (q, r) = mat::qr(&a);
+        Ok(&x - q * mat::solve_vec(&r.transpose(), &(a.transpose() * &x + d))?)
+    }
+    /// The weighted Euclidean attitude of a flat, the inverse of `flat`.
+    pub fn decode_attitude(&self, flat: &Subspace) -> Result<Subspace> {
+        let n = self.dim() - 1;
+        let k = flat.subspace_dimensions();
+        if k == 0 {
+            return self.euclidean_space_base.scalar(flat.weight())?.ga_undual(Self::parity(n));
+        }
+        self.check_finite(flat)?;
+        let star = self.euclidean_space_base.subspace(&flat.basis_matrix().rows(0, n).into_owned(), flat.weight(), false)?;
+        star.ga_undual(Self::parity(n - k))
+    }
+    /// Attitude and centre of a finite flat.
+    pub fn decode_flat(&self, flat: &Subspace, probe_point: Option<&[f64]>) -> Result<PGaFlat> {
+        Ok(PGaFlat { attitude: self.decode_attitude(flat)?, center: self.decode_center(flat, probe_point)? })
+    }
+    fn check_grade(&self, blade: &Subspace, grade: usize, what: &str) -> Result<()> {
+        if blade.subspace_dimensions() != grade {
+            return Err(value(format!("{what} is a blade of grade {grade}.")));
+        }
+        Ok(())
+    }
+    /// The position of a finite point.
+    pub fn decode_point(&self, blade: &Subspace) -> Result<Vector> {
+        self.check_grade(blade, self.dim() - 1, "A point")?;
+        self.decode_center(blade, None)
+    }
+    /// The weighted direction of an ideal point, the inverse of `direction`.
+    pub fn decode_direction(&self, blade: &Subspace) -> Result<Vector> {
+        self.check_grade(blade, self.dim() - 1, "An ideal point")?;
+        if !self.is_ideal(blade) {
+            return Err(value("the point is finite, so it is not a direction"));
+        }
+        Ok(blade.hodge_undual(1.0)?.to_vector()?.rows(0, self.dim() - 1).into_owned())
+    }
+    /// Unit normal, distance and weight of a finite hyperplane, for `weight · (n + δ e_0)`.
+    pub fn decode_hyper_plane(&self, blade: &Subspace) -> Result<PGaPlane> {
+        self.check_grade(blade, 1, "A hyperplane")?;
+        self.check_finite(blade)?;
+        let v = blade.to_vector()?;
+        let n = self.dim() - 1;
+        let normal = v.rows(0, n).into_owned();
+        let size = normal.norm();
+        Ok(PGaPlane { normal: normal / size, origin_distance: v[n] / size, weight: size })
+    }
+    /// Direction, moment and weight of a finite line, the inverse of `line` and `line_from_plucker`.
+    pub fn decode_line_3d(&self, blade: &Subspace) -> Result<PGaLine> {
+        if self.dim() != 4 {
+            return Err(runtime("Line decoding is only valid in 3D Euclidean spaces (4D PGA)."));
+        }
+        self.check_grade(blade, 2, "A line")?;
+        let direction = self.decode_attitude(blade)?.to_vector()?;
+        let size = direction.norm();
+        let d = direction / size;
+        Ok(PGaLine { moment: self.decode_center(blade, None)?.cross(&d), direction: d, weight: size })
+    }
+    /// Rotation matrix and translation of a versor. The matrix has determinant -1 for an odd versor.
+    pub fn decode_motion(&self, motor: &Similitude) -> Result<EuclideanMotion> {
+        let n = self.dim() - 1;
+        let s = motor.get_similarity_matrix()?;
+        let r = s.view((0, 0), (n, n)).into_owned();
+        // The versor maps the plane n + δ e_0 to R n + (δ - R n·t) e_0.
+        let t = -(&r * s.view((n, 0), (1, n)).transpose());
+        Ok(EuclideanMotion { rotation: r, translation: Vector::from_column_slice(t.as_slice()), scaling_factor: 1.0 })
+    }
+
     // ------------------------------------------------------------- versors
     fn sim(&self, normals: &Mat) -> Result<Similitude> {
         Similitude::new(self.g(), normals, 1.0)
@@ -210,8 +334,17 @@ impl PGaGeometricSpace {
     fn identity(&self) -> Result<Similitude> {
         self.g().similitude(&Mat::zeros(self.dim(), 0), 1.0)
     }
+    /// The reflection in a finite flat: in a plane, about a line, or in a point.
     pub fn reflection(&self, pga_flat: &Subspace) -> Result<Similitude> {
-        self.sim(pga_flat.basis_matrix())
+        if pga_flat.subspace_dimensions() == 0 {
+            return self.identity();
+        }
+        self.check_finite(pga_flat)?;
+        // The reflections in the planes of the flat commute only if their Euclidean normals are orthogonal. The columns of the basis are
+        // orthogonal together with their e_0 entries, which is a different condition.
+        let q = pga_flat.basis_matrix();
+        let (_, r) = mat::qr(&q.rows(0, self.dim() - 1).into_owned());
+        self.sim(&mat::solve(&r.transpose(), &q.transpose())?.transpose())
     }
     /// Motor exp(B) of a PGA 2-blade, read as bivector coefficients C (generator L = C M).
     pub fn motor_from_bivector(&self, pga_bivector: &Subspace) -> Result<Similitude> {

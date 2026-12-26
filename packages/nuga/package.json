@@ -1,6 +1,6 @@
 {
   "name": "@nuga/core",
-  "version": "0.6.2",
+  "version": "0.11.0",
   "description": "Numerical geometric algebra in the browser: TypeScript API over the Rust/WebAssembly port of NuGApy",
   "type": "module",
   "main": "dist/index.js",

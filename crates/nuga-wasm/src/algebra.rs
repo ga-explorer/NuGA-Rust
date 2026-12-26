@@ -194,6 +194,9 @@ unary! {
 
 #[wasm_bindgen]
 impl WMultivector {
+    pub fn copy(&self) -> WMultivector {
+        WMultivector { inner: self.inner.clone() }
+    }
     #[wasm_bindgen(js_name = fromCoefficients)]
     pub fn from_coefficients(p: usize, q: usize, r: usize, coefficients: &[f64]) -> JsResult<WMultivector> {
         WAlgebra::from_signature(p, q, r)?.multivector(coefficients)

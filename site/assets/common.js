@@ -45,6 +45,9 @@ export function show(v, depth = 0) {
   if (v instanceof N.Similitude) return `Similitude(${v.count} reflection${v.count === 1 ? "" : "s"}, scale ${num(v.scalingFactor)})\n${v.similarityMatrix().toString()}`;
   if (v instanceof N.CgaComponents) return `${v.kind}: center ${show(v.center, 1)}, squared radius ${num(v.squaredRadius)}, attitude ${v.attitude().toString()}`;
   if (v instanceof N.Multivector) return v.toString();
+  if (v instanceof N.ScalarJet) return `ScalarJet(${num(v.value)}; ${Array.from(v.rates, num).join(", ")})`;
+  if (v instanceof N.MultivectorJet) return v.value.toString();
+  if (v instanceof N.Covariance) return `Covariance\n${v.matrix.toString()}`;
   if (v instanceof N.Quaternion) return `Quaternion(${Array.from(v.toArray(), num).join(", ")})`;
   if (v instanceof N.DualQuaternion) return `DualQuaternion(${Array.from(v.toArray(), num).join(", ")})`;
   if (v instanceof N.Space) return `Space(${v.family}, n=${v.dimensions}, signature ${JSON.stringify(v.signature)})`;
@@ -63,7 +66,10 @@ export function show(v, depth = 0) {
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
 const NAMES = ["Space", "Subspace", "Bivector", "Similitude", "Matrix", "Cga", "Pga", "GeometricAlgebra", "Multivector", "Versor", "Outermorphism", "VectorFrame",
   "ConformalSpace", "BasisSpecs", "Quaternion", "DualQuaternion", "MapSequence", "interpolateOrthonormalFrames", "Signals", "SymmetryGroup",
-  "Symmetry", "HarmonicSpectrum", "RotatingFrameOperator", "AffineSubspace", "WittConverter", "takeWarnings", "version"];
+  "Symmetry", "HarmonicSpectrum", "RotatingFrameOperator", "ScalarJet", "jets", "MultivectorJet", "Calculus", "SpaceCalculus", "GeometryCalculus",
+  "ManifoldPoint", "ModeDecomposition", "StateSpaceModel", "StabilityMargin", "ObjectFit", "TransformationFit", "Covariance", "NoiseEstimate", "fitNoise", "LinearKalmanFilter",
+  "SymmetricKalmanFilter", "UpdateGeometry", "FilterStep", "SteadyResponse", "RotatingFrameFilter", "Filtering", "States", "Gaussian", "KalmanFilter",
+  "PolyphaseTracker", "uncertainEllipse", "MotorStates", "MotorFilter", "InertialFilter", "SubspaceMotionFilter", "RoundFilter", "AffineSubspace", "WittConverter", "takeWarnings", "version"];
 
 export async function runPlayground(el) {
   const code = el.querySelector("textarea").value;

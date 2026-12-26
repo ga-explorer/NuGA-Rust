@@ -24,6 +24,9 @@ pub mod geometry;
 pub mod linalg;
 pub mod signals;
 pub mod symmetry;
+pub mod calculus;
+pub mod estimation;
+pub mod filtering;
 
 pub use bivectors::Bivector;
 pub use similitudes::Similitude;

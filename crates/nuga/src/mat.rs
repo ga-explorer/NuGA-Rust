@@ -288,6 +288,31 @@ pub fn complete_orthonormal(frame: &Mat) -> Mat {
     column_stack(&basis, n)
 }
 
+/// An orthonormal basis of the complement of the span of orthonormal columns: the last columns of the product of the Householder reflections that take the first columns to the axes. All ports of the library use this basis, so
+/// the coordinates of a change have the same meaning in them.
+pub(crate) fn householder_complement(q: &Mat) -> Mat {
+    let (n, k) = q.shape();
+    let mut a = q.clone();
+    let mut across = Mat::from_fn(n, n - k, |i, j| (i == j + k) as u8 as f64);
+    let mut axes = vec![];
+    for j in 0..k {
+        let mut v = a.column(j).into_owned();
+        v.rows_mut(0, j).fill(0.0);
+        if v.rows(j + 1, n - j - 1).amax() == 0.0 {
+            continue;
+        }
+        let size = v.norm();
+        v[j] += size.copysign(v[j]);
+        v /= v.norm();
+        a = &a - &v * (v.transpose() * &a) * 2.0;
+        axes.push(v);
+    }
+    for v in axes.iter().rev() {
+        across = &across - v * (v.transpose() * &across) * 2.0;
+    }
+    across
+}
+
 /// Full SVD (`np.linalg.svd(a)`): u is m x m, vt is n x n.
 pub fn svd_full(a: &Mat) -> Svd {
     let (m, n) = a.shape();
@@ -295,6 +320,31 @@ pub fn svd_full(a: &Mat) -> Svd {
     let u = if thin.u.ncols() < m { complete_orthonormal(&thin.u) } else { thin.u };
     let vt = if thin.vt.nrows() < n { complete_orthonormal(&thin.vt.transpose()).transpose() } else { thin.vt };
     Svd { u, s: thin.s, vt }
+}
+
+/// Full SVD of a matrix of any shape with the accuracy of [`svd_accurate`]: u is m x m, vt is n x n.
+pub fn svd_full_accurate(a: &Mat) -> Svd {
+    if a.nrows() < a.ncols() {
+        let t = svd_full_accurate(&a.transpose());
+        return Svd { u: t.vt.transpose(), s: t.s, vt: t.u.transpose() };
+    }
+    let mut thin = svd_accurate(a);
+    // The columns of u for negligible singular values are rounding errors, and not orthogonal to the others.
+    let negligible = f64::EPSILON * thin.s.iter().map(|s| s * s).sum::<f64>().sqrt();
+    let kept = thin.s.iter().filter(|s| **s > negligible).count();
+    let u = thin.u.columns(0, kept).into_owned();
+    thin.u = hstack(&[&u, &householder_complement(&u)], u.nrows());
+    thin
+}
+/// The pseudo-inverse from [`svd_full_accurate`]. Singular values below `rcond` times the largest one count as zero.
+pub fn pinv_accurate(a: &Mat, rcond: f64) -> Mat {
+    let d = svd_full_accurate(a);
+    let largest = d.s.first().copied().unwrap_or(0.0);
+    let mut out = Mat::zeros(a.ncols(), a.nrows());
+    for (j, s) in d.s.iter().enumerate().filter(|(_, s)| **s > rcond * largest) {
+        out += d.vt.row(j).transpose() * d.u.column(j).transpose() / *s;
+    }
+    out
 }
 
 pub fn singular_values(a: &Mat) -> Vec<f64> {

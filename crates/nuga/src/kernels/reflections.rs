@@ -205,7 +205,7 @@ fn eliminate(mut a: Mat, eta: &[f64], tolerance: f64, min_quality: f64) -> Optio
         if largest_size.sqrt() <= tolerance {
             return Some(normals);
         }
-        if !(q.abs() >= min_quality * size) {
+        if q == 0.0 || !(q.abs() >= min_quality * size) {
             // What is left may be a translation x + z ⟨w, x⟩, which is a product of two reflections.
             if radical.len() == 1 && largest_regular_size <= tolerance * tolerance {
                 let z = radical[0];

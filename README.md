@@ -10,15 +10,17 @@ This folder is a port of the NuGApy Python library (numerical geometric algebra)
 | User-guide website | `site` | Live examples, demos, equivalence check and benchmarks, all running locally |
 | Update pipeline | `port.sh` | Bring the port in line with your Python code after you change it |
 
-Everything computes the same numbers as NuGApy 0.6.2: 2,456 fixtures generated from the Python library pass in
+Everything computes the same numbers as NuGApy 0.11.0: 2,456 fixtures generated from the Python library pass in
 Rust and in WebAssembly (median relative error 2.9e-16, largest 2.8e-8). Another file of reference values, computed
 by the C# library NuGA.NET, passes in Rust too.
 
-**New in 0.6.2.** A similitude that is built from an isometry matrix has the smallest possible number of reflections, at most
-the dimension n. Before, it could have up to 2n in indefinite and degenerate metrics. The only exception is a translation
-along a null direction in the signature (1, 1, 1), which needs four. Rounding errors can also add reflections for
-translations of a length near 1e6. The kernel is `crates/nuga/src/kernels/reflections.rs`, and
-`crates/nuga/tests/reflection_count.rs` checks it.
+**New in 0.11.0.** Robust updates give wrong measurements a small weight, and `NoiseEstimate` finds noise covariances that are not known.
+See *New in 0.11.0* below. Two errors of the filters are fixed there too.
+
+**New in 0.10.1.** The crate now has everything of NuGApy 0.10.1 and NuGA.NET 0.10.1: geometric calculus, fits, Kalman filters
+and the filters for systems with a symmetry. The table under *New in 0.10.1* below lists the modules. 189 more reference cases
+from NuGApy check them in Rust. One result changes: `reflection` of a PGA flat now gives the reflection in the flat itself.
+Before, it used the metric dual, which is a different flat for points and lines.
 
 ## You do not need to know Rust
 
@@ -250,6 +252,49 @@ const spec = Signals.planarSpectraDft(x, 4, dt);                // canonical TOP
 In TypeScript the geometry is exposed as `Cga`, `CgaComponents`, `Pga`, `AffineSubspace` and `WittConverter`;
 `cga.mapPoints(versor, points)` applies a conformal map to a packed batch of Euclidean points.
 
+### New in 0.11.0
+
+| Rust | TypeScript | What it is |
+|---|---|---|
+| `RobustLoss::huber`, `huber_at`, `student_t` | `{ kind: "huber" }`, `{ kind: "student", degreesOfFreedom: 4 }` | Wrong measurements get a small weight. Give a loss to a filter, or to one update in place of the gate probability |
+| `NoiseEstimate`, `NoiseStructure` | `NoiseEstimate` | Takes the place of a noise covariance. The filter improves it with each measurement |
+| `fit_noise` | `fitNoise` | The noise with the largest likelihood for recorded data |
+
+```ts
+const sensors = new NoiseEstimate(2, 1, { structure: "diagonal" });    // two variances, first guess 1
+const loss = { kind: "student", groupSize: 1 } as const;               // each sensor has its own weight
+const f = new LinearKalmanFilter([0], Covariance.unknown(1));
+for (const z of samples) f.update(z, [[1], [1]], sensors, loss);
+sensors.matrix; sensors.varianceDeviations;
+```
+
+- Student's t distribution is better if many measurements are wrong. Huber's loss has only one best state for a linear model.
+- A first guess of the noise that is much too small needs many measurements to grow. Start with a value that is too large.
+- **Fixed:** with a completely unknown start, a direction that no sensor had shown yet could get a wrong covariance.
+- **Fixed:** if the noise of a step depends on the state, `KalmanFilter::smooth` stopped slightly beside the most probable path.
+
+### New in 0.10.1
+
+| Rust | TypeScript | What it is |
+|---|---|---|
+| `nuga::calculus` | `ScalarJet`, `jets`, `MultivectorJet`, `Calculus`, `ManifoldPoint`, `SpaceCalculus`, `VectorTangent`, `BivectorTangent`, `SubspaceTangent`, `SimilitudeTangent` | Derivatives of functions of multivectors, vectors, bivectors, blades and similitudes; geodesics; curved surfaces |
+| `nuga::geometry::calculus` | `GeometryCalculus` | Points, planes, spheres and motions of PGA and CGA with their rates |
+| `nuga::estimation` | `ObjectFit`, `TransformationFit` | Fits of flats, circles, spheres, motions, similarities and conformal maps |
+| `nuga::filtering` | `LinearKalmanFilter`, `Covariance`, `FilterStep`, `SteadyResponse`, `KalmanFilter`, `Gaussian`, `States`, `MotorFilter`, `InertialFilter`, `RoundFilter`, `SubspaceMotionFilter`, `PolyphaseTracker`, `SymmetricKalmanFilter`, `RotatingFrameFilter`, `UpdateGeometry`, `Filtering` | Square-root Kalman filters for vectors, versors, subspaces and poses, with smoothers, steady states and consistency tests; polyphase signals; systems with a symmetry |
+| `nuga::symmetry` | `ModeDecomposition`, `StateSpaceModel`, `StabilityMargin` | The modes of any group, causal passivity and safe perturbations |
+
+```rust
+use nuga::filtering::{Covariance, LinearKalmanFilter};
+```
+```ts
+const f = new LinearKalmanFilter([0, 1], 1, { history: true });       // position and velocity
+f.predict([[1, 1], [0, 1]], 0.01);                                    // F and the noise of the step
+f.update([1.2], [[1, 0]], 0.1);                                       // z, H and its noise
+f.mean; f.covariance.matrix; f.smooth();
+```
+
+In a function that is differentiated, numbers can be `ScalarJet` objects, so write `jets.add(a, b)` or `a.add(b)` in TypeScript.
+
 ### New in 0.6
 
 These modules came with NuGApy 0.6, which has the features of NuGA.NET as of December 2026.
@@ -278,9 +323,9 @@ crates/nuga/src        Rust library (mirrors the Python package layout)
 crates/nuga/tests      Rust tests, including the Python-equivalence and C# reference tests
 crates/nuga-wasm       wasm-bindgen layer (JS names in camelCase)
 packages/nuga          TypeScript wrapper, built JS in dist/, WebAssembly in wasm/
-fixtures/              equivalence.json and signals.json (from Python), reference-values.json (from NuGA.NET) and the
-                       latest Rust report
+fixtures/              equivalence.json, signals.json and one file for each new module (from Python), reference-values.json
+                       (from NuGA.NET) and the latest Rust report
 bench/                 benchmark spec and recorded results
 site/                  user-guide website (static files)
-tools/                 setup, fixtures, benchmarks, status, site build
+tools/                 setup, fixtures, benchmarks, status, site build; tools/reference/ makes the fixtures of the new modules
 ```

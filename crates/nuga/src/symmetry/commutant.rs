@@ -146,9 +146,17 @@ pub fn quarter_turn_decomposition(n: usize) -> Vec<IsotypicComponent> {
 pub fn cyclic_with_quarter_turn_decomposition(n: usize) -> Vec<IsotypicComponent> {
     (0..n).map(|k| IsotypicComponent::new(format!("sequence {k}"), Complex, 2, 1)).collect()
 }
-/// ℤₙ × U(1)_J × ⟨K⟩: n inequivalent real-type blocks.
+/// ℤₙ × U(1)_J × ⟨K⟩: the operators are the real circulant matrices.
+///
+/// The conjugation maps the sequence k to n − k, so these two are one piece of complex type. The zero sequence and, for even n, the alternating
+/// sequence are of real type.
 pub fn cyclic_with_quarter_turn_and_conjugation_decomposition(n: usize) -> Vec<IsotypicComponent> {
-    (0..n).map(|k| IsotypicComponent::new(format!("sequence block {k}"), Real, 2, 1)).collect()
+    let mut parts = vec![IsotypicComponent::new("zero sequence", Real, 2, 1)];
+    if n % 2 == 0 {
+        parts.push(IsotypicComponent::new("alternating sequence", Real, 2, 1));
+    }
+    parts.extend((1..=(n - 1) / 2).map(|k| IsotypicComponent::new(format!("sequence pair ({k}, {})", n - k), Complex, 4, 1)));
+    parts
 }
 /// SO(N) on ℝᴺ: one irreducible, of complex type only for N = 2.
 pub fn special_orthogonal_decomposition(n: usize) -> Vec<IsotypicComponent> {

@@ -37,7 +37,7 @@ fn sim(s: nuga::Result<nuga::Similitude>) -> JsResult<WSimilitude> {
 /// Conformal geometric algebra over R^n (canonical or Witt basis layout).
 #[wasm_bindgen]
 pub struct WCga {
-    inner: CGaGeometricSpace,
+    pub(crate) inner: CGaGeometricSpace,
 }
 
 #[wasm_bindgen]
@@ -277,7 +277,7 @@ impl WCgaComponents {
 /// Projective geometric algebra over R^n (Galilean space of dimension n + 1).
 #[wasm_bindgen]
 pub struct WPga {
-    inner: PGaGeometricSpace,
+    pub(crate) inner: PGaGeometricSpace,
 }
 
 #[wasm_bindgen]
