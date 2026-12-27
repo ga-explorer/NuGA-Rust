@@ -537,6 +537,58 @@ export class WManifoldPoint {
 }
 
 /**
+ * The options of a fit of maps.
+ */
+export class WMapFitOptions {
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * The linear map between two spaces that fits some vectors.
+     */
+    fitLinear(input: WSpace, output: WSpace, source: Float64Array | number[], target: Float64Array | number[], weights?: Float64Array | number[] | null): WMapFitResult;
+    /**
+     * An affine map, a homography or a camera from points and from lines with two points each.
+     */
+    fitProjective(input: WPga, output: WPga, is_affine: boolean, source: Float64Array | number[], target: Float64Array | number[], starts: Float64Array | number[], ends: Float64Array | number[], target_starts: Float64Array | number[], target_ends: Float64Array | number[], weights?: Float64Array | number[] | null, line_weights?: Float64Array | number[] | null): WMapFitResult;
+    /**
+     * The loss is `[1, threshold]` for Huber's loss, where 0 is the default, or `[2, degrees of freedom]` for Student's t distribution.
+     */
+    constructor(loss: Float64Array | number[] | null | undefined, standard_deviation: number | null | undefined, start_count: number, max_iterations: number, tolerance: number);
+}
+
+/**
+ * A fitted map with its uncertainty.
+ */
+export class WMapFitResult {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    covariance(): Float64Array;
+    lineResiduals(): Float64Array;
+    linearMap(): WSpaceOutermorphism | undefined;
+    pointCovariance(point: Float64Array | number[]): Float64Array;
+    projectiveMap(): WProjectiveMap | undefined;
+    residuals(): Float64Array;
+    weights(): Float64Array;
+    readonly error: number;
+    readonly isConverged: boolean;
+    readonly iterations: number;
+    readonly standardDeviation: number;
+}
+
+/**
+ * The parts of a map.
+ */
+export class WMapPolarDecomposition {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    isometry(): WSpaceOutermorphism;
+    outputStretch(): WSpaceOutermorphism;
+    stretch(): WSpaceOutermorphism;
+}
+
+/**
  * An ordered product of plane rotations and directional scalings of ℝⁿ; the first map is applied first.
  */
 export class WMapSequence {
@@ -624,6 +676,14 @@ export class WMotorFilter {
     sample(seed: number, count: number): WSimilitude[];
     smooth(): WMotorEstimate[];
     tell(report: WFitReport): void;
+    /**
+     * Known lines, and two points of the image of each line in a camera.
+     */
+    updateCameraLines(camera: WProjectiveMap, points: Float64Array | number[], directions: Float64Array | number[], starts: Float64Array | number[], ends: Float64Array | number[], noise: WNoise, seen_from: string): WUpdateResult;
+    /**
+     * Known points and their images in a camera.
+     */
+    updateCameraPoints(camera: WProjectiveMap, points: Float64Array | number[], measured: Float64Array | number[], noise: WNoise, seen_from: string): WUpdateResult;
     updateDirections(directions: Float64Array | number[], measured: Float64Array | number[], noise: WNoise, seen_from: string): WUpdateResult;
     /**
      * A measurement given by a function of the versor with its rates, which returns numbers.
@@ -892,6 +952,32 @@ export class WObjectFit {
 }
 
 /**
+ * The generator of a linear flow.
+ */
+export class WOuterDerivation {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    add(other: WOuterDerivation): WOuterDerivation;
+    commutator(other: WOuterDerivation): WOuterDerivation;
+    compoundMatrix(grade: number): Float64Array;
+    exp(time: number): WSpaceOutermorphism;
+    static fromBivector(bivector: WBivector): WOuterDerivation;
+    static fromMatrix(space: WSpace, matrix: Float64Array | number[]): WOuterDerivation;
+    generatesIsometries(): boolean;
+    mapBivector(x: WBivector): WBivector;
+    mapMultivector(x: WMultivector): WMultivector;
+    matrix(): Float64Array;
+    rateOf(x: WSubspace): WSubspaceTangent;
+    skewBivector(): WBivector;
+    space(): WSpace;
+    symmetricPart(): WOuterDerivation;
+    times(factor: number): WOuterDerivation;
+    toOutermorphism(): WSpaceOutermorphism;
+    trace(): number;
+}
+
+/**
  * The extension of a linear map of vectors to the whole algebra.
  */
 export class WOutermorphism {
@@ -904,6 +990,22 @@ export class WOutermorphism {
     determinant(n?: number | null): number;
     toMatrix(n?: number | null): Float64Array;
     transpose(): WOutermorphism;
+}
+
+/**
+ * The principal directions and stretches of a map.
+ */
+export class WOutermorphismSvd {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    inputSubspace(grade: number): WSubspace;
+    inputVectors(): Float64Array;
+    largestGain(grade: number): number;
+    outputSubspace(grade: number): WSubspace;
+    outputVectors(): Float64Array;
+    singularValues(): Float64Array;
+    readonly rank: number;
 }
 
 /**
@@ -1074,6 +1176,43 @@ export class WPrediction {
     free(): void;
     [Symbol.dispose](): void;
     constructor(state: WState, matrix: Float64Array | number[], noise: WNoise);
+}
+
+/**
+ * An affine map, a homography or a camera.
+ */
+export class WProjectiveMap {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    static affine(space: WPga, linear: Float64Array | number[] | null | undefined, translation: Float64Array | number[] | null | undefined, output: WPga): WProjectiveMap;
+    /**
+     * The calibration, the rotation and the translation, one after the other.
+     */
+    cameraParameters(): Float64Array;
+    static camera(space: WPga, calibration: Float64Array | number[], rotation?: Float64Array | number[] | null, translation?: Float64Array | number[] | null): WProjectiveMap;
+    center(): Float64Array;
+    compose(first: WProjectiveMap): WProjectiveMap;
+    depths(points: Float64Array | number[]): Float64Array;
+    static homography(space: WPga, matrix: Float64Array | number[], output: WPga): WProjectiveMap;
+    inputSpace(): WPga;
+    interpolate(other: WProjectiveMap, t: number): WProjectiveMap;
+    inverse(): WProjectiveMap;
+    linearPart(): WSpaceOutermorphism;
+    mapDualFlat(flat: WSubspace): WSubspace;
+    mapFlatTangent(flat: WSubspaceTangent): WSubspaceTangent;
+    mapFlat(flat: WSubspace): WSubspace;
+    mapPoints(points: Float64Array | number[]): Float64Array;
+    matrix(): Float64Array;
+    static ofMotor(space: WPga, motor: WSimilitude): WProjectiveMap;
+    outermorphism(): WSpaceOutermorphism;
+    outputSpace(): WPga;
+    pullBackDualFlat(flat: WSubspace): WSubspace;
+    pullBackFlat(flat: WSubspace): WSubspace;
+    tryToMotor(): WSimilitude | undefined;
+    readonly cols: number;
+    readonly isAffine: boolean;
+    readonly rows: number;
 }
 
 /**
@@ -1320,6 +1459,117 @@ export class WSpace {
     static witt(p: number, q: number): WSpace;
     readonly dimensions: number;
     readonly family: string;
+}
+
+/**
+ * A linear map between two spaces that also maps blades, bivectors and multivectors.
+ */
+export class WSpaceOutermorphism {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    adjoint(): WSpaceOutermorphism;
+    adjugate(): WSpaceOutermorphism;
+    static changeOfCoordinates(input: WSpace, output: WSpace): WSpaceOutermorphism;
+    characteristicCoefficients(): Float64Array;
+    /**
+     * The reduced Clarke transform of n channels to the planes of some pairs, or of all pairs.
+     */
+    static clarkePlanes(n: number, pairs: Uint32Array | number[]): WSpaceOutermorphism;
+    /**
+     * The names of the properties, separated by spaces.
+     */
+    classify(): string;
+    compose(first: WSpaceOutermorphism): WSpaceOutermorphism;
+    compoundMatrix(grade: number): Float64Array;
+    conditionNumber(): number;
+    static coordinateEmbedding(input: WSpace, output: WSpace, indices: Uint32Array | number[]): WSpaceOutermorphism;
+    static coordinateSelection(input: WSpace, output: WSpace, indices: Uint32Array | number[]): WSpaceOutermorphism;
+    determinant(): number;
+    static directSum(first: WSpaceOutermorphism, second: WSpaceOutermorphism, input?: WSpace | null, output?: WSpace | null): WSpaceOutermorphism;
+    fractionalPower(exponent: number): WSpaceOutermorphism;
+    static fromBivector(bivector: WBivector): WSpaceOutermorphism;
+    /**
+     * The frames have k packed vectors each.
+     */
+    static fromFrames(input: WSpace, output: WSpace, input_frame: Float64Array | number[], output_frame: Float64Array | number[]): WSpaceOutermorphism;
+    static fromMatrix(input: WSpace, output: WSpace, matrix: Float64Array | number[]): WSpaceOutermorphism;
+    static fromSimilitude(similitude: WSimilitude): WSpaceOutermorphism;
+    image(): WSubspace;
+    inputSpace(): WSpace;
+    interpolate(other: WSpaceOutermorphism, t: number): WSpaceOutermorphism;
+    /**
+     * `[re, im, subspace, …]`
+     */
+    invariantEigenspaces(): Array<any>;
+    inverseAdjoint(): WSpaceOutermorphism;
+    inverseTranspose(): WSpaceOutermorphism;
+    inverse(): WSpaceOutermorphism;
+    isAutomorphism(): boolean;
+    isIdentity(): boolean;
+    isInjective(): boolean;
+    isInvertible(): boolean;
+    isInvolution(): boolean;
+    isIsometry(): boolean;
+    isNormal(): boolean;
+    isOperator(): boolean;
+    isOrientationPreserving(): boolean;
+    isOrthogonalProjection(): boolean;
+    isProjection(): boolean;
+    isRotation(): boolean;
+    isScaling(): boolean;
+    isSelfAdjoint(): boolean;
+    isSimilarity(): boolean;
+    isSimilitude(): boolean;
+    isSkewAdjoint(): boolean;
+    isSurjective(): boolean;
+    isZero(): boolean;
+    kernel(): WSubspace;
+    log(): WOuterDerivation;
+    lowRankApproximation(rank: number): WSpaceOutermorphism;
+    mapBivectorTangent(x: WBivectorTangent): WBivectorTangent;
+    mapBivector(x: WBivector): WBivector;
+    mapDualSubspace(x: WSubspace): WSubspace;
+    mapHyperplaneNormal(normal: Float64Array | number[]): Float64Array;
+    mapMultivector(x: WMultivector): WMultivector;
+    mapSubspaceTangent(x: WSubspaceTangent): WSubspaceTangent;
+    mapSubspace(x: WSubspace): WSubspace;
+    mapVectorTangent(x: WVectorTangent): WVectorTangent;
+    mapVectors(points: Float64Array | number[]): Float64Array;
+    matrix(): Float64Array;
+    nearestSimilitude(): WSimilitude;
+    norm(): number;
+    /**
+     * The reflection in a hyperplane, or the projection on it.
+     */
+    static ofHyperplane(space: WSpace, normal: Float64Array | number[], is_reflection: boolean): WSpaceOutermorphism;
+    /**
+     * The projection (1), rejection (2) or reflection (3) of a subspace.
+     */
+    static ofSubspace(subspace: WSubspace, kind: number): WSpaceOutermorphism;
+    outputSpace(): WSpace;
+    polar(): WMapPolarDecomposition;
+    power(exponent: number): WSpaceOutermorphism;
+    pseudoinverse(rank?: number | null): WSpaceOutermorphism;
+    pullBack(x: WSubspace): WSubspace;
+    restrictInput(subspace: WSubspace): WSpaceOutermorphism;
+    restrictOutput(subspace: WSubspace): WSpaceOutermorphism;
+    static scaling(input: WSpace, output: WSpace, factor: number): WSpaceOutermorphism;
+    signAndLogDeterminant(): Float64Array;
+    similarityFactor(): number | undefined;
+    skewBivector(): WBivector;
+    skewPart(): WSpaceOutermorphism;
+    static subspaceEmbedding(subspace: WSubspace): WSpaceOutermorphism;
+    svd(): WOutermorphismSvd;
+    symmetricPart(): WSpaceOutermorphism;
+    toSimilitude(): WSimilitude;
+    trace(): number;
+    transpose(): WSpaceOutermorphism;
+    volumeFactorOf(subspace: WSubspace): number;
+    volumeFactor(): number;
+    readonly cols: number;
+    readonly rank: number;
+    readonly rows: number;
 }
 
 /**
@@ -2216,6 +2466,9 @@ export interface InitOutput {
     readonly __wbg_wkalmanfilter_free: (a: number, b: number) => void;
     readonly __wbg_wlinearkalmanfilter_free: (a: number, b: number) => void;
     readonly __wbg_wmanifoldpoint_free: (a: number, b: number) => void;
+    readonly __wbg_wmapfitoptions_free: (a: number, b: number) => void;
+    readonly __wbg_wmapfitresult_free: (a: number, b: number) => void;
+    readonly __wbg_wmappolardecomposition_free: (a: number, b: number) => void;
     readonly __wbg_wmapsequence_free: (a: number, b: number) => void;
     readonly __wbg_wmodedecomposition_free: (a: number, b: number) => void;
     readonly __wbg_wmotorestimate_free: (a: number, b: number) => void;
@@ -2226,7 +2479,9 @@ export interface InitOutput {
     readonly __wbg_wnoise_free: (a: number, b: number) => void;
     readonly __wbg_wnoiseestimate_free: (a: number, b: number) => void;
     readonly __wbg_wobjectfit_free: (a: number, b: number) => void;
+    readonly __wbg_wouterderivation_free: (a: number, b: number) => void;
     readonly __wbg_woutermorphism_free: (a: number, b: number) => void;
+    readonly __wbg_woutermorphismsvd_free: (a: number, b: number) => void;
     readonly __wbg_wpga_free: (a: number, b: number) => void;
     readonly __wbg_wplanes_free: (a: number, b: number) => void;
     readonly __wbg_wpolardecomposition_free: (a: number, b: number) => void;
@@ -2235,6 +2490,7 @@ export interface InitOutput {
     readonly __wbg_wpolyphasetracker_free: (a: number, b: number) => void;
     readonly __wbg_wposesymmetry_free: (a: number, b: number) => void;
     readonly __wbg_wprediction_free: (a: number, b: number) => void;
+    readonly __wbg_wprojectivemap_free: (a: number, b: number) => void;
     readonly __wbg_wrotatingframefilter_free: (a: number, b: number) => void;
     readonly __wbg_wrotatingframeoperator_free: (a: number, b: number) => void;
     readonly __wbg_wroundfilter_free: (a: number, b: number) => void;
@@ -2242,6 +2498,7 @@ export interface InitOutput {
     readonly __wbg_wsimilitude_free: (a: number, b: number) => void;
     readonly __wbg_wsimilitudetangent_free: (a: number, b: number) => void;
     readonly __wbg_wspace_free: (a: number, b: number) => void;
+    readonly __wbg_wspaceoutermorphism_free: (a: number, b: number) => void;
     readonly __wbg_wstabilitymargin_free: (a: number, b: number) => void;
     readonly __wbg_wstate_free: (a: number, b: number) => void;
     readonly __wbg_wstates_free: (a: number, b: number) => void;
@@ -2602,6 +2859,23 @@ export interface InitOutput {
     readonly wmanifoldpoint_shapeOperator: (a: number, b: number) => [number, number, number];
     readonly wmanifoldpoint_tangentBlade: (a: number) => number;
     readonly wmanifoldpoint_vectorDerivative: (a: number, b: any, c: number, d: number, e: number) => [number, number, number];
+    readonly wmapfitoptions_fitLinear: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
+    readonly wmapfitoptions_fitProjective: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number, q: number, r: number, s: number, t: number) => [number, number, number];
+    readonly wmapfitoptions_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+    readonly wmapfitresult_covariance: (a: number) => [number, number];
+    readonly wmapfitresult_error: (a: number) => number;
+    readonly wmapfitresult_isConverged: (a: number) => number;
+    readonly wmapfitresult_iterations: (a: number) => number;
+    readonly wmapfitresult_lineResiduals: (a: number) => [number, number];
+    readonly wmapfitresult_linearMap: (a: number) => number;
+    readonly wmapfitresult_pointCovariance: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly wmapfitresult_projectiveMap: (a: number) => number;
+    readonly wmapfitresult_residuals: (a: number) => [number, number];
+    readonly wmapfitresult_standardDeviation: (a: number) => number;
+    readonly wmapfitresult_weights: (a: number) => [number, number];
+    readonly wmappolardecomposition_isometry: (a: number) => number;
+    readonly wmappolardecomposition_outputStretch: (a: number) => [number, number, number];
+    readonly wmappolardecomposition_stretch: (a: number) => number;
     readonly wmapsequence_count: (a: number) => number;
     readonly wmapsequence_dimension: (a: number) => number;
     readonly wmapsequence_factor: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
@@ -2629,6 +2903,8 @@ export interface InitOutput {
     readonly wmotorfilter_sample: (a: number, b: number, c: number) => [number, number, number, number];
     readonly wmotorfilter_smooth: (a: number) => [number, number, number, number];
     readonly wmotorfilter_tell: (a: number, b: number) => void;
+    readonly wmotorfilter_updateCameraLines: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => [number, number, number];
+    readonly wmotorfilter_updateCameraPoints: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
     readonly wmotorfilter_updateDirections: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
     readonly wmotorfilter_updateNumbers: (a: number, b: any, c: number, d: number, e: number) => [number, number, number];
     readonly wmotorfilter_updatePlanes: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => [number, number, number];
@@ -2762,12 +3038,36 @@ export interface InitOutput {
     readonly wobjectfit_round: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly wobjectfit_squaredError: (a: number) => number;
     readonly wobjectfit_subspace: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wouterderivation_add: (a: number, b: number) => [number, number, number];
+    readonly wouterderivation_commutator: (a: number, b: number) => [number, number, number];
+    readonly wouterderivation_compoundMatrix: (a: number, b: number) => [number, number, number, number];
+    readonly wouterderivation_exp: (a: number, b: number) => [number, number, number];
+    readonly wouterderivation_fromBivector: (a: number) => [number, number, number];
+    readonly wouterderivation_fromMatrix: (a: number, b: number, c: number) => [number, number, number];
+    readonly wouterderivation_generatesIsometries: (a: number) => number;
+    readonly wouterderivation_mapBivector: (a: number, b: number) => [number, number, number];
+    readonly wouterderivation_mapMultivector: (a: number, b: number) => [number, number, number];
+    readonly wouterderivation_matrix: (a: number) => [number, number];
+    readonly wouterderivation_rateOf: (a: number, b: number) => [number, number, number];
+    readonly wouterderivation_skewBivector: (a: number) => [number, number, number];
+    readonly wouterderivation_space: (a: number) => number;
+    readonly wouterderivation_symmetricPart: (a: number) => [number, number, number];
+    readonly wouterderivation_times: (a: number, b: number) => [number, number, number];
+    readonly wouterderivation_toOutermorphism: (a: number) => number;
+    readonly wouterderivation_trace: (a: number) => [number, number, number];
     readonly woutermorphism_apply: (a: number, b: number) => [number, number, number];
     readonly woutermorphism_compoundMatrix: (a: number, b: number, c: number) => [number, number, number, number];
     readonly woutermorphism_create: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly woutermorphism_determinant: (a: number, b: number) => [number, number, number];
     readonly woutermorphism_toMatrix: (a: number, b: number) => [number, number, number, number];
     readonly woutermorphism_transpose: (a: number) => [number, number, number];
+    readonly woutermorphismsvd_inputSubspace: (a: number, b: number) => [number, number, number];
+    readonly woutermorphismsvd_inputVectors: (a: number) => [number, number];
+    readonly woutermorphismsvd_largestGain: (a: number, b: number) => [number, number, number];
+    readonly woutermorphismsvd_outputSubspace: (a: number, b: number) => [number, number, number];
+    readonly woutermorphismsvd_outputVectors: (a: number) => [number, number];
+    readonly woutermorphismsvd_rank: (a: number) => number;
+    readonly woutermorphismsvd_singularValues: (a: number) => [number, number];
     readonly wpga_create: (a: number) => [number, number, number];
     readonly wpga_galileanSpace: (a: number) => number;
     readonly wpga_hyperPlane: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
@@ -2826,6 +3126,31 @@ export interface InitOutput {
     readonly wposesymmetry_order: (a: number) => number;
     readonly wposesymmetry_pattern: (a: number) => [number, number];
     readonly wprediction_new: (a: number, b: number, c: number, d: number) => number;
+    readonly wprojectivemap_affine: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly wprojectivemap_camera: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+    readonly wprojectivemap_cameraParameters: (a: number) => [number, number, number, number];
+    readonly wprojectivemap_center: (a: number) => [number, number, number, number];
+    readonly wprojectivemap_cols: (a: number) => number;
+    readonly wprojectivemap_compose: (a: number, b: number) => [number, number, number];
+    readonly wprojectivemap_depths: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly wprojectivemap_homography: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wprojectivemap_inputSpace: (a: number) => number;
+    readonly wprojectivemap_interpolate: (a: number, b: number, c: number) => [number, number, number];
+    readonly wprojectivemap_inverse: (a: number) => [number, number, number];
+    readonly wprojectivemap_isAffine: (a: number) => number;
+    readonly wprojectivemap_linearPart: (a: number) => [number, number, number];
+    readonly wprojectivemap_mapDualFlat: (a: number, b: number) => [number, number, number];
+    readonly wprojectivemap_mapFlat: (a: number, b: number) => [number, number, number];
+    readonly wprojectivemap_mapFlatTangent: (a: number, b: number) => [number, number, number];
+    readonly wprojectivemap_mapPoints: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly wprojectivemap_matrix: (a: number) => [number, number];
+    readonly wprojectivemap_ofMotor: (a: number, b: number) => [number, number, number];
+    readonly wprojectivemap_outermorphism: (a: number) => number;
+    readonly wprojectivemap_outputSpace: (a: number) => number;
+    readonly wprojectivemap_pullBackDualFlat: (a: number, b: number) => [number, number, number];
+    readonly wprojectivemap_pullBackFlat: (a: number, b: number) => [number, number, number];
+    readonly wprojectivemap_rows: (a: number) => number;
+    readonly wprojectivemap_tryToMotor: (a: number) => [number, number, number];
     readonly wrotatingframefilter_estimate: (a: number) => number;
     readonly wrotatingframefilter_frameEstimate: (a: number) => number;
     readonly wrotatingframefilter_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
@@ -2960,6 +3285,90 @@ export interface InitOutput {
     readonly wspace_vector: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly wspace_witt: (a: number, b: number) => [number, number, number];
     readonly wspace_wittFromSignature: (a: number, b: number, c: number) => [number, number, number];
+    readonly wspaceoutermorphism_adjoint: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_adjugate: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_changeOfCoordinates: (a: number, b: number) => [number, number, number];
+    readonly wspaceoutermorphism_characteristicCoefficients: (a: number) => [number, number, number, number];
+    readonly wspaceoutermorphism_clarkePlanes: (a: number, b: number, c: number) => [number, number, number];
+    readonly wspaceoutermorphism_classify: (a: number) => [number, number];
+    readonly wspaceoutermorphism_cols: (a: number) => number;
+    readonly wspaceoutermorphism_compose: (a: number, b: number) => [number, number, number];
+    readonly wspaceoutermorphism_compoundMatrix: (a: number, b: number) => [number, number, number, number];
+    readonly wspaceoutermorphism_conditionNumber: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_coordinateEmbedding: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wspaceoutermorphism_coordinateSelection: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wspaceoutermorphism_determinant: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_directSum: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wspaceoutermorphism_fractionalPower: (a: number, b: number) => [number, number, number];
+    readonly wspaceoutermorphism_fromBivector: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_fromFrames: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly wspaceoutermorphism_fromMatrix: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wspaceoutermorphism_fromSimilitude: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_image: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_inputSpace: (a: number) => number;
+    readonly wspaceoutermorphism_interpolate: (a: number, b: number, c: number) => [number, number, number];
+    readonly wspaceoutermorphism_invariantEigenspaces: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_inverse: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_inverseAdjoint: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_inverseTranspose: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_isAutomorphism: (a: number) => number;
+    readonly wspaceoutermorphism_isIdentity: (a: number) => number;
+    readonly wspaceoutermorphism_isInjective: (a: number) => number;
+    readonly wspaceoutermorphism_isInvertible: (a: number) => number;
+    readonly wspaceoutermorphism_isInvolution: (a: number) => number;
+    readonly wspaceoutermorphism_isIsometry: (a: number) => number;
+    readonly wspaceoutermorphism_isNormal: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_isOperator: (a: number) => number;
+    readonly wspaceoutermorphism_isOrientationPreserving: (a: number) => number;
+    readonly wspaceoutermorphism_isOrthogonalProjection: (a: number) => number;
+    readonly wspaceoutermorphism_isProjection: (a: number) => number;
+    readonly wspaceoutermorphism_isRotation: (a: number) => number;
+    readonly wspaceoutermorphism_isScaling: (a: number) => number;
+    readonly wspaceoutermorphism_isSelfAdjoint: (a: number) => number;
+    readonly wspaceoutermorphism_isSimilarity: (a: number) => number;
+    readonly wspaceoutermorphism_isSimilitude: (a: number) => number;
+    readonly wspaceoutermorphism_isSkewAdjoint: (a: number) => number;
+    readonly wspaceoutermorphism_isSurjective: (a: number) => number;
+    readonly wspaceoutermorphism_isZero: (a: number) => number;
+    readonly wspaceoutermorphism_kernel: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_log: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_lowRankApproximation: (a: number, b: number) => [number, number, number];
+    readonly wspaceoutermorphism_mapBivector: (a: number, b: number) => [number, number, number];
+    readonly wspaceoutermorphism_mapBivectorTangent: (a: number, b: number) => [number, number, number];
+    readonly wspaceoutermorphism_mapDualSubspace: (a: number, b: number) => [number, number, number];
+    readonly wspaceoutermorphism_mapHyperplaneNormal: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly wspaceoutermorphism_mapMultivector: (a: number, b: number) => [number, number, number];
+    readonly wspaceoutermorphism_mapSubspace: (a: number, b: number) => [number, number, number];
+    readonly wspaceoutermorphism_mapSubspaceTangent: (a: number, b: number) => [number, number, number];
+    readonly wspaceoutermorphism_mapVectorTangent: (a: number, b: number) => [number, number, number];
+    readonly wspaceoutermorphism_mapVectors: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly wspaceoutermorphism_matrix: (a: number) => [number, number];
+    readonly wspaceoutermorphism_nearestSimilitude: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_norm: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_ofHyperplane: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wspaceoutermorphism_ofSubspace: (a: number, b: number) => [number, number, number];
+    readonly wspaceoutermorphism_outputSpace: (a: number) => number;
+    readonly wspaceoutermorphism_polar: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_power: (a: number, b: number) => [number, number, number];
+    readonly wspaceoutermorphism_pseudoinverse: (a: number, b: number) => [number, number, number];
+    readonly wspaceoutermorphism_pullBack: (a: number, b: number) => [number, number, number];
+    readonly wspaceoutermorphism_rank: (a: number) => number;
+    readonly wspaceoutermorphism_restrictInput: (a: number, b: number) => [number, number, number];
+    readonly wspaceoutermorphism_restrictOutput: (a: number, b: number) => [number, number, number];
+    readonly wspaceoutermorphism_rows: (a: number) => number;
+    readonly wspaceoutermorphism_scaling: (a: number, b: number, c: number) => [number, number, number];
+    readonly wspaceoutermorphism_signAndLogDeterminant: (a: number) => [number, number, number, number];
+    readonly wspaceoutermorphism_similarityFactor: (a: number) => [number, number];
+    readonly wspaceoutermorphism_skewBivector: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_skewPart: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_subspaceEmbedding: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_svd: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_symmetricPart: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_toSimilitude: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_trace: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_transpose: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_volumeFactor: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_volumeFactorOf: (a: number, b: number) => [number, number, number];
     readonly wstabilitymargin_certifies: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly wstabilitymargin_eigenvalueMargin: (a: number) => number;
     readonly wstabilitymargin_frequency: (a: number) => number;

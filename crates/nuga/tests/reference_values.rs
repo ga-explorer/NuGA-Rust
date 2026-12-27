@@ -5,11 +5,14 @@
 //! has its real rows first, then its imaginary rows.
 use nuga::algebra::{GeometricAlgebra, Multivector};
 use nuga::geometry::cga::CanonicalCGaGeometricSpace;
+use nuga::estimation::{fit_outermorphism, MapFitData, MapFitOptions, ProjectiveMapFit};
+use nuga::filtering::{Frame, Gaussian, KalmanFilter, MotorMeasurements, MotorStates, RobustLoss, StateSpace};
+use nuga::geometry::PGaGeometricSpace;
 use nuga::linalg::{DualQuaternion, Quaternion};
 use nuga::mat::to_row_vec;
 use nuga::symmetry::kernels::{to_complex, CMat, CVector, Complex};
 use nuga::symmetry::{self as sym, dihedral, groups, steered, transforms, SymmetryGroup};
-use nuga::{Mat, Space, Vector};
+use nuga::{Mat, OuterDerivation, Outermorphism, Space, Subspace, Vector};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -55,6 +58,9 @@ fn row3(m: &Mat) -> [f64; 3] {
 }
 
 fn check(expected: &Values, results: Vec<(&str, Mat)>) {
+    check_within(expected, results, 1e-10);
+}
+fn check_within(expected: &Values, results: Vec<(&str, Mat)>, tolerance: f64) {
     let names: Vec<&str> = expected.keys().map(String::as_str).collect();
     let mut found: Vec<&str> = results.iter().map(|r| r.0).collect();
     found.sort_unstable();
@@ -63,7 +69,7 @@ fn check(expected: &Values, results: Vec<(&str, Mat)>) {
         let e = &expected[name];
         assert_eq!(actual.shape(), e.shape(), "{name}");
         let error = (&actual - e).amax();
-        assert!(error <= 1e-10 * e.amax().max(1.0), "{name}: {error:e}");
+        assert!(error <= tolerance * e.amax().max(1.0), "{name}: {error:e}");
     }
 }
 
@@ -202,4 +208,210 @@ fn symmetry_operators() {
         ("steered_algebra", algebra.apply(&signal).unwrap().transpose()),
     ]);
 
+}
+
+/// A 2-blade as its skew matrix, which does not depend on the basis.
+fn blade_matrix(blade: &Subspace) -> Mat {
+    let q = blade.basis_matrix();
+    let x = q.column(0) * q.column(1).transpose() * blade.weight();
+    &x - x.transpose()
+}
+
+#[test]
+fn outermorphisms_between_spaces() {
+    let (i, outputs) = load("outermorphism-map");
+    let (space, output) = (Space::canonical_from_signature(3, 1, 0, None).unwrap(), Space::euclidean(3).unwrap());
+    let f = Outermorphism::from_matrix(&space, &i["a"], Some(&output)).unwrap();
+    check(&outputs, vec![
+        ("vector", f.map(&i["x"].transpose()).unwrap().transpose()),
+        ("blade", blade_matrix(&f.map(&space.subspace(&i["plane"], 1.5, false).unwrap()).unwrap())),
+        ("bivector", f.map(&space.bivector(&i["c"]).unwrap()).unwrap().coefficients_matrix().clone()),
+        ("adjoint", f.adjoint().unwrap().matrix().clone()),
+        ("compound", f.compound_matrix(2).unwrap()),
+        ("kernel", projector(f.kernel().unwrap().basis_matrix())),
+        ("pull_back", projector(f.pull_back(&output.subspace(&i["target"], 1.0, false).unwrap()).unwrap().basis_matrix())),
+    ]);
+}
+
+#[test]
+fn outermorphism_operators() {
+    let (i, outputs) = load("outermorphism-operator");
+    let (space, x) = (Space::canonical_from_signature(3, 1, 0, None).unwrap(), Vector::from_vec(to_row_vec(&i["x"])));
+    let (f, blade) = (Outermorphism::from_matrix(&space, &i["a"], None).unwrap(), space.subspace(&i["plane"], 1.0, false).unwrap());
+    let similitude = space.similitude_from_bivector(&space.bivector(&i["c"]).unwrap(), 2.0).unwrap();
+    let matrix = |f: nuga::Result<Outermorphism>| f.unwrap().matrix().clone();
+    check(&outputs, vec![
+        ("determinant", scalar(f.determinant().unwrap())),
+        ("inverse", matrix(f.inverse())),
+        ("power", matrix(f.power(3))),
+        ("normal", row(f.map_hyperplane_normal(&x).unwrap().as_slice())),
+        ("dual_blade", blade_matrix(&f.map_dual_subspace(&blade).unwrap())),
+        ("hyperplane_reflection", matrix(Outermorphism::hyperplane_reflection(&space, x.as_slice(), None))),
+        ("projection", matrix(Outermorphism::subspace_projection(&blade, None))),
+        ("rejection", matrix(Outermorphism::subspace_rejection(&blade, None))),
+        ("reflection", matrix(Outermorphism::subspace_reflection(&blade, None))),
+        ("similitude", matrix(Outermorphism::from_similitude(&similitude, None))),
+        ("coordinates", matrix(Outermorphism::change_of_coordinates(&space, &Space::witt(3, 1).unwrap()))),
+    ]);
+}
+
+#[test]
+fn projective_maps() {
+    let (i, outputs) = load("outermorphism-projective");
+    let (p, x, d) = (PGaGeometricSpace::create(3).unwrap(), row3(&i["x"]), row3(&i["d"]));
+    let camera = p.pinhole_camera(&i["calibration"], None, Some(&row3(&i["translation"])), None).unwrap();
+    let line = camera.output_space().decode_hyper_plane(&camera.map_flat(&p.line(&x, &d, 1.0).unwrap()).unwrap()).unwrap();
+    let sign = line.normal[0].signum();
+    check(&outputs, vec![
+        ("homography", row(p.homography(&i["h"], None).unwrap().map_point(&x).unwrap().as_slice())),
+        ("image", row(camera.map_point(&x).unwrap().as_slice())),
+        ("depth", scalar(camera.depths(&i["x"].transpose()).unwrap()[0])),
+        ("center", row(camera.center().unwrap().as_slice())),
+        ("line_normal", row((&line.normal * sign).as_slice())),
+        ("line_distance", scalar(line.origin_distance * sign)),
+        ("clarke", transforms::ClarkeTransform::new(6).unwrap().get_plane_outermorphism(&[1]).unwrap().matrix().clone()),
+    ]);
+}
+
+#[test]
+fn cameras_in_filters() {
+    let (i, outputs) = load("outermorphism-cameras");
+    let [x, d, points, starts, ends] = ["x", "d", "points", "starts", "ends"].map(|k| i[k].transpose());
+    let p = PGaGeometricSpace::create(3).unwrap();
+    let states = MotorStates::rigid(&p).unwrap();
+    let camera = p.pinhole_camera(&i["calibration"], None, Some(&[0.0, 0.0, 7.0]), None).unwrap();
+    let start = p.translation(&[0.0; 3]).unwrap();
+    let measurements = MotorMeasurements::new(&states);
+    let seen_points = measurements.camera_points(&camera, &x, &points, 0.36, Frame::Body).unwrap();
+    let seen_lines = measurements.camera_lines(&camera, (&x, &d), (&starts, &ends), 0.36, Frame::Body).unwrap();
+    let mut results = vec![
+        ("points_residual", row(seen_points.residual(&states, &start).unwrap().as_slice())),
+        ("lines_residual", row(seen_lines.residual(&states, &start).unwrap().abs().as_slice())),
+    ];
+    let names = [
+        (None, ["normal_rotation", "normal_translation", "normal_covariance"]),
+        (Some(RobustLoss::huber()), ["huber_rotation", "huber_translation", "huber_covariance"]),
+        (Some(RobustLoss::student_t(3.0).unwrap()), ["student_rotation", "student_translation", "student_covariance"]),
+    ];
+    for (loss, [rotation, translation, covariance]) in names {
+        let mut f = KalmanFilter::new(Gaussian::new(states.clone(), start.clone(), 0.1).unwrap());
+        if let Some(loss) = loss {
+            f = f.with_loss(loss);
+        }
+        f.update(&seen_lines).unwrap();
+        f.update(&seen_points).unwrap();
+        let motion = p.decode_motion(f.estimate().mean()).unwrap();
+        results.push((rotation, motion.rotation));
+        results.push((translation, row(motion.translation.as_slice())));
+        results.push((covariance, f.estimate().covariance().matrix().unwrap()));
+    }
+    assert_eq!(states.dimension(), 6);
+    check(&outputs, results);
+}
+
+#[test]
+fn outermorphism_functions() {
+    let (i, outputs) = load("outermorphism-functions");
+    let [x, y] = ["metric_in", "metric_out"].map(|k| Space::sylvester_from_metric(&i[k]).unwrap());
+    let e = Space::euclidean(4).unwrap();
+    let f = Outermorphism::from_matrix(&x, &i["a"], Some(&y)).unwrap();
+    let g = Outermorphism::from_matrix(&e, &i["square"], Some(&x)).unwrap();
+    let h = Outermorphism::from_matrix(&e, &i["square"], None).unwrap();
+    let (svd, polar) = (f.singular_value_decomposition().unwrap(), g.polar_decomposition().unwrap());
+    let blade = x.subspace(&i["plane"], 1.0, false).unwrap();
+    let restriction = f.restrict(Some(&blade), None).unwrap().matrix().clone();
+    let rotation = OuterDerivation::from_bivector(&h.skew_bivector().unwrap()).unwrap().exp(1.0).unwrap();
+    let normal = i["a"].row(0).transpose();
+    let maps = [
+        f.clone(), h.clone(), rotation, Outermorphism::subspace_projection(&blade, None).unwrap(),
+        Outermorphism::hyperplane_reflection(&e, normal.as_slice(), None).unwrap(), Outermorphism::scaling(&e, -2.0, None).unwrap(),
+    ];
+    let matrix = |f: nuga::Result<Outermorphism>| f.unwrap().matrix().clone();
+    check(&outputs, vec![
+        ("singular_values", row(svd.singular_values.as_slice())),
+        ("principal_plane", projector(svd.input_subspace(2).unwrap().basis_matrix())),
+        ("largest_gain", scalar(svd.largest_gain(2).unwrap())),
+        ("isometry", polar.isometry.matrix().clone()),
+        ("stretch", polar.stretch.matrix().clone()),
+        ("output_stretch", matrix(polar.output_stretch())),
+        ("pseudoinverse", matrix(f.pseudoinverse(None))),
+        ("low_rank", matrix(f.low_rank_approximation(2))),
+        ("condition_number", scalar(g.condition_number().unwrap())),
+        ("volume_factor", scalar(f.volume_factor(Some(&blade)).unwrap())),
+        ("restriction", &restriction * restriction.transpose()),
+        ("adjugate", matrix(h.adjugate())),
+        ("characteristic", row(&h.characteristic_coefficients().unwrap())),
+        ("trace", scalar(h.trace().unwrap())),
+        ("symmetric", matrix(h.symmetric_part())),
+        ("nearest_similitude", h.nearest_similitude().unwrap().get_similarity_matrix().unwrap()),
+        ("log_determinant", scalar(h.sign_and_log_determinant().unwrap().1)),
+        ("kinds", row(&maps.map(|m| m.classify().bits() as f64))),
+    ]);
+}
+
+#[test]
+fn outermorphism_generators() {
+    let (i, outputs) = load("outermorphism-generators");
+    let space = Space::canonical_from_signature(3, 1, 0, None).unwrap();
+    let [d, e] = ["a", "b"].map(|k| OuterDerivation::from_matrix(&space, &i[k]).unwrap());
+    let f = d.exp(1.0).unwrap();
+    let polar = f.polar_decomposition().unwrap();
+    let matrix = |f: nuga::Result<Outermorphism>| f.unwrap().matrix().clone();
+    check(&outputs, vec![
+        ("exponential", f.matrix().clone()),
+        ("long_exponential", matrix(d.exp(9.0))),
+        ("logarithm", f.log().unwrap().matrix().clone()),
+        ("fractional_power", matrix(f.fractional_power(0.3))),
+        ("interpolation", matrix(f.interpolate(&e.exp(1.0).unwrap(), 0.25))),
+        ("commutator", d.commutator(&e).unwrap().matrix().clone()),
+        ("compound", d.compound_matrix(2).unwrap()),
+        ("symmetric", d.symmetric_part().unwrap().matrix().clone()),
+        ("skew", d.skew_bivector().unwrap().coefficients_matrix().clone()),
+        ("flow", matrix(OuterDerivation::from_bivector(&d.skew_bivector().unwrap()).unwrap().exp(1.0))),
+        ("bivector", d.map_bivector(&space.bivector(&i["c"]).unwrap()).unwrap().coefficients_matrix().clone()),
+        ("isometry", polar.isometry.matrix().clone()),
+        ("stretch", polar.stretch.matrix().clone()),
+    ]);
+}
+
+#[test]
+fn map_fits() {
+    let (i, outputs) = load("outermorphism-fits");
+    let (space, plane, e) = (PGaGeometricSpace::create(3).unwrap(), PGaGeometricSpace::create(2).unwrap(), Space::euclidean(3).unwrap());
+    let columns = |k: &str| i[k].transpose();
+    let (x, image, wrong, affine) = (columns("x"), columns("image"), columns("wrong"), columns("affine"));
+    let (starts, ends, first, last) = (columns("starts"), columns("ends"), columns("first"), columns("last"));
+    let camera = ProjectiveMapFit::new(&space, Some(&plane));
+    let robust = |loss| camera.clone().with_options(MapFitOptions { loss: Some(loss), ..Default::default() });
+    let points = |y| MapFitData::from_points(&x, y);
+    let lines = points(&image).with_lines((&starts, &ends), (&first, &last));
+    let fitted = camera.fit(&points(&image)).unwrap();
+    let vectors = fit_outermorphism(&e, &x, &affine, None, None, &MapFitOptions::default()).unwrap();
+    let results = [
+        ("camera", fitted.clone()),
+        ("lines", camera.fit(&lines).unwrap()),
+        ("huber", robust(RobustLoss::huber()).fit(&points(&wrong)).unwrap()),
+        ("student", robust(RobustLoss::student_t(3.0).unwrap()).fit(&points(&wrong)).unwrap()),
+        ("affine", ProjectiveMapFit::affine(&space, None).fit(&points(&affine)).unwrap()),
+    ];
+    let mut actual: Vec<(String, Mat)> = vec![];
+    let mut add = |name: &str, a: &Mat, sigma: f64, weights: &[f64], residuals: &Mat| {
+        let last = a[(a.nrows() - 1, a.ncols() - 1)];
+        actual.push((format!("{name}_matrix"), a / (a.norm() * last.signum())));
+        actual.push((format!("{name}_sigma"), scalar(sigma)));
+        actual.push((format!("{name}_weights"), row(weights)));
+        actual.push((format!("{name}_residuals"), residuals.transpose()));
+    };
+    for (name, r) in &results {
+        add(name, r.matrix(), r.standard_deviation, &r.weights, &r.residuals);
+    }
+    add("vectors", vectors.matrix(), vectors.standard_deviation, &vectors.weights, &vectors.residuals);
+    let parts = fitted.map.camera_parameters().unwrap();
+    let mut results: Vec<(&str, Mat)> = actual.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
+    results.push(("camera_covariance", fitted.point_covariance(&[0.3, 0.2, -0.1]).unwrap()));
+    results.push(("calibration", parts.calibration));
+    results.push(("rotation", parts.rotation));
+    results.push(("translation", row(parts.translation.as_slice())));
+    // The iterations stop far below the noise, but above the rounding errors.
+    check_within(&outputs, results, 1e-7);
 }

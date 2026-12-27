@@ -19,6 +19,51 @@ pub fn enforce_skew_symmetry(a: &Mat) -> Mat {
     (a - a.transpose()) * 0.5
 }
 
+const PADE_13: [f64; 14] = [
+    1.0, 1.0 / 2.0, 3.0 / 25.0, 11.0 / 600.0, 11.0 / 5520.0, 3.0 / 18400.0, 1.0 / 96600.0, 1.0 / 1932000.0, 1.0 / 48944000.0, 1.0 / 1585785600.0,
+    1.0 / 67395888000.0, 1.0 / 3953892096000.0, 1.0 / 355850288640000.0, 1.0 / 64764752532480000.0,
+];
+/// `exp(A)` by scaling, the Padé approximation of degree 13 and squaring.
+///
+/// It scales to the 1-norm 2 or less. [`mat::expm`] scales less and can lose three digits for norms between 3 and 20.
+pub fn matrix_exponential(a: &Mat) -> Result<Mat> {
+    let size = mat::l1_norm(a);
+    if !size.is_finite() || !mat::all_finite(a) {
+        return value_err("The matrix must be finite.");
+    }
+    let squarings = (frexp(size).1 - 1).max(0);
+    let (x, one) = (a.map(|v| ldexp(v, -squarings)), mat::eye(a.nrows()));
+    let square = &x * &x;
+    let (mut even, mut odd) = (&one * PADE_13[12], &one * PADE_13[13]);
+    for k in (0..=10).rev().step_by(2) {
+        even = even * &square + &one * PADE_13[k];
+        odd = odd * &square + &one * PADE_13[k + 1];
+    }
+    let odd = &x * odd;
+    // This form of (V - U)⁻¹ (V + U) has smaller rounding errors, because the matrix of the system is near the identity.
+    let mut result = one + mat::solve(&(even - &odd), &odd)? * 2.0;
+    for _ in 0..squarings {
+        result = &result * &result;
+    }
+    Ok(result)
+}
+
+/// The eigenvalues of a square matrix, as pairs of the real and the imaginary part.
+pub fn eigenvalues(a: &Mat) -> Result<Vec<(f64, f64)>> {
+    let t = real_schur(a)?.0;
+    let (mut values, mut i) = (Vec::with_capacity(a.nrows()), 0);
+    for size in elementary_block_sizes(&t) {
+        if size == 1 {
+            values.push((t[(i, i)], 0.0));
+        } else {
+            let im = t[(i, i + 1)].abs().sqrt() * t[(i + 1, i)].abs().sqrt();
+            values.extend([(t[(i, i)], im), (t[(i + 1, i + 1)], -im)]);
+        }
+        i += size;
+    }
+    Ok(values)
+}
+
 pub fn skew_planes(skew: &Mat, frame: Option<&Mat>) -> Result<Vec<SkewPlane>> {
     let m = skew.nrows();
     let mut planes = Vec::new();

@@ -25,10 +25,12 @@ pub mod linalg;
 pub mod signals;
 pub mod symmetry;
 pub mod calculus;
+pub mod outermorphisms;
 pub mod estimation;
 pub mod filtering;
 
 pub use bivectors::Bivector;
+pub use outermorphisms::{OuterDerivation, Outermorphism};
 pub use similitudes::Similitude;
 pub use spaces::Space;
 pub use subspaces::Subspace;

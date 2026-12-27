@@ -85,9 +85,9 @@ export class Covariance extends Handle {
     plus(o) {
         return new Covariance(this.raw.plus(Covariance.from(o, this.dimension).raw));
     }
-    /** `F P Fᵀ`. */
+    /** `F P Fᵀ`, for a matrix or an outermorphism F. */
     map(f) {
-        const m = Matrix.from(f);
+        const m = "outputSpace" in f ? f.matrix : Matrix.from(f);
         return new Covariance(this.raw.map(m.data, m.rows));
     }
     block(...indices) {
@@ -117,6 +117,8 @@ const codeOf = (o) => {
         return Float64Array.of(o);
     return o.kind === "huber" ? Float64Array.of(1, o.threshold ?? 0, o.groupSize ?? 0) : Float64Array.of(2, o.degreesOfFreedom ?? 4, o.groupSize ?? 0);
 };
+/** @internal */
+export const lossCode = (loss) => codeOf(loss);
 const ruleOf = (o) => {
     if (o.gate !== undefined && o.loss)
         throw new Error("choose a gate or a robust loss, not both");
@@ -770,6 +772,20 @@ export class MotorFilter extends Handle {
     /** Measured points that lie on known planes. */
     updatePointsOnPlanes(points, normals, distances, noise, pointsOf = "body") {
         return updated(this.raw.updatePointsOnPlanes(packed(points), packed(normals), f64(distances), noiseOf(noise), pointsOf));
+    }
+    /**
+     * The images of known points in a camera, which takes the coordinates of the sensor frame to the image. Leave out points behind the camera. With
+     * `seenFrom: "body"` the camera is on the body and the points belong to the world.
+     */
+    updateCameraPoints(camera, points, measured, noise, seenFrom = "body") {
+        return updated(this.raw.updateCameraPoints(camera.raw, packed(points), packed(measured), noiseOf(noise), seenFrom));
+    }
+    /**
+     * The images of known lines in a camera. A measured line is given by two of its points, which need not be the images of special points of the known
+     * line. The noise is the one of the distances of these two points from the image of the known line.
+     */
+    updateCameraLines(camera, lines, measured, noise, seenFrom = "body") {
+        return updated(this.raw.updateCameraLines(camera.raw, packed(lines.points), packed(lines.directions), packed(measured.starts), packed(measured.ends), noiseOf(noise), seenFrom));
     }
     /** A measurement given by a function of the versor with its rates, which returns numbers. */
     updateNumbers(f, value, noise) {

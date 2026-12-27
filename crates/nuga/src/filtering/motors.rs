@@ -7,7 +7,7 @@ use super::versor_states::{phi, MotorStates, VersorGroup};
 use crate::calculus::spaces::SimilitudeTangent;
 use crate::error::{value_err, Result};
 use crate::geometry::motions::MotionModel;
-use crate::geometry::RigidVelocity;
+use crate::geometry::{PGaProjectiveMap, RigidVelocity};
 use crate::mat::{self, Mat, Vector};
 use crate::Similitude;
 
@@ -90,6 +90,29 @@ type Rated = (Mat, Vec<Mat>);
 fn dots(a: &Mat, b: &Mat) -> Vector {
     Vector::from_fn(a.ncols(), |j, _| a.column(j).dot(&b.column(j)))
 }
+/// A camera as an argument: a [`PGaProjectiveMap`] or its matrix.
+pub trait CameraMatrix {
+    fn camera_matrix(&self) -> &Mat;
+}
+impl CameraMatrix for PGaProjectiveMap {
+    fn camera_matrix(&self) -> &Mat {
+        self.matrix()
+    }
+}
+impl CameraMatrix for Mat {
+    fn camera_matrix(&self) -> &Mat {
+        self
+    }
+}
+/// The homogeneous images of points, or of directions, which are the columns of x.
+fn image_of(p: &Mat, x: &Mat, are_points: bool) -> Mat {
+    let n = p.ncols() - 1;
+    let mut h = p.columns(0, n) * x;
+    if are_points {
+        h.column_iter_mut().for_each(|mut c| c += p.column(n));
+    }
+    h
+}
 /// A matrix with one more row.
 fn with_row(a: &Mat, row: &Vector) -> Mat {
     mat::vstack(&[a, &Mat::from_row_slice(1, row.len(), row.as_slice())], a.ncols())
@@ -132,9 +155,15 @@ impl<G: MotionModel + 'static> MotorMeasurements<G> {
     fn measurement(
         &self, build: impl Fn(&MovingFrame) -> Rated + 'static, value: &Mat, noise: impl IntoCovariance + Clone, frame: Frame, has_side: bool,
     ) -> Result<Measurement<G>> {
+        self.fallible_measurement(move |k| Ok(build(k)), value, noise, frame, has_side)
+    }
+    /// A measurement that some motions do not have.
+    fn fallible_measurement(
+        &self, build: impl Fn(&MovingFrame) -> Result<Rated> + 'static, value: &Mat, noise: impl IntoCovariance + Clone, frame: Frame, has_side: bool,
+    ) -> Result<Measurement<G>> {
         let states = self.states.clone();
         let f = move |x: &SimilitudeTangent| {
-            let (y, dy) = build(&MovingFrame::new(&states, x, frame)?);
+            let (y, dy) = build(&MovingFrame::new(&states, x, frame)?)?;
             let columns: Vec<Vector> = dy.iter().map(|d| Vector::from_column_slice(d.as_slice())).collect();
             Numbers::new(Vector::from_column_slice(y.as_slice()), mat::column_stack(&columns, y.len()))
         };
@@ -206,6 +235,80 @@ impl<G: MotionModel + 'static> MotorMeasurements<G> {
             (row(dots(&y, &d) - &a), dy.iter().map(|g| row(dots(g, &d))).collect())
         };
         self.measurement(build, &Mat::zeros(1, count), noise, if points_of == Frame::Body { Frame::World } else { Frame::Body }, false)
+    }
+    fn camera_matrix(&self, camera: &impl CameraMatrix, image_dimensions: Option<usize>) -> Result<Mat> {
+        let (a, n) = (camera.camera_matrix(), self.n());
+        if a.ncols() != n + 1 || a.nrows() < 2 || image_dimensions.is_some_and(|q| q + 1 != a.nrows()) {
+            return value_err(format!("expected a camera that maps the homogeneous coordinates of {n} dimensions"));
+        }
+        Ok(a.clone())
+    }
+    /// The image points of known points, seen by a camera.
+    ///
+    /// `camera` is a [`PGaProjectiveMap`], or its matrix P, and takes the coordinates of the sensor frame to the image. `noise` is the covariance of
+    /// an image point. Leave out points behind the camera, because P cannot tell them from the ones in front of it. NaN means that a number is
+    /// missing.
+    pub fn camera_points(
+        &self, camera: &impl CameraMatrix, points: &Mat, measured: &Mat, noise: impl IntoCovariance + Clone, seen_from: Frame,
+    ) -> Result<Measurement<G>> {
+        let (x, p) = (check_columns(points, self.n())?, self.camera_matrix(camera, None)?);
+        let q = p.nrows() - 1;
+        let measured = check_columns(measured, q)?;
+        let build = move |k: &MovingFrame| {
+            let (y, dy) = k.points(&x);
+            let h = image_of(&p, &y, true);
+            if h.row(q).iter().any(|d| *d == 0.0) {
+                return value_err("a point has no image, because it is in the plane of the camera centre");
+            }
+            let u = Mat::from_fn(q, h.ncols(), |i, j| h[(i, j)] / h[(q, j)]);
+            let rate = |d: &Mat| {
+                let dh = image_of(&p, d, false);
+                Mat::from_fn(q, h.ncols(), |i, j| (dh[(i, j)] - u[(i, j)] * dh[(q, j)]) / h[(q, j)])
+            };
+            let rates = dy.iter().map(rate).collect();
+            Ok((u, rates))
+        };
+        self.fallible_measurement(build, &measured, noise, seen_from, false)
+    }
+    /// The images of known lines of the three-dimensional space, seen by a camera. The known lines are a pair of points and directions.
+    ///
+    /// A measured line is given by two of its points, such as the ends of a segment that a line detector found. They need not be the images of
+    /// special points of the known line. The numbers of an object are the distances of the two points from the image of the known line, and `noise` is
+    /// their covariance.
+    pub fn camera_lines(
+        &self, camera: &impl CameraMatrix, lines: (&Mat, &Mat), measured: (&Mat, &Mat), noise: impl IntoCovariance + Clone, seen_from: Frame,
+    ) -> Result<Measurement<G>> {
+        if self.n() != 3 {
+            return value_err("camera_lines needs three dimensions");
+        }
+        let (x, d, p) = (check_columns(lines.0, 3)?, unit_columns(lines.1, 3)?, self.camera_matrix(camera, Some(2))?);
+        let ends = [check_columns(measured.0, 2)?, check_columns(measured.1, 2)?];
+        let count = x.ncols();
+        if [&d, &ends[0], &ends[1]].iter().any(|a| a.ncols() != count) {
+            return value_err("expected one direction and two measured points for each line");
+        }
+        let cross = |a: &Mat, b: &Mat| mat::column_stack(&(0..a.ncols()).map(|j| mat::col(a, j).cross(&mat::col(b, j))).collect::<Vec<_>>(), 3);
+        let build = move |k: &MovingFrame| {
+            // The image of the blade x ∧ d of two homogeneous points is the outer product of their images.
+            let ((y, dy), (v, dv)) = (k.points(&x), k.directions(&d));
+            let (a, b) = (image_of(&p, &y, true), image_of(&p, &v, false));
+            let line = cross(&a, &b);
+            let sizes = Vector::from_fn(count, |j, _| line[(0, j)].hypot(line[(1, j)]));
+            if (0..count).any(|j| sizes[j] <= 1e-12 * (a.column(j).norm() * b.column(j).norm())) {
+                return value_err("a line has no image, because it goes through the camera centre or lies at infinity");
+            }
+            let along = |l: &Mat| Mat::from_fn(2, count, |e, j| (ends[e][(0, j)] * l[(0, j)] + ends[e][(1, j)] * l[(1, j)] + l[(2, j)]) / sizes[j]);
+            let distances = along(&line);
+            let rate = |(dy, dv): (&Mat, &Mat)| {
+                let change = cross(&image_of(&p, dy, false), &b) + cross(&a, &image_of(&p, dv, false));
+                let growth = |j: usize| (line[(0, j)] * change[(0, j)] + line[(1, j)] * change[(1, j)]) / (sizes[j] * sizes[j]);
+                let moved = along(&change);
+                Mat::from_fn(2, count, |e, j| moved[(e, j)] - growth(j) * distances[(e, j)])
+            };
+            let rates = dy.iter().zip(&dv).map(rate).collect();
+            Ok((distances, rates))
+        };
+        self.fallible_measurement(build, &Mat::zeros(2, count), noise, seen_from, false)
     }
     /// A measured pose with its own uncertainty.
     pub fn motor(&self, measured: &Gaussian<MotorStates<G>>) -> Measurement<G> {

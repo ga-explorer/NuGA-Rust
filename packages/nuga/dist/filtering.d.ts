@@ -4,6 +4,7 @@ import { ScalarJet, SimilitudeTangent, SubspaceTangent, type NumberLike } from "
 import { Bivector, Similitude, Space, Subspace, type Cga, type ComplexArray, type ComplexLike, type Pga, type SymmetryGroup } from "./core.js";
 import { Handle, Matrix, type MatrixLike, type VectorLike } from "./internal.js";
 import { ModeDecomposition, type PointsLike } from "./modes.js";
+import type { ProjectiveMap, SpaceOutermorphism } from "./outermorphisms.js";
 /** A covariance, or the variance of each number, or one variance for all numbers, or a noise that the filter estimates. */
 export type CovarianceLike = number | VectorLike | MatrixLike | Covariance | NoiseEstimate | MappedNoise;
 /** A covariance, stored as a square root, together with the directions about which nothing is known. */
@@ -30,8 +31,8 @@ export declare class Covariance extends Handle<W.WCovariance> {
     get unknownDirections(): Matrix;
     get deviations(): Float64Array;
     plus(o: CovarianceLike): Covariance;
-    /** `F P Fᵀ`. */
-    map(f: MatrixLike): Covariance;
+    /** `F P Fᵀ`, for a matrix or an outermorphism F. */
+    map(f: MatrixLike | SpaceOutermorphism): Covariance;
     block(...indices: number[]): Covariance;
     /** `eᵀ P⁻¹ e`. */
     normalizedSquare(error: VectorLike): number;
@@ -59,6 +60,8 @@ export type RobustLoss = {
 };
 /** The probability of an outlier test, such as 0.999, or a robust loss. */
 export type Outliers = number | RobustLoss;
+/** @internal */
+export declare const lossCode: (loss: RobustLoss | undefined) => Float64Array | undefined;
 export interface NoiseEstimateOptions {
     /** What can change: the whole matrix, the variance of each number, one factor, or all matrices with the symmetry of a group. */
     structure?: "full" | "diagonal" | "scale" | SymmetryGroup;
@@ -467,6 +470,22 @@ export declare class MotorFilter extends Handle<W.WMotorFilter> {
     updatePlanes(normals: PointsLike, distances: VectorLike, measuredNormals: PointsLike, measuredDistances: VectorLike, noise: CovarianceLike, seenFrom?: "body" | "world"): UpdateResult;
     /** Measured points that lie on known planes. */
     updatePointsOnPlanes(points: PointsLike, normals: PointsLike, distances: VectorLike, noise: CovarianceLike, pointsOf?: "body" | "world"): UpdateResult;
+    /**
+     * The images of known points in a camera, which takes the coordinates of the sensor frame to the image. Leave out points behind the camera. With
+     * `seenFrom: "body"` the camera is on the body and the points belong to the world.
+     */
+    updateCameraPoints(camera: ProjectiveMap, points: PointsLike, measured: PointsLike, noise: CovarianceLike, seenFrom?: "body" | "world"): UpdateResult;
+    /**
+     * The images of known lines in a camera. A measured line is given by two of its points, which need not be the images of special points of the known
+     * line. The noise is the one of the distances of these two points from the image of the known line.
+     */
+    updateCameraLines(camera: ProjectiveMap, lines: {
+        points: PointsLike;
+        directions: PointsLike;
+    }, measured: {
+        starts: PointsLike;
+        ends: PointsLike;
+    }, noise: CovarianceLike, seenFrom?: "body" | "world"): UpdateResult;
     /** A measurement given by a function of the versor with its rates, which returns numbers. */
     updateNumbers(f: (versor: SimilitudeTangent) => NumberLike | NumberLike[], value: VectorLike, noise: CovarianceLike): UpdateResult;
     normalizedErrorSquared(x: Similitude): number;

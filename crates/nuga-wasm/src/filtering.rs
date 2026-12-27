@@ -1537,6 +1537,36 @@ impl WMotorFilter {
             f.update(&m)
         }))
     }
+    /// Known points and their images in a camera.
+    #[wasm_bindgen(js_name = updateCameraPoints)]
+    pub fn update_camera_points(
+        &mut self, camera: &crate::WProjectiveMap, points: &[f64], measured: &[f64], noise: &WNoise, seen_from: &str,
+    ) -> JsResult<WUpdateResult> {
+        let frame: Frame = parse(seen_from)?;
+        let q = camera.inner.matrix().nrows() - 1;
+        updated(motors_mut!(self, f => {
+            let s = f.estimate().states();
+            let n = s.model().euclidean().dimensions();
+            let m = MotorMeasurements::new(s).camera_points(&camera.inner, &columns(points, n)?, &columns(measured, q)?, noise, frame).map_err(je)?;
+            f.update(&m)
+        }))
+    }
+    /// Known lines, and two points of the image of each line in a camera.
+    #[wasm_bindgen(js_name = updateCameraLines)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn update_camera_lines(
+        &mut self, camera: &crate::WProjectiveMap, points: &[f64], directions: &[f64], starts: &[f64], ends: &[f64], noise: &WNoise, seen_from: &str,
+    ) -> JsResult<WUpdateResult> {
+        let frame: Frame = parse(seen_from)?;
+        updated(motors_mut!(self, f => {
+            let s = f.estimate().states();
+            let n = s.model().euclidean().dimensions();
+            let lines = (&columns(points, n)?, &columns(directions, n)?);
+            let seen = (&columns(starts, 2)?, &columns(ends, 2)?);
+            let m = MotorMeasurements::new(s).camera_lines(&camera.inner, lines, seen, noise, frame).map_err(je)?;
+            f.update(&m)
+        }))
+    }
     /// A measurement given by a function of the versor with its rates, which returns numbers.
     #[wasm_bindgen(js_name = updateNumbers)]
     pub fn update_numbers(&mut self, f: &Function, value: &[f64], noise: &WNoise) -> JsResult<WUpdateResult> {

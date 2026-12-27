@@ -23,6 +23,8 @@ mod geometry;
 pub use geometry::*;
 mod linalg;
 pub use linalg::*;
+mod outermorphisms;
+pub use outermorphisms::*;
 mod signals;
 pub use signals::*;
 mod symmetry;

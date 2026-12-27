@@ -7,6 +7,7 @@ use super::groups::reversal_matrix;
 use super::kernels::{block, complex_rank, fft_columns, realify, to_complex, unit_root, unrealify, CMat, CVector, Complex, I, ONE, ZERO};
 use crate::error::{value_err, Result};
 use crate::mat::{self, Mat, Vector};
+use crate::{Outermorphism, Space};
 use std::f64::consts::{FRAC_1_SQRT_2, FRAC_PI_2, FRAC_PI_4, PI};
 use std::sync::OnceLock;
 
@@ -142,6 +143,20 @@ impl ClarkeTransform {
     /// Z = Cₙu in the row order of [`Self::matrix`].
     pub fn analyze(&self, u: &CVector) -> CVector {
         to_complex(&self.matrix) * u
+    }
+    /// The reduced transform from the n channels to the planes of some sequence pairs k, or of all pairs if none is given.
+    ///
+    /// It is an outermorphism between Euclidean spaces with the two rows cosₖ, sinₖ for each pair, so it also maps bivectors, such as the
+    /// voltage-current bivector u ∧ i. The rows are orthonormal. The components it leaves out are lost.
+    pub fn get_plane_outermorphism(&self, pairs: &[usize]) -> Result<Outermorphism> {
+        let all: Vec<usize> = (1..=self.pair_count()).collect();
+        let pairs = if pairs.is_empty() { &all } else { pairs };
+        if pairs.iter().enumerate().any(|(i, k)| !all.contains(k) || pairs[..i].contains(k)) {
+            return value_err(format!("Expected different pairs from 1 to {}.", self.pair_count()));
+        }
+        let rows: Vec<usize> = pairs.iter().flat_map(|k| [2 * k - 1, 2 * k]).collect();
+        let matrix = Mat::from_fn(rows.len(), self.phases(), |i, j| self.matrix[(rows[i], j)]);
+        Outermorphism::from_matrix(&Space::euclidean(self.phases())?, &matrix, Some(&Space::euclidean(rows.len())?))
     }
 }
 

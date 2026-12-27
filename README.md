@@ -37,10 +37,10 @@ same numbers, and has these pieces:
 You do not need to know Rust to use the TypeScript package, the website and the single-file pages:
 the compiled WebAssembly is in the repository.
 
-This is version **0.11.0**. NuGA-Rust is one of five libraries with the same capabilities, in C#,
+This is version **0.13.0**. NuGA-Rust is one of five libraries with the same capabilities, in C#,
 Python, Julia, MATLAB and Rust/TypeScript: see [The NuGA family](#the-nuga-family).
 
-**Contents:** [The NuGA family](#the-nuga-family) · [What's new](#whats-new-in-v0110) · [Why NuGA-Rust?](#why-nuga-rust) · [Space families](#the-space-families) · [Library map](#library-map) · [Installation](#installation) · [Quick start](#quick-start) · [Numerics](#numerics) · [Geometry](#geometry-on-top-pga-cga-and-affine-subspaces) · [Multivectors, symmetry, rigid motions](#full-multivectors-symmetry-operators-and-rigid-motions) · [Calculus and estimation](#geometric-calculus-and-estimation) · [Kalman filters](#kalman-filters) · [Symmetric systems and signals](#symmetric-systems-and-signals) · [Working in Rust and TypeScript](#working-in-rust-and-typescript) · [Conventions](#conventions) · [Tests and validations](#tests-and-validations) · [Documentation](#documentation) · [Repository layout](#repository-layout) · [Background](#background-and-related-work) · [Citation](#citation) · [License](#license)
+**Contents:** [The NuGA family](#the-nuga-family) · [What's new](#whats-new-in-v0130) · [Why NuGA-Rust?](#why-nuga-rust) · [Space families](#the-space-families) · [Library map](#library-map) · [Installation](#installation) · [Quick start](#quick-start) · [Numerics](#numerics) · [Geometry](#geometry-on-top-pga-cga-and-affine-subspaces) · [Multivectors, symmetry, rigid motions](#full-multivectors-symmetry-operators-and-rigid-motions) · [Calculus and estimation](#geometric-calculus-and-estimation) · [Kalman filters](#kalman-filters) · [Symmetric systems and signals](#symmetric-systems-and-signals) · [Working in Rust and TypeScript](#working-in-rust-and-typescript) · [Conventions](#conventions) · [Tests and validations](#tests-and-validations) · [Documentation](#documentation) · [Repository layout](#repository-layout) · [Background](#background-and-related-work) · [Citation](#citation) · [License](#license)
 
 ## The NuGA family
 
@@ -58,20 +58,30 @@ The five libraries have the same version number, the same capabilities and simil
 examples on this page give the same numbers in each of them. NuGA.NET computes a file of reference
 values, and NuGApy records test cases for random inputs. The tests of the other libraries read both.
 
-## What's new in v0.11.0
+## What's new in v0.13.0
 
-- **Robust updates.** A robust loss gives wrong measurements a small weight: pass
-  `RobustLoss::huber()` (or `huber_at`) or `RobustLoss::student_t(4.0)?` (Rust), or
-  `{ kind: "huber" }` or `{ kind: "student", degreesOfFreedom: 4 }` (TypeScript), to a filter, or to
-  one update in place of the gate probability, optionally per group of measurements. Use Huber's
-  loss if wrong values are rare, and Student's t distribution if they are common.
-- **Unknown noise.** `NoiseEstimate` learns the process and measurement noise while the filter runs,
-  and `fit_noise` (`fitNoise`) finds the most likely noise for recorded data. See
-  [Wrong measurements and unknown noise](#wrong-measurements-and-unknown-noise).
-- **Fixed:** with a completely unknown start, a direction that no sensor had shown yet could get a
-  wrong covariance.
-- **Fixed:** if the noise of a step depends on the state, the smoother stopped slightly beside the
-  most probable path.
+This version also has the additions of 0.12.0, which were first in NuGA.NET and NuGApy only.
+
+- **Linear maps between two spaces (0.12.0).** `Outermorphism` (TypeScript `SpaceOutermorphism`) maps vectors, blades, bivectors and
+  multivectors from one quadratic space to another, by any `m × n` matrix. See
+  [Linear maps between spaces](#linear-maps-between-spaces).
+- **Affine maps, homographies and cameras (0.12.0)** for PGA, camera measurements for Kalman filters,
+  and reduced Clarke transforms that also map the voltage-current bivector.
+- **The parts of a linear map.** `singular_value_decomposition` and `polar_decomposition` split a map into
+  stretches and an isometry, for the metrics of both spaces. `pseudoinverse` gives the best
+  estimate from weighted measurements, and `low_rank_approximation` the closest simpler map.
+- **Flows.** `OuterDerivation` is the constant velocity of a linear flow. Its exponential is a map,
+  and the logarithm of a map gives it back. `fractional_power` and `interpolate` use both.
+- **Fits.** `ProjectiveMapFit` and `fit_outermorphism` (TypeScript `MapFit`) find affine maps, homographies, cameras and
+  other linear maps from measured points and lines, with robust losses and with the uncertainty of
+  the result. `camera_parameters` gives the calibration and the pose of a camera.
+- **Classification.** `is_automorphism`, `is_isometry`, `is_similitude` and 15 more tests, or all of
+  them in one step with `classify`.
+- **Invariants.** `determinant`, `sign_and_log_determinant`, `adjugate`, `volume_factor`, the
+  trace and `characteristic_coefficients`.
+- **Conversion to similitudes.** `to_similitude` works between two spaces too, if they have the same
+  metric matrix. `nearest_similitude` gives the closest similitude of any invertible map.
+- **Also new:** `symmetric_part`, `skew_bivector`, `restrict` (to a subspace) and `direct_sum`.
 
 Earlier versions: calculus, estimation, Kalman filters and symmetric systems came with 0.10.1; full
 multivectors, dual quaternions and symmetry operators with 0.6. Since 0.10.1, `reflection` of a PGA
@@ -132,6 +142,7 @@ class for each family, the types `Space`, `Subspace`, `Bivector` and `Similitude
 | Spaces, blades, bivectors and similitudes of the five families | `nuga::spaces`, `subspaces`, `bivectors`, `similitudes` | `Space`, `Subspace`, `Bivector`, `Similitude` |
 | Converters between metrics and coordinate layouts | `nuga::converters` | `WittConverter` |
 | PGA, CGA and affine subspaces | `nuga::geometry` | `Cga`, `CgaComponents`, `Pga`, `AffineSubspace` |
+| Linear maps between two spaces | `nuga::outermorphisms` | `SpaceOutermorphism`, `OuterDerivation`, `ProjectiveMap`, `MapFit` |
 | Sparse full multivectors in any metric, rotors, versors, outermorphisms, frames | `nuga::algebra` | `GeometricAlgebra`, `Multivector`, `Versor`, `Outermorphism`, `VectorFrame`, `ConformalSpace` |
 | Quaternions, dual quaternions, and linear maps stored by planes and directions | `nuga::linalg` | `Quaternion`, `DualQuaternion`, `MapSequence`, `interpolateOrthonormalFrames` |
 | Geometric calculus | `nuga::calculus`, `nuga::geometry::calculus` | `ScalarJet`, `jets`, `MultivectorJet`, `Calculus`, `ManifoldPoint`, `SpaceCalculus`, `VectorTangent`, `BivectorTangent`, `SubspaceTangent`, `SimilitudeTangent`, `GeometryCalculus` |
@@ -386,6 +397,124 @@ cga.decode_ipns_hyper_sphere_center(&moved)?;                  // → [1, 2, 5]
   `WittConverter`) turn a computation in one metric into a computation in another: symmetric to
   diagonal, inertia or Euclidean coordinates, bilinear spaces, and Witt to canonical coordinates.
 
+### Linear maps between spaces
+
+An outermorphism extends a linear map to blades by `f(a ∧ b) = f(a) ∧ f(b)`. Use it for maps between two
+spaces, and for maps that are not similitudes, such as projections and stretches.
+
+```typescript
+import { MapFit, Pga, ProjectiveMap, SpaceOutermorphism } from "@nuga/core";
+
+const spacetime = Space.fromSignature(3, 1);
+const flatten = SpaceOutermorphism.fromMatrix(spacetime, [[1, 0, 0, 1], [0, 2, 0, 0], [0, 0, 1, 1]], e3);
+flatten.map([1, 2, 3, 4]);                                     // → [5, 4, 7]
+flatten.map(spacetime.subspace([[1, 0], [0, 1], [0, 1], [0, 0]]));       // the image of a plane
+flatten.rank;                                                  // → 3
+flatten.kernel();                                              // the line of (1, 0, 1, -1)
+flatten.adjoint();                                             // f(x)·y = x·f̄(y) for the metrics of both spaces
+SpaceOutermorphism.hyperplaneReflection(spacetime, [1, 1, 0, 0]).determinant();    // → -1
+```
+
+```rust
+use nuga::outermorphisms::Outermorphism;
+
+let spacetime = Space::canonical(&[1., 1., 1., -1.])?;
+let f = Outermorphism::from_matrix(&spacetime, &Mat::from_row_slice(3, 4, &[1., 0., 0., 1., 0., 2., 0., 0., 0., 0., 1., 1.]), Some(&e3))?;
+f.map_vector(&vec(&[1., 2., 3., 4.]))?;                        // → [5, 4, 7]
+f.map(&spacetime.subspace(&Mat::from_row_slice(4, 2, &[1., 0., 0., 1., 0., 1., 0., 0.]), 1.0, false)?)?;    // the image of a plane
+f.rank();                                                      // → 3
+f.kernel()?;                                                   // the line of (1, 0, 1, -1)
+f.adjoint()?;                                                  // f(x)·y = x·f̄(y) for the metrics of both spaces
+Outermorphism::hyperplane_reflection(&spacetime, &[1., 1., 0., 0.], None)?.determinant()?;    // → -1
+```
+
+A map has the decompositions of its matrix, for the metrics of its spaces, and tests for its kind:
+
+```typescript
+const sheet = SpaceOutermorphism.fromMatrix(Space.euclidean(2), [[1.2, 0.5], [0, 0.9]]);      // the deformation of a sheet
+sheet.singularValueDecomposition().singularValues;             // → [1.3709, 0.7878]
+sheet.determinant();                                           // → 1.08
+const { isometry, stretch } = sheet.polarDecomposition();      // first the stretch, then the isometry
+isometry.toSimilitude();                                       // a rotation by 13.39 degrees
+[sheet.isAutomorphism(), sheet.isSimilitude(), isometry.isRotation()];   // → [true, false, true]
+sheet.log().exp(0.5);                                          // the state after half of the time
+```
+
+```rust
+let sheet = Outermorphism::from_matrix(&Space::euclidean(2)?, &Mat::from_row_slice(2, 2, &[1.2, 0.5, 0., 0.9]), None)?;
+sheet.singular_value_decomposition()?.singular_values.clone(); // → [1.3709, 0.7878]
+sheet.determinant()?;                                          // → 1.08
+let parts = sheet.polar_decomposition()?;                      // first the stretch, then the isometry
+parts.isometry.to_similitude()?;                               // a rotation by 13.39 degrees
+(sheet.is_automorphism(), sheet.is_similitude(), parts.isometry.is_rotation());    // → (true, false, true)
+sheet.log()?.exp(0.5)?;                                        // the state after half of the time
+```
+
+For PGA there are maps of points, lines and planes: `affine_map`, `homography` and `pinhole_camera` of
+`PGaGeometricSpace` in Rust, and the factories of `ProjectiveMap` in TypeScript:
+
+```typescript
+const pga = Pga.create(3);
+const camera = ProjectiveMap.pinholeCamera(pga, [[800, 0, 320], [0, 800, 240], [0, 0, 1]]);
+camera.mapPoint([1, 0.5, 4]);                                  // → [520, 340]
+const imageLine = camera.mapFlat(pga.line([1, 0.5, 4], [0, 1, 1]));      // the image of a line
+camera.pullBackFlat(imageLine);                                // the plane through the camera and the line
+```
+
+```rust
+use nuga::geometry::PGaGeometricSpace;
+
+let pga = PGaGeometricSpace::create(3)?;
+let calibration = Mat::from_row_slice(3, 3, &[800., 0., 320., 0., 800., 240., 0., 0., 1.]);
+let camera = pga.pinhole_camera(&calibration, None, None, None)?;
+camera.map_point(&[1., 0.5, 4.])?;                             // → [520, 340]
+let image_line = camera.map_flat(&pga.line(&[1., 0.5, 4.], &[0., 1., 1.], 1.0)?)?;    // the image of a line
+camera.pull_back_flat(&image_line)?;                           // the plane through the camera and the line
+```
+
+Maps can be found from measured data. Here a camera is found from the corners and the face centres of a
+cube, seen with whole pixels (simulated data). One corner has a wrong match, which the robust loss
+almost ignores:
+
+```typescript
+const original = ProjectiveMap.pinholeCamera(pga, [[800, 0, 320], [0, 800, 240], [0, 0, 1]], undefined, [0.1, -0.2, 6]);
+const cube = [
+  ...[-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => [x, y, z]))),
+  [1, 0, 0], [0, 1, 0], [0, 0, 1], [-1, 0, 0], [0, -1, 0], [0, 0, -1],
+];
+const pixels = cube.map((x) => [...original.mapPoint(x)].map(Math.round));
+pixels[3] = [pixels[3][0] + 40, pixels[3][1] - 25];            // a wrong match
+
+const found = MapFit.camera(pga, { source: cube, target: pixels }, { loss: { kind: "student" } });
+found.map.cameraParameters().calibration.get(0, 0);            // → 801.1 pixels
+found.map.cameraParameters().translation;                      // → [0.111, -0.190, 6.004]
+found.weights[3];                                              // → 0.00025
+```
+
+```rust
+use nuga::estimation::{MapFitData, MapFitOptions, ProjectiveMapFit};
+use nuga::filtering::RobustLoss;
+
+let original = pga.pinhole_camera(&calibration, None, Some(&[0.1, -0.2, 6.]), None)?;
+let mut cube: Vec<f64> = (0..8).flat_map(|k| [4, 2, 1].map(|bit| if k & bit == 0 { -1.0 } else { 1.0 })).collect();
+cube.extend([1., 0., 0., 0., 1., 0., 0., 0., 1., -1., 0., 0., 0., -1., 0., 0., 0., -1.]);
+let cube = Mat::from_column_slice(3, 14, &cube);
+let mut pixels = original.map_points(&cube)?.map(f64::round);
+pixels[(0, 3)] += 40.0;                                        // a wrong match
+pixels[(1, 3)] -= 25.0;
+
+let options = MapFitOptions { loss: Some(RobustLoss::student_t(4.0)?), ..Default::default() };
+let found = ProjectiveMapFit::new(&pga, Some(&PGaGeometricSpace::create(2)?)).with_options(options).fit(&MapFitData::from_points(&cube, &pixels))?;
+found.map.camera_parameters()?.calibration[(0, 0)];            // → 801.1 pixels
+found.map.camera_parameters()?.translation;                    // → [0.111, -0.190, 6.004]
+found.weights[3];                                              // → 0.00025
+```
+
+- In a space with an indefinite metric, some maps have no singular value decomposition or no polar
+  decomposition. These methods then give an error. The metric of PGA is degenerate, so for an affine map
+  use its linear part.
+- Not every map has a real logarithm: a reflection has none.
+
 ## Full multivectors, symmetry operators, and rigid motions
 
 Multivectors hold only their nonzero terms, in any metric, with rotors, versors, outermorphisms and
@@ -436,9 +565,10 @@ derivatives are exact up to rounding, and there is no step size to choose.
 | Rates of points, lines, planes, circles, spheres and motions in PGA and CGA, and velocities of moving bodies | `nuga::geometry::calculus`; `GeometryCalculus` |
 | Fits of flats, circles and spheres | `nuga::estimation::{fit_flat, fit_round}`; `ObjectFit` |
 | Fits of motors, similarities and conformal maps | `TransformationFit` in both languages |
+| Fits of linear maps, affine maps, homographies and cameras, from points and lines | `ProjectiveMapFit`, `fit_outermorphism`; `MapFit` |
 
 ```typescript
-import { Calculus, MotorStates, Pga, SpaceCalculus, TransformationFit } from "@nuga/core";
+import { Calculus, MotorStates, SpaceCalculus, TransformationFit } from "@nuga/core";
 
 Calculus.gradient((x) => x.norm(), ga.vector([1, 2, 2]));      // x / |x|, → (1/3, 2/3, 2/3)
 
@@ -447,7 +577,6 @@ const halfSpin = e3.bivector([[0, 0, 0.5], [0, 0, 0], [-0.5, 0, 0]]);
 SpaceCalculus.differential(e3, (b) => b.exp().mapVector([1, 2, 3]), halfSpin, [0, 1, 0]);   // → [2.1533, 0, -2.3159]
 
 // The rigid motion that fits measured points best
-const pga = Pga.create(3);
 const poses = MotorStates.pga(pga);
 const points = [[0, 0, 0], [1, 0, 0], [0, 2, 0], [0, 0, 3]];
 const measured = [[1, 0, 0], [1, 1, 0.01], [-1, 0, 0], [1, 0, 3]];
@@ -458,7 +587,7 @@ poses.decode(fit.transformation).translation;                  // → [1.0005, 0
 ```rust
 use nuga::calculus::{self, spaces, Variable};
 use nuga::estimation::TransformationFit;
-use nuga::geometry::{PGaGeometricSpace, TransformationGroup};
+use nuga::geometry::TransformationGroup;
 
 calculus::gradient(|y| y.norm(), &ga.vector(&[1., 2., 2.])?, &Variable::all().dimension(3))?;    // → (1/3, 2/3, 2/3)
 
@@ -469,7 +598,6 @@ let half_spin = e3.bivector_from_outer_product(&vec(&[0.5, 0., 0.]), &vec(&[0., 
 spaces::differential(|b| b.exp()?.map_vector(&p), &half_spin, &spin)?;    // → [2.1533, 0, -2.3159]
 
 // The rigid motion that fits measured points best. The columns are points.
-let pga = PGaGeometricSpace::create(3)?;
 let points = Mat::from_column_slice(3, 4, &[0., 0., 0., 1., 0., 0., 0., 2., 0., 0., 0., 3.]);
 let measured = Mat::from_column_slice(3, 4, &[1., 0., 0., 1., 1., 0.01, -1., 0., 0., 1., 0., 3.]);
 let fit = TransformationFit::new(&pga, TransformationGroup::Rigid)?.points(&points, &measured, None, None)?;
@@ -804,7 +932,7 @@ The only other roughly similar implementations are [TbGAL](https://github.com/Pr
 If you use NuGA-Rust in academic or scientific work, please cite the Zenodo archive of NuGApy,
 https://doi.org/10.5281/zenodo.25012349:
 
-> Ahmad Hosny Eid. (2026). *NuGApy: Numerical geometric algebra for Python — over real quadratic spaces of any signature* (v0.11.0). Zenodo. https://doi.org/10.5281/zenodo.25012349
+> Ahmad Hosny Eid. (2026). *NuGApy: Numerical geometric algebra for Python — over real quadratic spaces of any signature* (v0.13.0). Zenodo. https://doi.org/10.5281/zenodo.25012349
 
 ```bibtex
 @software{nugapy_25012349,
@@ -812,7 +940,7 @@ https://doi.org/10.5281/zenodo.25012349:
   title        = {NuGApy: Numerical geometric algebra for Python — over real quadratic spaces of any signature},
   year         = {2026},
   publisher    = {Zenodo},
-  version      = {v0.11.0},
+  version      = {v0.13.0},
   doi          = {10.5281/zenodo.25012349},
   url          = {https://doi.org/10.5281/zenodo.25012349}
 }

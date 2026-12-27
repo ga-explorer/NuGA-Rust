@@ -86,7 +86,7 @@ fn orthonormalize_by_qr(a: &Mat, weight: f64, tol: &Tolerances) -> (Mat, f64) {
 ///
 /// The lengths of the mapped columns are results of the map, not a choice of the caller, so they are compared with
 /// `floor` (rank tolerance times the size of the map) and not with each other.
-fn orthonormalize_image(mapped: &Mat, weight: f64, floor: f64) -> Option<(Mat, f64)> {
+pub(crate) fn orthonormalize_image(mapped: &Mat, weight: f64, floor: f64) -> Option<(Mat, f64)> {
     let (n, k) = mapped.shape();
     if k > n {
         return None;

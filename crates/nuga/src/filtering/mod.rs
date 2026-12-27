@@ -33,7 +33,7 @@ pub use extended_poses::{ExtendedPoseMeasurements, ExtendedPoseStates, HasExtend
 pub use gaussian::{Gaussian, LinearPart, SamplePoints};
 pub use kalman_filter::{KalmanFilter, StateMeasurement, UpdateMode};
 pub use linear::{LinearKalmanFilter, UpdateResult};
-pub use motors::{Frame, MotorMeasurements};
+pub use motors::{CameraMatrix, Frame, MotorMeasurements};
 pub use noise_estimation::{fit_noise, fit_noise_with, LikelihoodFilter, MappedNoise, NoiseEstimate, NoiseFit, NoiseLearner, NoiseStructure};
 pub use polyphase::{PolyphaseComponent, PolyphaseEstimate, PolyphaseModel, PolyphaseTracker};
 pub use pose_symmetry::{marker_symmetries, PoseSymmetry};

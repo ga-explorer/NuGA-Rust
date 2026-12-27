@@ -92,6 +92,11 @@
 "estimation/fitted_objects.py" = { rust = ["crates/nuga/src/estimation/fitted_objects.rs"], status = "ported" }
 "estimation/least_squares.py"  = { rust = ["crates/nuga/src/estimation/least_squares.rs"], status = "ported" }
 "estimation/transformations.py" = { rust = ["crates/nuga/src/estimation/transformations.rs"], status = "ported" }
+"estimation/linear_maps.py"    = { rust = ["crates/nuga/src/estimation/linear_maps.rs"], status = "ported" }
+"outermorphisms/outermorphism.py" = { rust = ["crates/nuga/src/outermorphisms/outermorphism.rs", "crates/nuga/src/outermorphisms/kind.rs", "crates/nuga/src/outermorphisms/mod.rs"], status = "ported" }
+"outermorphisms/decompositions.py" = { rust = ["crates/nuga/src/outermorphisms/decompositions.rs"], status = "ported" }
+"outermorphisms/derivation.py" = { rust = ["crates/nuga/src/outermorphisms/derivation.rs"], status = "ported" }
+"geometry/projective_maps.py"  = { rust = ["crates/nuga/src/geometry/projective_maps.rs"], status = "ported" }
 "filtering/consistency.py"     = { rust = ["crates/nuga/src/filtering/consistency.rs"], status = "ported" }
 "filtering/covariance.py"      = { rust = ["crates/nuga/src/filtering/covariance.rs"], status = "ported" }
 "filtering/covariance_symmetry.py" = { rust = ["crates/nuga/src/filtering/covariance_symmetry.rs"], status = "ported" }

@@ -3641,6 +3641,295 @@ export class WManifoldPoint {
 if (Symbol.dispose) WManifoldPoint.prototype[Symbol.dispose] = WManifoldPoint.prototype.free;
 
 /**
+ * The options of a fit of maps.
+ */
+export class WMapFitOptions {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WMapFitOptionsFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wmapfitoptions_free(ptr, 0);
+    }
+    /**
+     * The linear map between two spaces that fits some vectors.
+     * @param {WSpace} input
+     * @param {WSpace} output
+     * @param {Float64Array | number[]} source
+     * @param {Float64Array | number[]} target
+     * @param {Float64Array | number[] | null} [weights]
+     * @returns {WMapFitResult}
+     */
+    fitLinear(input, output, source, target, weights) {
+        _assertClass(input, WSpace);
+        _assertClass(output, WSpace);
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passArrayF64ToWasm0(source, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF64ToWasm0(target, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = isLikeNone(weights) ? 0 : passArrayF64ToWasm0(weights, wasm.__wbindgen_malloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 8, 8); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+            throw e;
+        }
+        const ret = wasm.wmapfitoptions_fitLinear(this.__wbg_ptr, input.__wbg_ptr, output.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMapFitResult.__wrap(ret[0]);
+    }
+    /**
+     * An affine map, a homography or a camera from points and from lines with two points each.
+     * @param {WPga} input
+     * @param {WPga} output
+     * @param {boolean} is_affine
+     * @param {Float64Array | number[]} source
+     * @param {Float64Array | number[]} target
+     * @param {Float64Array | number[]} starts
+     * @param {Float64Array | number[]} ends
+     * @param {Float64Array | number[]} target_starts
+     * @param {Float64Array | number[]} target_ends
+     * @param {Float64Array | number[] | null} [weights]
+     * @param {Float64Array | number[] | null} [line_weights]
+     * @returns {WMapFitResult}
+     */
+    fitProjective(input, output, is_affine, source, target, starts, ends, target_starts, target_ends, weights, line_weights) {
+        _assertClass(input, WPga);
+        _assertClass(output, WPga);
+        const val9 = +is_affine;
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7;
+        try {
+            ptr0 = passArrayF64ToWasm0(source, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF64ToWasm0(target, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passArrayF64ToWasm0(starts, wasm.__wbindgen_malloc);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = passArrayF64ToWasm0(ends, wasm.__wbindgen_malloc);
+            len3 = WASM_VECTOR_LEN;
+            ptr4 = passArrayF64ToWasm0(target_starts, wasm.__wbindgen_malloc);
+            len4 = WASM_VECTOR_LEN;
+            ptr5 = passArrayF64ToWasm0(target_ends, wasm.__wbindgen_malloc);
+            len5 = WASM_VECTOR_LEN;
+            ptr6 = isLikeNone(weights) ? 0 : passArrayF64ToWasm0(weights, wasm.__wbindgen_malloc);
+            len6 = WASM_VECTOR_LEN;
+            ptr7 = isLikeNone(line_weights) ? 0 : passArrayF64ToWasm0(line_weights, wasm.__wbindgen_malloc);
+            len7 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr7) { wasm.__wbindgen_free(ptr7, len7 * 8, 8); }
+            if (ptr6) { wasm.__wbindgen_free(ptr6, len6 * 8, 8); }
+            if (ptr5) { wasm.__wbindgen_free(ptr5, len5 * 8, 8); }
+            if (ptr4) { wasm.__wbindgen_free(ptr4, len4 * 8, 8); }
+            if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 8, 8); }
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 8, 8); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+            throw e;
+        }
+        const ret = wasm.wmapfitoptions_fitProjective(this.__wbg_ptr, input.__wbg_ptr, output.__wbg_ptr, val9, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, ptr6, len6, ptr7, len7);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMapFitResult.__wrap(ret[0]);
+    }
+    /**
+     * The loss is `[1, threshold]` for Huber's loss, where 0 is the default, or `[2, degrees of freedom]` for Student's t distribution.
+     * @param {Float64Array | number[] | null | undefined} loss
+     * @param {number | null | undefined} standard_deviation
+     * @param {number} start_count
+     * @param {number} max_iterations
+     * @param {number} tolerance
+     */
+    constructor(loss, standard_deviation, start_count, max_iterations, tolerance) {
+        const val2 = +(isLikeNone(standard_deviation) ? 0 : standard_deviation);
+        const val3 = +start_count;
+        const val4 = +max_iterations;
+        const val5 = +tolerance;
+        var ptr0 = isLikeNone(loss) ? 0 : passArrayF64ToWasm0(loss, wasm.__wbindgen_malloc);
+        var len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wmapfitoptions_new(ptr0, len0, !isLikeNone(standard_deviation), val2, val3, val4, val5);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        this.__wbg_ptr = ret[0];
+        WMapFitOptionsFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+}
+if (Symbol.dispose) WMapFitOptions.prototype[Symbol.dispose] = WMapFitOptions.prototype.free;
+
+/**
+ * A fitted map with its uncertainty.
+ */
+export class WMapFitResult {
+    static __wrap(ptr) {
+        const obj = Object.create(WMapFitResult.prototype);
+        obj.__wbg_ptr = ptr;
+        WMapFitResultFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WMapFitResultFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wmapfitresult_free(ptr, 0);
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    covariance() {
+        const ret = wasm.wmapfitresult_covariance(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {number}
+     */
+    get error() {
+        const ret = wasm.wmapfitresult_error(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * @returns {boolean}
+     */
+    get isConverged() {
+        const ret = wasm.wmapfitresult_isConverged(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {number}
+     */
+    get iterations() {
+        const ret = wasm.wmapfitresult_iterations(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    lineResiduals() {
+        const ret = wasm.wmapfitresult_lineResiduals(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {WSpaceOutermorphism | undefined}
+     */
+    linearMap() {
+        const ret = wasm.wmapfitresult_linearMap(this.__wbg_ptr);
+        return ret === 0 ? undefined : WSpaceOutermorphism.__wrap(ret);
+    }
+    /**
+     * @param {Float64Array | number[]} point
+     * @returns {Float64Array}
+     */
+    pointCovariance(point) {
+        const ptr0 = passArrayF64ToWasm0(point, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wmapfitresult_pointCovariance(this.__wbg_ptr, ptr0, len0);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v2;
+    }
+    /**
+     * @returns {WProjectiveMap | undefined}
+     */
+    projectiveMap() {
+        const ret = wasm.wmapfitresult_projectiveMap(this.__wbg_ptr);
+        return ret === 0 ? undefined : WProjectiveMap.__wrap(ret);
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    residuals() {
+        const ret = wasm.wmapfitresult_residuals(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {number}
+     */
+    get standardDeviation() {
+        const ret = wasm.wmapfitresult_standardDeviation(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    weights() {
+        const ret = wasm.wmapfitresult_weights(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+}
+if (Symbol.dispose) WMapFitResult.prototype[Symbol.dispose] = WMapFitResult.prototype.free;
+
+/**
+ * The parts of a map.
+ */
+export class WMapPolarDecomposition {
+    static __wrap(ptr) {
+        const obj = Object.create(WMapPolarDecomposition.prototype);
+        obj.__wbg_ptr = ptr;
+        WMapPolarDecompositionFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WMapPolarDecompositionFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wmappolardecomposition_free(ptr, 0);
+    }
+    /**
+     * @returns {WSpaceOutermorphism}
+     */
+    isometry() {
+        const ret = wasm.wmappolardecomposition_isometry(this.__wbg_ptr);
+        return WSpaceOutermorphism.__wrap(ret);
+    }
+    /**
+     * @returns {WSpaceOutermorphism}
+     */
+    outputStretch() {
+        const ret = wasm.wmappolardecomposition_outputStretch(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WSpaceOutermorphism}
+     */
+    stretch() {
+        const ret = wasm.wmappolardecomposition_stretch(this.__wbg_ptr);
+        return WSpaceOutermorphism.__wrap(ret);
+    }
+}
+if (Symbol.dispose) WMapPolarDecomposition.prototype[Symbol.dispose] = WMapPolarDecomposition.prototype.free;
+
+/**
  * An ordered product of plane rotations and directional scalings of ℝⁿ; the first map is applied first.
  */
 export class WMapSequence {
@@ -4050,6 +4339,78 @@ export class WMotorFilter {
     tell(report) {
         _assertClass(report, WFitReport);
         wasm.wmotorfilter_tell(this.__wbg_ptr, report.__wbg_ptr);
+    }
+    /**
+     * Known lines, and two points of the image of each line in a camera.
+     * @param {WProjectiveMap} camera
+     * @param {Float64Array | number[]} points
+     * @param {Float64Array | number[]} directions
+     * @param {Float64Array | number[]} starts
+     * @param {Float64Array | number[]} ends
+     * @param {WNoise} noise
+     * @param {string} seen_from
+     * @returns {WUpdateResult}
+     */
+    updateCameraLines(camera, points, directions, starts, ends, noise, seen_from) {
+        _assertClass(camera, WProjectiveMap);
+        _assertClass(noise, WNoise);
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4;
+        try {
+            ptr0 = passArrayF64ToWasm0(points, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF64ToWasm0(directions, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passArrayF64ToWasm0(starts, wasm.__wbindgen_malloc);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = passArrayF64ToWasm0(ends, wasm.__wbindgen_malloc);
+            len3 = WASM_VECTOR_LEN;
+            ptr4 = passStringToWasm0(seen_from, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len4 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr4) { wasm.__wbindgen_free(ptr4, len4 * 1, 1); }
+            if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 8, 8); }
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 8, 8); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+            throw e;
+        }
+        const ret = wasm.wmotorfilter_updateCameraLines(this.__wbg_ptr, camera.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, noise.__wbg_ptr, ptr4, len4);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WUpdateResult.__wrap(ret[0]);
+    }
+    /**
+     * Known points and their images in a camera.
+     * @param {WProjectiveMap} camera
+     * @param {Float64Array | number[]} points
+     * @param {Float64Array | number[]} measured
+     * @param {WNoise} noise
+     * @param {string} seen_from
+     * @returns {WUpdateResult}
+     */
+    updateCameraPoints(camera, points, measured, noise, seen_from) {
+        _assertClass(camera, WProjectiveMap);
+        _assertClass(noise, WNoise);
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passArrayF64ToWasm0(points, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF64ToWasm0(measured, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(seen_from, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+            throw e;
+        }
+        const ret = wasm.wmotorfilter_updateCameraPoints(this.__wbg_ptr, camera.__wbg_ptr, ptr0, len0, ptr1, len1, noise.__wbg_ptr, ptr2, len2);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WUpdateResult.__wrap(ret[0]);
     }
     /**
      * @param {Float64Array | number[]} directions
@@ -5819,6 +6180,211 @@ export class WObjectFit {
 if (Symbol.dispose) WObjectFit.prototype[Symbol.dispose] = WObjectFit.prototype.free;
 
 /**
+ * The generator of a linear flow.
+ */
+export class WOuterDerivation {
+    static __wrap(ptr) {
+        const obj = Object.create(WOuterDerivation.prototype);
+        obj.__wbg_ptr = ptr;
+        WOuterDerivationFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WOuterDerivationFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wouterderivation_free(ptr, 0);
+    }
+    /**
+     * @param {WOuterDerivation} other
+     * @returns {WOuterDerivation}
+     */
+    add(other) {
+        _assertClass(other, WOuterDerivation);
+        const ret = wasm.wouterderivation_add(this.__wbg_ptr, other.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WOuterDerivation.__wrap(ret[0]);
+    }
+    /**
+     * @param {WOuterDerivation} other
+     * @returns {WOuterDerivation}
+     */
+    commutator(other) {
+        _assertClass(other, WOuterDerivation);
+        const ret = wasm.wouterderivation_commutator(this.__wbg_ptr, other.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WOuterDerivation.__wrap(ret[0]);
+    }
+    /**
+     * @param {number} grade
+     * @returns {Float64Array}
+     */
+    compoundMatrix(grade) {
+        const ret = wasm.wouterderivation_compoundMatrix(this.__wbg_ptr, grade);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @param {number} time
+     * @returns {WSpaceOutermorphism}
+     */
+    exp(time) {
+        const ret = wasm.wouterderivation_exp(this.__wbg_ptr, time);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @param {WBivector} bivector
+     * @returns {WOuterDerivation}
+     */
+    static fromBivector(bivector) {
+        _assertClass(bivector, WBivector);
+        const ret = wasm.wouterderivation_fromBivector(bivector.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WOuterDerivation.__wrap(ret[0]);
+    }
+    /**
+     * @param {WSpace} space
+     * @param {Float64Array | number[]} matrix
+     * @returns {WOuterDerivation}
+     */
+    static fromMatrix(space, matrix) {
+        _assertClass(space, WSpace);
+        const ptr0 = passArrayF64ToWasm0(matrix, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wouterderivation_fromMatrix(space.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WOuterDerivation.__wrap(ret[0]);
+    }
+    /**
+     * @returns {boolean}
+     */
+    generatesIsometries() {
+        const ret = wasm.wouterderivation_generatesIsometries(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @param {WBivector} x
+     * @returns {WBivector}
+     */
+    mapBivector(x) {
+        _assertClass(x, WBivector);
+        const ret = wasm.wouterderivation_mapBivector(this.__wbg_ptr, x.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WBivector.__wrap(ret[0]);
+    }
+    /**
+     * @param {WMultivector} x
+     * @returns {WMultivector}
+     */
+    mapMultivector(x) {
+        _assertClass(x, WMultivector);
+        const ret = wasm.wouterderivation_mapMultivector(this.__wbg_ptr, x.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    matrix() {
+        const ret = wasm.wouterderivation_matrix(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @param {WSubspace} x
+     * @returns {WSubspaceTangent}
+     */
+    rateOf(x) {
+        _assertClass(x, WSubspace);
+        const ret = wasm.wouterderivation_rateOf(this.__wbg_ptr, x.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSubspaceTangent.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WBivector}
+     */
+    skewBivector() {
+        const ret = wasm.wouterderivation_skewBivector(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WBivector.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WSpace}
+     */
+    space() {
+        const ret = wasm.wouterderivation_space(this.__wbg_ptr);
+        return WSpace.__wrap(ret);
+    }
+    /**
+     * @returns {WOuterDerivation}
+     */
+    symmetricPart() {
+        const ret = wasm.wouterderivation_symmetricPart(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WOuterDerivation.__wrap(ret[0]);
+    }
+    /**
+     * @param {number} factor
+     * @returns {WOuterDerivation}
+     */
+    times(factor) {
+        const ret = wasm.wouterderivation_times(this.__wbg_ptr, factor);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WOuterDerivation.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WSpaceOutermorphism}
+     */
+    toOutermorphism() {
+        const ret = wasm.wouterderivation_toOutermorphism(this.__wbg_ptr);
+        return WSpaceOutermorphism.__wrap(ret);
+    }
+    /**
+     * @returns {number}
+     */
+    trace() {
+        const ret = wasm.wouterderivation_trace(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+}
+if (Symbol.dispose) WOuterDerivation.prototype[Symbol.dispose] = WOuterDerivation.prototype.free;
+
+/**
  * The extension of a linear map of vectors to the whole algebra.
  */
 export class WOutermorphism {
@@ -5917,6 +6483,96 @@ export class WOutermorphism {
     }
 }
 if (Symbol.dispose) WOutermorphism.prototype[Symbol.dispose] = WOutermorphism.prototype.free;
+
+/**
+ * The principal directions and stretches of a map.
+ */
+export class WOutermorphismSvd {
+    static __wrap(ptr) {
+        const obj = Object.create(WOutermorphismSvd.prototype);
+        obj.__wbg_ptr = ptr;
+        WOutermorphismSvdFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WOutermorphismSvdFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_woutermorphismsvd_free(ptr, 0);
+    }
+    /**
+     * @param {number} grade
+     * @returns {WSubspace}
+     */
+    inputSubspace(grade) {
+        const ret = wasm.woutermorphismsvd_inputSubspace(this.__wbg_ptr, grade);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSubspace.__wrap(ret[0]);
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    inputVectors() {
+        const ret = wasm.woutermorphismsvd_inputVectors(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @param {number} grade
+     * @returns {number}
+     */
+    largestGain(grade) {
+        const ret = wasm.woutermorphismsvd_largestGain(this.__wbg_ptr, grade);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+    /**
+     * @param {number} grade
+     * @returns {WSubspace}
+     */
+    outputSubspace(grade) {
+        const ret = wasm.woutermorphismsvd_outputSubspace(this.__wbg_ptr, grade);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSubspace.__wrap(ret[0]);
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    outputVectors() {
+        const ret = wasm.woutermorphismsvd_outputVectors(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {number}
+     */
+    get rank() {
+        const ret = wasm.woutermorphismsvd_rank(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    singularValues() {
+        const ret = wasm.woutermorphismsvd_singularValues(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+}
+if (Symbol.dispose) WOutermorphismSvd.prototype[Symbol.dispose] = WOutermorphismSvd.prototype.free;
 
 /**
  * Projective geometric algebra over R^n (Galilean space of dimension n + 1).
@@ -6855,6 +7511,337 @@ export class WPrediction {
     }
 }
 if (Symbol.dispose) WPrediction.prototype[Symbol.dispose] = WPrediction.prototype.free;
+
+/**
+ * An affine map, a homography or a camera.
+ */
+export class WProjectiveMap {
+    static __wrap(ptr) {
+        const obj = Object.create(WProjectiveMap.prototype);
+        obj.__wbg_ptr = ptr;
+        WProjectiveMapFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WProjectiveMapFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wprojectivemap_free(ptr, 0);
+    }
+    /**
+     * @param {WPga} space
+     * @param {Float64Array | number[] | null | undefined} linear
+     * @param {Float64Array | number[] | null | undefined} translation
+     * @param {WPga} output
+     * @returns {WProjectiveMap}
+     */
+    static affine(space, linear, translation, output) {
+        _assertClass(space, WPga);
+        _assertClass(output, WPga);
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = isLikeNone(linear) ? 0 : passArrayF64ToWasm0(linear, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = isLikeNone(translation) ? 0 : passArrayF64ToWasm0(translation, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+            throw e;
+        }
+        const ret = wasm.wprojectivemap_affine(space.__wbg_ptr, ptr0, len0, ptr1, len1, output.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WProjectiveMap.__wrap(ret[0]);
+    }
+    /**
+     * The calibration, the rotation and the translation, one after the other.
+     * @returns {Float64Array}
+     */
+    cameraParameters() {
+        const ret = wasm.wprojectivemap_cameraParameters(this.__wbg_ptr);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @param {WPga} space
+     * @param {Float64Array | number[]} calibration
+     * @param {Float64Array | number[] | null} [rotation]
+     * @param {Float64Array | number[] | null} [translation]
+     * @returns {WProjectiveMap}
+     */
+    static camera(space, calibration, rotation, translation) {
+        _assertClass(space, WPga);
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passArrayF64ToWasm0(calibration, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = isLikeNone(rotation) ? 0 : passArrayF64ToWasm0(rotation, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = isLikeNone(translation) ? 0 : passArrayF64ToWasm0(translation, wasm.__wbindgen_malloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 8, 8); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+            throw e;
+        }
+        const ret = wasm.wprojectivemap_camera(space.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WProjectiveMap.__wrap(ret[0]);
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    center() {
+        const ret = wasm.wprojectivemap_center(this.__wbg_ptr);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {number}
+     */
+    get cols() {
+        const ret = wasm.wprojectivemap_cols(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @param {WProjectiveMap} first
+     * @returns {WProjectiveMap}
+     */
+    compose(first) {
+        _assertClass(first, WProjectiveMap);
+        const ret = wasm.wprojectivemap_compose(this.__wbg_ptr, first.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WProjectiveMap.__wrap(ret[0]);
+    }
+    /**
+     * @param {Float64Array | number[]} points
+     * @returns {Float64Array}
+     */
+    depths(points) {
+        const ptr0 = passArrayF64ToWasm0(points, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wprojectivemap_depths(this.__wbg_ptr, ptr0, len0);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v2;
+    }
+    /**
+     * @param {WPga} space
+     * @param {Float64Array | number[]} matrix
+     * @param {WPga} output
+     * @returns {WProjectiveMap}
+     */
+    static homography(space, matrix, output) {
+        _assertClass(space, WPga);
+        _assertClass(output, WPga);
+        const ptr0 = passArrayF64ToWasm0(matrix, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wprojectivemap_homography(space.__wbg_ptr, ptr0, len0, output.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WProjectiveMap.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WPga}
+     */
+    inputSpace() {
+        const ret = wasm.wprojectivemap_inputSpace(this.__wbg_ptr);
+        return WPga.__wrap(ret);
+    }
+    /**
+     * @param {WProjectiveMap} other
+     * @param {number} t
+     * @returns {WProjectiveMap}
+     */
+    interpolate(other, t) {
+        _assertClass(other, WProjectiveMap);
+        const ret = wasm.wprojectivemap_interpolate(this.__wbg_ptr, other.__wbg_ptr, t);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WProjectiveMap.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WProjectiveMap}
+     */
+    inverse() {
+        const ret = wasm.wprojectivemap_inverse(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WProjectiveMap.__wrap(ret[0]);
+    }
+    /**
+     * @returns {boolean}
+     */
+    get isAffine() {
+        const ret = wasm.wprojectivemap_isAffine(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {WSpaceOutermorphism}
+     */
+    linearPart() {
+        const ret = wasm.wprojectivemap_linearPart(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @param {WSubspace} flat
+     * @returns {WSubspace}
+     */
+    mapDualFlat(flat) {
+        _assertClass(flat, WSubspace);
+        const ret = wasm.wprojectivemap_mapDualFlat(this.__wbg_ptr, flat.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSubspace.__wrap(ret[0]);
+    }
+    /**
+     * @param {WSubspaceTangent} flat
+     * @returns {WSubspaceTangent}
+     */
+    mapFlatTangent(flat) {
+        _assertClass(flat, WSubspaceTangent);
+        const ret = wasm.wprojectivemap_mapFlatTangent(this.__wbg_ptr, flat.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSubspaceTangent.__wrap(ret[0]);
+    }
+    /**
+     * @param {WSubspace} flat
+     * @returns {WSubspace}
+     */
+    mapFlat(flat) {
+        _assertClass(flat, WSubspace);
+        const ret = wasm.wprojectivemap_mapFlat(this.__wbg_ptr, flat.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSubspace.__wrap(ret[0]);
+    }
+    /**
+     * @param {Float64Array | number[]} points
+     * @returns {Float64Array}
+     */
+    mapPoints(points) {
+        const ptr0 = passArrayF64ToWasm0(points, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wprojectivemap_mapPoints(this.__wbg_ptr, ptr0, len0);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v2;
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    matrix() {
+        const ret = wasm.wprojectivemap_matrix(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @param {WPga} space
+     * @param {WSimilitude} motor
+     * @returns {WProjectiveMap}
+     */
+    static ofMotor(space, motor) {
+        _assertClass(space, WPga);
+        _assertClass(motor, WSimilitude);
+        const ret = wasm.wprojectivemap_ofMotor(space.__wbg_ptr, motor.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WProjectiveMap.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WSpaceOutermorphism}
+     */
+    outermorphism() {
+        const ret = wasm.wprojectivemap_outermorphism(this.__wbg_ptr);
+        return WSpaceOutermorphism.__wrap(ret);
+    }
+    /**
+     * @returns {WPga}
+     */
+    outputSpace() {
+        const ret = wasm.wprojectivemap_outputSpace(this.__wbg_ptr);
+        return WPga.__wrap(ret);
+    }
+    /**
+     * @param {WSubspace} flat
+     * @returns {WSubspace}
+     */
+    pullBackDualFlat(flat) {
+        _assertClass(flat, WSubspace);
+        const ret = wasm.wprojectivemap_pullBackDualFlat(this.__wbg_ptr, flat.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSubspace.__wrap(ret[0]);
+    }
+    /**
+     * @param {WSubspace} flat
+     * @returns {WSubspace}
+     */
+    pullBackFlat(flat) {
+        _assertClass(flat, WSubspace);
+        const ret = wasm.wprojectivemap_pullBackFlat(this.__wbg_ptr, flat.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSubspace.__wrap(ret[0]);
+    }
+    /**
+     * @returns {number}
+     */
+    get rows() {
+        const ret = wasm.wprojectivemap_rows(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {WSimilitude | undefined}
+     */
+    tryToMotor() {
+        const ret = wasm.wprojectivemap_tryToMotor(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0] === 0 ? undefined : WSimilitude.__wrap(ret[0]);
+    }
+}
+if (Symbol.dispose) WProjectiveMap.prototype[Symbol.dispose] = WProjectiveMap.prototype.free;
 
 /**
  * The filter for a model that is constant in a rotating frame.
@@ -8544,6 +9531,944 @@ export class WSpace {
     }
 }
 if (Symbol.dispose) WSpace.prototype[Symbol.dispose] = WSpace.prototype.free;
+
+/**
+ * A linear map between two spaces that also maps blades, bivectors and multivectors.
+ */
+export class WSpaceOutermorphism {
+    static __wrap(ptr) {
+        const obj = Object.create(WSpaceOutermorphism.prototype);
+        obj.__wbg_ptr = ptr;
+        WSpaceOutermorphismFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WSpaceOutermorphismFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wspaceoutermorphism_free(ptr, 0);
+    }
+    /**
+     * @returns {WSpaceOutermorphism}
+     */
+    adjoint() {
+        const ret = wasm.wspaceoutermorphism_adjoint(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WSpaceOutermorphism}
+     */
+    adjugate() {
+        const ret = wasm.wspaceoutermorphism_adjugate(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @param {WSpace} input
+     * @param {WSpace} output
+     * @returns {WSpaceOutermorphism}
+     */
+    static changeOfCoordinates(input, output) {
+        _assertClass(input, WSpace);
+        _assertClass(output, WSpace);
+        const ret = wasm.wspaceoutermorphism_changeOfCoordinates(input.__wbg_ptr, output.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    characteristicCoefficients() {
+        const ret = wasm.wspaceoutermorphism_characteristicCoefficients(this.__wbg_ptr);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * The reduced Clarke transform of n channels to the planes of some pairs, or of all pairs.
+     * @param {number} n
+     * @param {Uint32Array | number[]} pairs
+     * @returns {WSpaceOutermorphism}
+     */
+    static clarkePlanes(n, pairs) {
+        const val2 = +n;
+        const ptr0 = passArray32ToWasm0(pairs, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wspaceoutermorphism_clarkePlanes(val2, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * The names of the properties, separated by spaces.
+     * @returns {string}
+     */
+    classify() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.wspaceoutermorphism_classify(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * @returns {number}
+     */
+    get cols() {
+        const ret = wasm.wspaceoutermorphism_cols(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @param {WSpaceOutermorphism} first
+     * @returns {WSpaceOutermorphism}
+     */
+    compose(first) {
+        _assertClass(first, WSpaceOutermorphism);
+        const ret = wasm.wspaceoutermorphism_compose(this.__wbg_ptr, first.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @param {number} grade
+     * @returns {Float64Array}
+     */
+    compoundMatrix(grade) {
+        const ret = wasm.wspaceoutermorphism_compoundMatrix(this.__wbg_ptr, grade);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {number}
+     */
+    conditionNumber() {
+        const ret = wasm.wspaceoutermorphism_conditionNumber(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+    /**
+     * @param {WSpace} input
+     * @param {WSpace} output
+     * @param {Uint32Array | number[]} indices
+     * @returns {WSpaceOutermorphism}
+     */
+    static coordinateEmbedding(input, output, indices) {
+        _assertClass(input, WSpace);
+        _assertClass(output, WSpace);
+        const ptr0 = passArray32ToWasm0(indices, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wspaceoutermorphism_coordinateEmbedding(input.__wbg_ptr, output.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @param {WSpace} input
+     * @param {WSpace} output
+     * @param {Uint32Array | number[]} indices
+     * @returns {WSpaceOutermorphism}
+     */
+    static coordinateSelection(input, output, indices) {
+        _assertClass(input, WSpace);
+        _assertClass(output, WSpace);
+        const ptr0 = passArray32ToWasm0(indices, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wspaceoutermorphism_coordinateSelection(input.__wbg_ptr, output.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @returns {number}
+     */
+    determinant() {
+        const ret = wasm.wspaceoutermorphism_determinant(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+    /**
+     * @param {WSpaceOutermorphism} first
+     * @param {WSpaceOutermorphism} second
+     * @param {WSpace | null} [input]
+     * @param {WSpace | null} [output]
+     * @returns {WSpaceOutermorphism}
+     */
+    static directSum(first, second, input, output) {
+        _assertClass(first, WSpaceOutermorphism);
+        _assertClass(second, WSpaceOutermorphism);
+        let ptr0 = 0, ptr1 = 0;
+        try {
+            if (!isLikeNone(input)) {
+                _assertClass(input, WSpace);
+                ptr0 = input.__destroy_into_raw();
+            }
+            if (!isLikeNone(output)) {
+                _assertClass(output, WSpace);
+                ptr1 = output.__destroy_into_raw();
+            }
+        } catch (e) {
+            if (ptr1) wasm.__wbg_wspace_free(ptr1, 1);
+            if (ptr0) wasm.__wbg_wspace_free(ptr0, 1);
+            throw e;
+        }
+        const ret = wasm.wspaceoutermorphism_directSum(first.__wbg_ptr, second.__wbg_ptr, ptr0, ptr1);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @param {number} exponent
+     * @returns {WSpaceOutermorphism}
+     */
+    fractionalPower(exponent) {
+        const ret = wasm.wspaceoutermorphism_fractionalPower(this.__wbg_ptr, exponent);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @param {WBivector} bivector
+     * @returns {WSpaceOutermorphism}
+     */
+    static fromBivector(bivector) {
+        _assertClass(bivector, WBivector);
+        const ret = wasm.wspaceoutermorphism_fromBivector(bivector.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * The frames have k packed vectors each.
+     * @param {WSpace} input
+     * @param {WSpace} output
+     * @param {Float64Array | number[]} input_frame
+     * @param {Float64Array | number[]} output_frame
+     * @returns {WSpaceOutermorphism}
+     */
+    static fromFrames(input, output, input_frame, output_frame) {
+        _assertClass(input, WSpace);
+        _assertClass(output, WSpace);
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArrayF64ToWasm0(input_frame, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF64ToWasm0(output_frame, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 8, 8); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 8, 8); }
+            throw e;
+        }
+        const ret = wasm.wspaceoutermorphism_fromFrames(input.__wbg_ptr, output.__wbg_ptr, ptr0, len0, ptr1, len1);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @param {WSpace} input
+     * @param {WSpace} output
+     * @param {Float64Array | number[]} matrix
+     * @returns {WSpaceOutermorphism}
+     */
+    static fromMatrix(input, output, matrix) {
+        _assertClass(input, WSpace);
+        _assertClass(output, WSpace);
+        const ptr0 = passArrayF64ToWasm0(matrix, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wspaceoutermorphism_fromMatrix(input.__wbg_ptr, output.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @param {WSimilitude} similitude
+     * @returns {WSpaceOutermorphism}
+     */
+    static fromSimilitude(similitude) {
+        _assertClass(similitude, WSimilitude);
+        const ret = wasm.wspaceoutermorphism_fromSimilitude(similitude.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WSubspace}
+     */
+    image() {
+        const ret = wasm.wspaceoutermorphism_image(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSubspace.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WSpace}
+     */
+    inputSpace() {
+        const ret = wasm.wspaceoutermorphism_inputSpace(this.__wbg_ptr);
+        return WSpace.__wrap(ret);
+    }
+    /**
+     * @param {WSpaceOutermorphism} other
+     * @param {number} t
+     * @returns {WSpaceOutermorphism}
+     */
+    interpolate(other, t) {
+        _assertClass(other, WSpaceOutermorphism);
+        const ret = wasm.wspaceoutermorphism_interpolate(this.__wbg_ptr, other.__wbg_ptr, t);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * `[re, im, subspace, …]`
+     * @returns {Array<any>}
+     */
+    invariantEigenspaces() {
+        const ret = wasm.wspaceoutermorphism_invariantEigenspaces(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return takeFromExternrefTable0(ret[0]);
+    }
+    /**
+     * @returns {WSpaceOutermorphism}
+     */
+    inverseAdjoint() {
+        const ret = wasm.wspaceoutermorphism_inverseAdjoint(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WSpaceOutermorphism}
+     */
+    inverseTranspose() {
+        const ret = wasm.wspaceoutermorphism_inverseTranspose(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WSpaceOutermorphism}
+     */
+    inverse() {
+        const ret = wasm.wspaceoutermorphism_inverse(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @returns {boolean}
+     */
+    isAutomorphism() {
+        const ret = wasm.wspaceoutermorphism_isAutomorphism(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {boolean}
+     */
+    isIdentity() {
+        const ret = wasm.wspaceoutermorphism_isIdentity(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {boolean}
+     */
+    isInjective() {
+        const ret = wasm.wspaceoutermorphism_isInjective(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {boolean}
+     */
+    isInvertible() {
+        const ret = wasm.wspaceoutermorphism_isInvertible(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {boolean}
+     */
+    isInvolution() {
+        const ret = wasm.wspaceoutermorphism_isInvolution(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {boolean}
+     */
+    isIsometry() {
+        const ret = wasm.wspaceoutermorphism_isIsometry(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {boolean}
+     */
+    isNormal() {
+        const ret = wasm.wspaceoutermorphism_isNormal(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0] !== 0;
+    }
+    /**
+     * @returns {boolean}
+     */
+    isOperator() {
+        const ret = wasm.wspaceoutermorphism_isOperator(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {boolean}
+     */
+    isOrientationPreserving() {
+        const ret = wasm.wspaceoutermorphism_isOrientationPreserving(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {boolean}
+     */
+    isOrthogonalProjection() {
+        const ret = wasm.wspaceoutermorphism_isOrthogonalProjection(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {boolean}
+     */
+    isProjection() {
+        const ret = wasm.wspaceoutermorphism_isProjection(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {boolean}
+     */
+    isRotation() {
+        const ret = wasm.wspaceoutermorphism_isRotation(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {boolean}
+     */
+    isScaling() {
+        const ret = wasm.wspaceoutermorphism_isScaling(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {boolean}
+     */
+    isSelfAdjoint() {
+        const ret = wasm.wspaceoutermorphism_isSelfAdjoint(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {boolean}
+     */
+    isSimilarity() {
+        const ret = wasm.wspaceoutermorphism_isSimilarity(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {boolean}
+     */
+    isSimilitude() {
+        const ret = wasm.wspaceoutermorphism_isSimilitude(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {boolean}
+     */
+    isSkewAdjoint() {
+        const ret = wasm.wspaceoutermorphism_isSkewAdjoint(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {boolean}
+     */
+    isSurjective() {
+        const ret = wasm.wspaceoutermorphism_isSurjective(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {boolean}
+     */
+    isZero() {
+        const ret = wasm.wspaceoutermorphism_isZero(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {WSubspace}
+     */
+    kernel() {
+        const ret = wasm.wspaceoutermorphism_kernel(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSubspace.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WOuterDerivation}
+     */
+    log() {
+        const ret = wasm.wspaceoutermorphism_log(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WOuterDerivation.__wrap(ret[0]);
+    }
+    /**
+     * @param {number} rank
+     * @returns {WSpaceOutermorphism}
+     */
+    lowRankApproximation(rank) {
+        const ret = wasm.wspaceoutermorphism_lowRankApproximation(this.__wbg_ptr, rank);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @param {WBivectorTangent} x
+     * @returns {WBivectorTangent}
+     */
+    mapBivectorTangent(x) {
+        _assertClass(x, WBivectorTangent);
+        const ret = wasm.wspaceoutermorphism_mapBivectorTangent(this.__wbg_ptr, x.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WBivectorTangent.__wrap(ret[0]);
+    }
+    /**
+     * @param {WBivector} x
+     * @returns {WBivector}
+     */
+    mapBivector(x) {
+        _assertClass(x, WBivector);
+        const ret = wasm.wspaceoutermorphism_mapBivector(this.__wbg_ptr, x.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WBivector.__wrap(ret[0]);
+    }
+    /**
+     * @param {WSubspace} x
+     * @returns {WSubspace}
+     */
+    mapDualSubspace(x) {
+        _assertClass(x, WSubspace);
+        const ret = wasm.wspaceoutermorphism_mapDualSubspace(this.__wbg_ptr, x.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSubspace.__wrap(ret[0]);
+    }
+    /**
+     * @param {Float64Array | number[]} normal
+     * @returns {Float64Array}
+     */
+    mapHyperplaneNormal(normal) {
+        const ptr0 = passArrayF64ToWasm0(normal, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wspaceoutermorphism_mapHyperplaneNormal(this.__wbg_ptr, ptr0, len0);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v2;
+    }
+    /**
+     * @param {WMultivector} x
+     * @returns {WMultivector}
+     */
+    mapMultivector(x) {
+        _assertClass(x, WMultivector);
+        const ret = wasm.wspaceoutermorphism_mapMultivector(this.__wbg_ptr, x.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMultivector.__wrap(ret[0]);
+    }
+    /**
+     * @param {WSubspaceTangent} x
+     * @returns {WSubspaceTangent}
+     */
+    mapSubspaceTangent(x) {
+        _assertClass(x, WSubspaceTangent);
+        const ret = wasm.wspaceoutermorphism_mapSubspaceTangent(this.__wbg_ptr, x.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSubspaceTangent.__wrap(ret[0]);
+    }
+    /**
+     * @param {WSubspace} x
+     * @returns {WSubspace}
+     */
+    mapSubspace(x) {
+        _assertClass(x, WSubspace);
+        const ret = wasm.wspaceoutermorphism_mapSubspace(this.__wbg_ptr, x.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSubspace.__wrap(ret[0]);
+    }
+    /**
+     * @param {WVectorTangent} x
+     * @returns {WVectorTangent}
+     */
+    mapVectorTangent(x) {
+        _assertClass(x, WVectorTangent);
+        const ret = wasm.wspaceoutermorphism_mapVectorTangent(this.__wbg_ptr, x.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WVectorTangent.__wrap(ret[0]);
+    }
+    /**
+     * @param {Float64Array | number[]} points
+     * @returns {Float64Array}
+     */
+    mapVectors(points) {
+        const ptr0 = passArrayF64ToWasm0(points, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wspaceoutermorphism_mapVectors(this.__wbg_ptr, ptr0, len0);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v2 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v2;
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    matrix() {
+        const ret = wasm.wspaceoutermorphism_matrix(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {WSimilitude}
+     */
+    nearestSimilitude() {
+        const ret = wasm.wspaceoutermorphism_nearestSimilitude(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSimilitude.__wrap(ret[0]);
+    }
+    /**
+     * @returns {number}
+     */
+    norm() {
+        const ret = wasm.wspaceoutermorphism_norm(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+    /**
+     * The reflection in a hyperplane, or the projection on it.
+     * @param {WSpace} space
+     * @param {Float64Array | number[]} normal
+     * @param {boolean} is_reflection
+     * @returns {WSpaceOutermorphism}
+     */
+    static ofHyperplane(space, normal, is_reflection) {
+        _assertClass(space, WSpace);
+        const val2 = +is_reflection;
+        const ptr0 = passArrayF64ToWasm0(normal, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wspaceoutermorphism_ofHyperplane(space.__wbg_ptr, ptr0, len0, val2);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * The projection (1), rejection (2) or reflection (3) of a subspace.
+     * @param {WSubspace} subspace
+     * @param {number} kind
+     * @returns {WSpaceOutermorphism}
+     */
+    static ofSubspace(subspace, kind) {
+        _assertClass(subspace, WSubspace);
+        const ret = wasm.wspaceoutermorphism_ofSubspace(subspace.__wbg_ptr, kind);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WSpace}
+     */
+    outputSpace() {
+        const ret = wasm.wspaceoutermorphism_outputSpace(this.__wbg_ptr);
+        return WSpace.__wrap(ret);
+    }
+    /**
+     * @returns {WMapPolarDecomposition}
+     */
+    polar() {
+        const ret = wasm.wspaceoutermorphism_polar(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WMapPolarDecomposition.__wrap(ret[0]);
+    }
+    /**
+     * @param {number} exponent
+     * @returns {WSpaceOutermorphism}
+     */
+    power(exponent) {
+        const ret = wasm.wspaceoutermorphism_power(this.__wbg_ptr, exponent);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @param {number | null} [rank]
+     * @returns {WSpaceOutermorphism}
+     */
+    pseudoinverse(rank) {
+        const ret = wasm.wspaceoutermorphism_pseudoinverse(this.__wbg_ptr, isLikeNone(rank) ? Number.MAX_SAFE_INTEGER : (rank) >>> 0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @param {WSubspace} x
+     * @returns {WSubspace}
+     */
+    pullBack(x) {
+        _assertClass(x, WSubspace);
+        const ret = wasm.wspaceoutermorphism_pullBack(this.__wbg_ptr, x.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSubspace.__wrap(ret[0]);
+    }
+    /**
+     * @returns {number}
+     */
+    get rank() {
+        const ret = wasm.wspaceoutermorphism_rank(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @param {WSubspace} subspace
+     * @returns {WSpaceOutermorphism}
+     */
+    restrictInput(subspace) {
+        _assertClass(subspace, WSubspace);
+        const ret = wasm.wspaceoutermorphism_restrictInput(this.__wbg_ptr, subspace.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @param {WSubspace} subspace
+     * @returns {WSpaceOutermorphism}
+     */
+    restrictOutput(subspace) {
+        _assertClass(subspace, WSubspace);
+        const ret = wasm.wspaceoutermorphism_restrictOutput(this.__wbg_ptr, subspace.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @returns {number}
+     */
+    get rows() {
+        const ret = wasm.wspaceoutermorphism_rows(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @param {WSpace} input
+     * @param {WSpace} output
+     * @param {number} factor
+     * @returns {WSpaceOutermorphism}
+     */
+    static scaling(input, output, factor) {
+        _assertClass(input, WSpace);
+        _assertClass(output, WSpace);
+        const ret = wasm.wspaceoutermorphism_scaling(input.__wbg_ptr, output.__wbg_ptr, factor);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    signAndLogDeterminant() {
+        const ret = wasm.wspaceoutermorphism_signAndLogDeterminant(this.__wbg_ptr);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {number | undefined}
+     */
+    similarityFactor() {
+        const ret = wasm.wspaceoutermorphism_similarityFactor(this.__wbg_ptr);
+        return ret[0] === 0 ? undefined : ret[1];
+    }
+    /**
+     * @returns {WBivector}
+     */
+    skewBivector() {
+        const ret = wasm.wspaceoutermorphism_skewBivector(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WBivector.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WSpaceOutermorphism}
+     */
+    skewPart() {
+        const ret = wasm.wspaceoutermorphism_skewPart(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @param {WSubspace} subspace
+     * @returns {WSpaceOutermorphism}
+     */
+    static subspaceEmbedding(subspace) {
+        _assertClass(subspace, WSubspace);
+        const ret = wasm.wspaceoutermorphism_subspaceEmbedding(subspace.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WOutermorphismSvd}
+     */
+    svd() {
+        const ret = wasm.wspaceoutermorphism_svd(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WOutermorphismSvd.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WSpaceOutermorphism}
+     */
+    symmetricPart() {
+        const ret = wasm.wspaceoutermorphism_symmetricPart(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @returns {WSimilitude}
+     */
+    toSimilitude() {
+        const ret = wasm.wspaceoutermorphism_toSimilitude(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSimilitude.__wrap(ret[0]);
+    }
+    /**
+     * @returns {number}
+     */
+    trace() {
+        const ret = wasm.wspaceoutermorphism_trace(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+    /**
+     * @returns {WSpaceOutermorphism}
+     */
+    transpose() {
+        const ret = wasm.wspaceoutermorphism_transpose(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return WSpaceOutermorphism.__wrap(ret[0]);
+    }
+    /**
+     * @param {WSubspace} subspace
+     * @returns {number}
+     */
+    volumeFactorOf(subspace) {
+        _assertClass(subspace, WSubspace);
+        const ret = wasm.wspaceoutermorphism_volumeFactorOf(this.__wbg_ptr, subspace.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+    /**
+     * @returns {number}
+     */
+    volumeFactor() {
+        const ret = wasm.wspaceoutermorphism_volumeFactor(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0];
+    }
+}
+if (Symbol.dispose) WSpaceOutermorphism.prototype[Symbol.dispose] = WSpaceOutermorphism.prototype.free;
 
 /**
  * The smallest complex perturbation that makes a stable loop unstable.
@@ -14513,6 +16438,15 @@ const WLinearKalmanFilterFinalization = (typeof FinalizationRegistry === 'undefi
 const WManifoldPointFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wmanifoldpoint_free(ptr, 1));
+const WMapFitOptionsFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wmapfitoptions_free(ptr, 1));
+const WMapFitResultFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wmapfitresult_free(ptr, 1));
+const WMapPolarDecompositionFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wmappolardecomposition_free(ptr, 1));
 const WMapSequenceFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wmapsequence_free(ptr, 1));
@@ -14543,9 +16477,15 @@ const WNoiseEstimateFinalization = (typeof FinalizationRegistry === 'undefined')
 const WObjectFitFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wobjectfit_free(ptr, 1));
+const WOuterDerivationFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wouterderivation_free(ptr, 1));
 const WOutermorphismFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_woutermorphism_free(ptr, 1));
+const WOutermorphismSvdFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_woutermorphismsvd_free(ptr, 1));
 const WPgaFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wpga_free(ptr, 1));
@@ -14570,6 +16510,9 @@ const WPoseSymmetryFinalization = (typeof FinalizationRegistry === 'undefined')
 const WPredictionFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wprediction_free(ptr, 1));
+const WProjectiveMapFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wprojectivemap_free(ptr, 1));
 const WRotatingFrameFilterFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wrotatingframefilter_free(ptr, 1));
@@ -14591,6 +16534,9 @@ const WSimilitudeTangentFinalization = (typeof FinalizationRegistry === 'undefin
 const WSpaceFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wspace_free(ptr, 1));
+const WSpaceOutermorphismFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wspaceoutermorphism_free(ptr, 1));
 const WStabilityMarginFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wstabilitymargin_free(ptr, 1));

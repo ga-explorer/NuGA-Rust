@@ -120,7 +120,7 @@ pub fn to_similitude(versor: &Multivector, space: &Space, scaling_factor: f64) -
     space.similitude_from_isometry_matrix(&Versor::new(versor)?.to_matrix(Some(space.dimensions()))?, scaling_factor)
 }
 
-fn check_metric(x: &Multivector, space: &Space) -> Result<()> {
+pub(crate) fn check_metric(x: &Multivector, space: &Space) -> Result<()> {
     let n = space.dimensions();
     if x.span_dimension() > n {
         return value_err(format!("the multivector uses basis vectors beyond the dimension {n} of the space"));

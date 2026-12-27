@@ -69,7 +69,7 @@ const NAMES = ["Space", "Subspace", "Bivector", "Similitude", "Matrix", "Cga", "
   "Symmetry", "HarmonicSpectrum", "RotatingFrameOperator", "ScalarJet", "jets", "MultivectorJet", "Calculus", "SpaceCalculus", "GeometryCalculus",
   "ManifoldPoint", "ModeDecomposition", "StateSpaceModel", "StabilityMargin", "ObjectFit", "TransformationFit", "Covariance", "NoiseEstimate", "fitNoise", "LinearKalmanFilter",
   "SymmetricKalmanFilter", "UpdateGeometry", "FilterStep", "SteadyResponse", "RotatingFrameFilter", "Filtering", "States", "Gaussian", "KalmanFilter",
-  "PolyphaseTracker", "uncertainEllipse", "MotorStates", "MotorFilter", "InertialFilter", "SubspaceMotionFilter", "RoundFilter", "AffineSubspace", "WittConverter", "takeWarnings", "version"];
+  "SpaceOutermorphism", "OuterDerivation", "ProjectiveMap", "MapFit", "PolyphaseTracker", "uncertainEllipse", "MotorStates", "MotorFilter", "InertialFilter", "SubspaceMotionFilter", "RoundFilter", "AffineSubspace", "WittConverter", "takeWarnings", "version"];
 
 export async function runPlayground(el) {
   const code = el.querySelector("textarea").value;

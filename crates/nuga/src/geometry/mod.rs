@@ -5,6 +5,7 @@ pub mod cga;
 pub mod cga_components;
 pub mod motions;
 pub mod pga;
+pub mod projective_maps;
 pub mod rounds;
 pub mod vectors;
 
@@ -14,6 +15,7 @@ pub use cga::{CGaGeometricSpace, CanonicalCGaGeometricSpace, CenterAndSquaredRad
 pub use cga_components::CGaBladeComponents;
 pub use motions::{EuclideanMotion, MotionModel, RigidVelocity, TransformationGroup, VelocityField};
 pub use pga::{PGaFlat, PGaGeometricSpace, PGaLine, PGaPlane};
+pub use projective_maps::{CameraParameters, Flat, PGaProjectiveMap};
 pub use vectors::{DualQuaternion, PolarAngle, Quaternion};
 
 /// `CGaBladeEncoding`.

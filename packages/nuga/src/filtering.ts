@@ -4,6 +4,7 @@ import { ScalarJet, SimilitudeTangent, SubspaceTangent, type NumberLike } from "
 import { Bivector, plainComplex, Similitude, Space, Subspace, type Cga, type ComplexArray, type ComplexLike, type Pga, type SymmetryGroup } from "./core.js";
 import { f64, Handle, mat, Matrix, type MatrixLike, type VectorLike } from "./internal.js";
 import { ModeDecomposition, packed, type PointsLike } from "./modes.js";
+import type { ProjectiveMap, SpaceOutermorphism } from "./outermorphisms.js";
 
 // ------------------------------------------------------------------------------------------------------------ covariances
 /** A covariance, or the variance of each number, or one variance for all numbers, or a noise that the filter estimates. */
@@ -82,9 +83,9 @@ export class Covariance extends Handle<W.WCovariance> {
   plus(o: CovarianceLike): Covariance {
     return new Covariance(this.raw.plus(Covariance.from(o, this.dimension).raw));
   }
-  /** `F P Fᵀ`. */
-  map(f: MatrixLike): Covariance {
-    const m = Matrix.from(f);
+  /** `F P Fᵀ`, for a matrix or an outermorphism F. */
+  map(f: MatrixLike | SpaceOutermorphism): Covariance {
+    const m = "outputSpace" in f ? f.matrix : Matrix.from(f);
     return new Covariance(this.raw.map(m.data, m.rows));
   }
   block(...indices: number[]): Covariance {
@@ -123,6 +124,8 @@ const codeOf = (o: Outliers | undefined): Float64Array | undefined => {
   if (typeof o === "number") return Float64Array.of(o);
   return o.kind === "huber" ? Float64Array.of(1, o.threshold ?? 0, o.groupSize ?? 0) : Float64Array.of(2, o.degreesOfFreedom ?? 4, o.groupSize ?? 0);
 };
+/** @internal */
+export const lossCode = (loss: RobustLoss | undefined): Float64Array | undefined => codeOf(loss);
 const ruleOf = (o: { gate?: number; loss?: RobustLoss }): Float64Array | undefined => {
   if (o.gate !== undefined && o.loss) throw new Error("choose a gate or a robust loss, not both");
   return codeOf(o.gate ?? o.loss);
@@ -915,6 +918,27 @@ export class MotorFilter extends Handle<W.WMotorFilter> {
   /** Measured points that lie on known planes. */
   updatePointsOnPlanes(points: PointsLike, normals: PointsLike, distances: VectorLike, noise: CovarianceLike, pointsOf: "body" | "world" = "body"): UpdateResult {
     return updated(this.raw.updatePointsOnPlanes(packed(points), packed(normals), f64(distances), noiseOf(noise), pointsOf));
+  }
+  /**
+   * The images of known points in a camera, which takes the coordinates of the sensor frame to the image. Leave out points behind the camera. With
+   * `seenFrom: "body"` the camera is on the body and the points belong to the world.
+   */
+  updateCameraPoints(camera: ProjectiveMap, points: PointsLike, measured: PointsLike, noise: CovarianceLike, seenFrom: "body" | "world" = "body"): UpdateResult {
+    return updated(this.raw.updateCameraPoints(camera.raw, packed(points), packed(measured), noiseOf(noise), seenFrom));
+  }
+  /**
+   * The images of known lines in a camera. A measured line is given by two of its points, which need not be the images of special points of the known
+   * line. The noise is the one of the distances of these two points from the image of the known line.
+   */
+  updateCameraLines(
+    camera: ProjectiveMap, lines: { points: PointsLike; directions: PointsLike }, measured: { starts: PointsLike; ends: PointsLike }, noise: CovarianceLike,
+    seenFrom: "body" | "world" = "body",
+  ): UpdateResult {
+    return updated(
+      this.raw.updateCameraLines(
+        camera.raw, packed(lines.points), packed(lines.directions), packed(measured.starts), packed(measured.ends), noiseOf(noise), seenFrom,
+      ),
+    );
   }
   /** A measurement given by a function of the versor with its rates, which returns numbers. */
   updateNumbers(f: (versor: SimilitudeTangent) => NumberLike | NumberLike[], value: VectorLike, noise: CovarianceLike): UpdateResult {

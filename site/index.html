@@ -292,6 +292,45 @@ for (const loss of [undefined, { kind: "huber", groupSize: 1 }, { kind: "student
 }
 </script></div>
 
+<h2 id="linear-maps">Linear maps, cameras and their fits</h2>
+<p>A <code>SpaceOutermorphism</code> is a linear map between two spaces, for vectors, blades, bivectors and multivectors. It can be split into stretches and an
+isometry, and its logarithm gives the constant velocity that produces it.</p>
+<div class="play"><script type="text/plain">
+// the deformation of a sheet, which stretches and turns it
+const f = SpaceOutermorphism.fromMatrix(Space.euclidean(2), [[1.2, 0.5], [0, 0.9]]);
+print("kinds:", [...f.classify()].join(", "));
+print("determinant", f.determinant().toFixed(4), " stretches", ...[...f.singularValueDecomposition().singularValues].map((s) => s.toFixed(4)));
+
+const { isometry, stretch } = f.polarDecomposition();       // first the stretch, then the isometry
+const [c, s] = isometry.map([1, 0]);
+print("turn", (Math.atan2(s, c) * 180 / Math.PI).toFixed(2), "degrees, a rotation:", isometry.isRotation());
+print("as a versor:", isometry.toSimilitude().mapVector([1, 0]));
+
+const half = f.log().exp(0.5);                              // the state after half of the time
+print("two halves:", half.compose(half).matrix.toArray());
+</script></div>
+<p><code>ProjectiveMap</code> has affine maps, homographies and cameras for PGA. <code>MapFit</code> finds them from measured points and lines, with the uncertainty of
+the result.</p>
+<div class="play"><script type="text/plain">
+const space = Pga.create(3);
+const camera = ProjectiveMap.pinholeCamera(space, [[800, 0, 320], [0, 800, 240], [0, 0, 1]], undefined, [0.1, -0.2, 6]);
+
+// the corners and the face centres of a cube, seen with whole pixels; one corner has a wrong match
+const cube = [
+  ...[-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => [x, y, z]))),
+  [1, 0, 0], [0, 1, 0], [0, 0, 1], [-1, 0, 0], [0, -1, 0], [0, 0, -1],
+];
+const pixels = cube.map((x) => [...camera.mapPoint(x)].map(Math.round));
+pixels[3] = [pixels[3][0] + 40, pixels[3][1] - 25];
+
+for (const loss of [undefined, { kind: "student" }]) {
+  const fit = MapFit.camera(space, { source: cube, target: pixels }, { loss });
+  const { calibration, translation } = fit.map.cameraParameters();
+  print(loss?.kind ?? "normal", "focal length", calibration.get(0, 0).toFixed(1), " position", ...[...translation].map((t) => t.toFixed(3)),
+    " deviation", fit.standardDeviation.toFixed(2), "pixels");
+}
+</script></div>
+
 <h2 id="polyphase">Polyphase signals and symmetric systems</h2>
 <p><code>PolyphaseTracker</code> follows the zero, negative and positive sequence of a supply. <code>ModeDecomposition</code> finds the modes of any
 group, and <code>SymmetricKalmanFilter</code> runs one small filter for each.</p>

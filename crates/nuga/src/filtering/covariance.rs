@@ -306,6 +306,10 @@ impl Covariance {
         }
         Self { root: compress(&(f * &self.root)), unknown, sources: self.sources.iter().map(|(e, m)| (e.clone(), f * m)).collect() }
     }
+    /// The covariance of the image of a random vector under an outermorphism. It is [`map`](Self::map) for its matrix.
+    pub fn map_using(&self, f: &crate::Outermorphism) -> Self {
+        self.map(f.matrix())
+    }
     /// The covariance of the sum of two independent quantities.
     pub fn plus(&self, other: &Self) -> Self {
         let n = self.dimension();
