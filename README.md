@@ -1,6 +1,29 @@
-# nuga-rs: NuGApy in Rust, WebAssembly and TypeScript
+# NuGA-Rust (`nuga`, `@nuga/core`)
 
-This folder is a port of the NuGApy Python library (numerical geometric algebra) to:
+**Numerical geometric algebra for Rust, WebAssembly and TypeScript — over real quadratic spaces of
+*any* signature.**
+
+![Rust 2021](https://img.shields.io/badge/rust-2021%20edition-B7410E?logo=rust&logoColor=white)
+![TypeScript + WebAssembly](https://img.shields.io/badge/TypeScript%20%2B-WebAssembly-3178C6?logo=typescript&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-green)
+![Last commit](https://img.shields.io/github/last-commit/ga-explorer/NuGA-Rust)
+![Repo size](https://img.shields.io/github/repo-size/ga-explorer/NuGA-Rust)
+
+NuGA-Rust is a Rust, WebAssembly and TypeScript library for numerical geometric algebra over real
+quadratic spaces: Euclidean and anti-Euclidean, but also Lorentzian, Galilean and fully degenerate
+metrics. It computes with **subspaces (blades)**, **bivectors** and **similitudes (scaled versors)**
+by means of numerical linear algebra: every blade is a weighted orthonormal frame, every bivector is
+a skew-symmetric coefficient matrix, and every transformation is a product of reflections.
+
+On top of the quadratic spaces it has projective geometric algebra (PGA), conformal geometric
+algebra (CGA) in two coordinate layouts, and affine subspaces. It also has full multivectors in any
+metric, quaternions and dual quaternions, operators that commute with a symmetry group,
+vector-valued signals, exact derivatives of functions of all these objects, fits of objects and
+motions to data, and square-root Kalman filters.
+
+NuGA-Rust is a port of [NuGApy](https://github.com/ga-explorer/NuGApy), which is itself the Python
+port of the original C# library [NuGA.NET](https://github.com/ga-explorer/NuGA.NET). It computes the
+same numbers, and has these pieces:
 
 | Piece | Folder | Use it for |
 |---|---|---|
@@ -8,43 +31,163 @@ This folder is a port of the NuGApy Python library (numerical geometric algebra)
 | WebAssembly bindings | `crates/nuga-wasm` | Compiled into the browser package below |
 | TypeScript package `@nuga/core` | `packages/nuga` | Browser and Node.js apps (D3, Three.js, Babylon.js, TensorFlow.js…) |
 | User-guide website | `site` | Live examples, demos, equivalence check and benchmarks, all running locally |
+| Single-file pages | `standalone` | Your own HTML page with NuGA inside, in one file that opens offline |
 | Update pipeline | `port.sh` | Bring the port in line with your Python code after you change it |
 
-Everything computes the same numbers as NuGApy 0.11.0: 2,456 fixtures generated from the Python library pass in
-Rust and in WebAssembly (median relative error 2.9e-16, largest 2.8e-8). Another file of reference values, computed
-by the C# library NuGA.NET, passes in Rust too.
+You do not need to know Rust to use the TypeScript package, the website and the single-file pages:
+the compiled WebAssembly is in the repository.
 
-**New in 0.11.0.** Robust updates give wrong measurements a small weight, and `NoiseEstimate` finds noise covariances that are not known.
-See *New in 0.11.0* below. Two errors of the filters are fixed there too.
+This is version **0.11.0**. NuGA-Rust is one of five libraries with the same capabilities, in C#,
+Python, Julia, MATLAB and Rust/TypeScript: see [The NuGA family](#the-nuga-family).
 
-**New in 0.10.1.** The crate now has everything of NuGApy 0.10.1 and NuGA.NET 0.10.1: geometric calculus, fits, Kalman filters
-and the filters for systems with a symmetry. The table under *New in 0.10.1* below lists the modules. 189 more reference cases
-from NuGApy check them in Rust. One result changes: `reflection` of a PGA flat now gives the reflection in the flat itself.
-Before, it used the metric dual, which is a different flat for points and lines.
+**Contents:** [The NuGA family](#the-nuga-family) · [What's new](#whats-new-in-v0110) · [Why NuGA-Rust?](#why-nuga-rust) · [Space families](#the-space-families) · [Library map](#library-map) · [Installation](#installation) · [Quick start](#quick-start) · [Numerics](#numerics) · [Geometry](#geometry-on-top-pga-cga-and-affine-subspaces) · [Multivectors, symmetry, rigid motions](#full-multivectors-symmetry-operators-and-rigid-motions) · [Calculus and estimation](#geometric-calculus-and-estimation) · [Kalman filters](#kalman-filters) · [Symmetric systems and signals](#symmetric-systems-and-signals) · [Working in Rust and TypeScript](#working-in-rust-and-typescript) · [Conventions](#conventions) · [Tests and validations](#tests-and-validations) · [Documentation](#documentation) · [Repository layout](#repository-layout) · [Background](#background-and-related-work) · [Citation](#citation) · [License](#license)
 
-## You do not need to know Rust
+## The NuGA family
 
-### First time on a new computer
+NuGA exists for five programming environments. Choose the repository for your language:
 
-What you install depends on what you want to do:
+| Library | Language | Role |
+|---|---|---|
+| [NuGA.NET](https://github.com/ga-explorer/NuGA.NET) | C# (.NET 10) | The original implementation. It also has extended-precision scalars, sample programs, and walkthroughs of the operator theory. |
+| [NuGApy](https://github.com/ga-explorer/NuGApy) (`nuga`) | Python (NumPy and SciPy) | The Python port of NuGA.NET, now developed together with it, and the reference for the three versions below. It also has a tutorial notebook. |
+| [NuGA.jl](https://github.com/ga-explorer/NuGA.jl) | Julia (no dependencies) | The Julia version, with multiple dispatch and operators such as `a ∧ b`. |
+| [NuGA-MATLAB](https://github.com/ga-explorer/NuGA-MATLAB) (`+nuga`) | MATLAB (no toolboxes) | The MATLAB version, with objects that hold many items at once, and tutorial scripts. |
+| [NuGA-Rust](https://github.com/ga-explorer/NuGA-Rust) (`nuga`, `@nuga/core`) **(this repository)** | Rust, WebAssembly and TypeScript | The version for native programs, browsers and Node.js, with an interactive website. |
+
+The five libraries have the same version number, the same capabilities and similar names, and the
+examples on this page give the same numbers in each of them. NuGA.NET computes a file of reference
+values, and NuGApy records test cases for random inputs. The tests of the other libraries read both.
+
+## What's new in v0.11.0
+
+- **Robust updates.** A robust loss gives wrong measurements a small weight: pass
+  `RobustLoss::huber()` (or `huber_at`) or `RobustLoss::student_t(4.0)?` (Rust), or
+  `{ kind: "huber" }` or `{ kind: "student", degreesOfFreedom: 4 }` (TypeScript), to a filter, or to
+  one update in place of the gate probability, optionally per group of measurements. Use Huber's
+  loss if wrong values are rare, and Student's t distribution if they are common.
+- **Unknown noise.** `NoiseEstimate` learns the process and measurement noise while the filter runs,
+  and `fit_noise` (`fitNoise`) finds the most likely noise for recorded data. See
+  [Wrong measurements and unknown noise](#wrong-measurements-and-unknown-noise).
+- **Fixed:** with a completely unknown start, a direction that no sensor had shown yet could get a
+  wrong covariance.
+- **Fixed:** if the noise of a step depends on the state, the smoother stopped slightly beside the
+  most probable path.
+
+Earlier versions: calculus, estimation, Kalman filters and symmetric systems came with 0.10.1; full
+multivectors, dual quaternions and symmetry operators with 0.6. Since 0.10.1, `reflection` of a PGA
+flat gives the reflection in the flat itself. Before, it used the metric dual, which is a different
+flat for points and lines. The weights of frame alignment enter as `w`, not `w²`, since 0.6.
+
+## Why NuGA-Rust?
+
+- **Arbitrary signature, degeneracy included.** Work in the metric your problem actually lives in:
+  Euclidean `R^n`, Minkowski `R^{3,1}`, the degenerate Galilean metric of PGA, or any symmetric,
+  possibly singular metric matrix `M`. Null directions and semi-Euclidean signatures are regular
+  cases, not error cases.
+- **Numerics first.** Every algorithm carries its numerical tolerance. The accuracy-critical kernels
+  (dot products, sums, norms, determinants) are compensated, small angles do not cancel, and
+  determinants do not overflow.
+- **Factored and full representations.** Blades and versors are stored in factored form, so the
+  storage grows with `n²` and hundreds of dimensions are possible. When you need sums of different
+  grades, there are sparse full multivectors in the same metric and the same coordinates, with
+  conversions both ways.
+- **Two coordinate layouts for CGA.** Conformal geometry works both in the canonical layout
+  (`e_1..e_n, e_+, e_-`) and in the Witt layout (`e_o, -e_inf, e_1..e_n`), with validated
+  conversions between them.
+- **Derivatives included.** Functions of multivectors, blades, bivectors and similitudes are
+  differentiated with exact rules, not with finite differences.
+- **Uncertainty included.** The state of a Kalman filter can be a vector, a motor, an extended pose,
+  a subspace, a circle or a sphere, with square-root covariances and smoothers.
+- **Checked against the other libraries.** 2,456 test cases recorded from NuGApy pass in Rust and in
+  WebAssembly (median relative error 2.9e-16, largest 2.8e-8). 189 more cases check the newer
+  modules, and a file of reference values that NuGA.NET computed passes in Rust too.
+- **One engine, three platforms.** The same Rust code runs in native programs, in Node.js and in the
+  browser, as WebAssembly behind a typed TypeScript API.
+- **Batch calls for graphics.** `mapVectors` and `mapPoints` map N packed points in one call, and
+  matrices convert directly for Three.js.
+- **No server needed.** The website runs locally, and `standalone/` packs your own page, NuGA and
+  other libraries into one HTML file.
+
+## The space families
+
+Five families cover every real quadratic space, each with its space, subspace (blade), bivector and
+similitude representation:
+
+| Family | Metric | Rust | TypeScript |
+|---|---|---|---|
+| Grassmann | identity; the Euclidean engine behind the rest | `Space::grassmann(n)` | `Space.grassmann(n)` |
+| Euclidean | identity | `Space::euclidean(n)` | `Space.euclidean(n)` |
+| Canonical | diagonal η ∈ {−1, 0, +1}ⁿ (degenerate allowed) | `Space::canonical(&eta)` | `Space.canonical(eta)` |
+| Sylvester | general symmetric M = Q·diag(s⊙η)·Qᵀ, also singular | `Space::sylvester_from_metric(&m)` | `Space.sylvester(m)` |
+| Witt | signature (p, q) as null pairs and a definite tail | `Space::witt(p, q)` | `Space.witt(p, q)` |
+
+The Grassmann family is the Euclidean engine behind the rest: every quadratic space has a Grassmann
+space of the same dimension and tolerances, and leaves its Euclidean geometry to it. Instead of one
+class for each family, the types `Space`, `Subspace`, `Bivector` and `Similitude` serve all five.
+
+## Library map
+
+| Part | Rust module | TypeScript |
+|---|---|---|
+| Spaces, blades, bivectors and similitudes of the five families | `nuga::spaces`, `subspaces`, `bivectors`, `similitudes` | `Space`, `Subspace`, `Bivector`, `Similitude` |
+| Converters between metrics and coordinate layouts | `nuga::converters` | `WittConverter` |
+| PGA, CGA and affine subspaces | `nuga::geometry` | `Cga`, `CgaComponents`, `Pga`, `AffineSubspace` |
+| Sparse full multivectors in any metric, rotors, versors, outermorphisms, frames | `nuga::algebra` | `GeometricAlgebra`, `Multivector`, `Versor`, `Outermorphism`, `VectorFrame`, `ConformalSpace` |
+| Quaternions, dual quaternions, and linear maps stored by planes and directions | `nuga::linalg` | `Quaternion`, `DualQuaternion`, `MapSequence`, `interpolateOrthonormalFrames` |
+| Geometric calculus | `nuga::calculus`, `nuga::geometry::calculus` | `ScalarJet`, `jets`, `MultivectorJet`, `Calculus`, `ManifoldPoint`, `SpaceCalculus`, `VectorTangent`, `BivectorTangent`, `SubspaceTangent`, `SimilitudeTangent`, `GeometryCalculus` |
+| Fits of objects and motions, least squares for versors | `nuga::estimation` | `ObjectFit`, `TransformationFit` |
+| Kalman filters, smoothers, steady states, consistency tests | `nuga::filtering` | `LinearKalmanFilter`, `Covariance`, `NoiseEstimate`, `fitNoise`, `FilterStep`, `SteadyResponse`, `KalmanFilter`, `Gaussian`, `States`, `MotorFilter`, `InertialFilter`, `RoundFilter`, `SubspaceMotionFilter`, `PolyphaseTracker`, `SymmetricKalmanFilter`, `RotatingFrameFilter`, `UpdateGeometry`, `Filtering` |
+| Operators that commute with a symmetry group, their transforms, polarization, steered convolutions, passivity and stability | `nuga::symmetry` | `SymmetryGroup`, `Symmetry`, `HarmonicSpectrum`, `RotatingFrameOperator`, `ModeDecomposition`, `StateSpaceModel`, `StabilityMargin` |
+| Batched scale-rotations, vector-valued convolution and planar Fourier transforms | `nuga::signals` | `Signals`, `PolarDecomposition` |
+| Validations | the [equivalence fixtures](#tests-and-validations) play this role | the same fixtures |
+
+`nuga::spaces::basis_specs` (`BasisSpecs`) writes multivectors as text and LaTeX in a named basis.
+Every NuGApy module is ported, except `validations`; see `PORT_MAP.toml`. `nuga::clifford` is a
+deprecated alias of `nuga::algebra`. `Multivector::coefficients()` returns a `Result`, because a
+sparse multivector does not always have a dense array. In TypeScript the old `Multivector` methods
+still work.
+
+## Installation
+
+```bash
+git clone https://github.com/ga-explorer/NuGA-Rust.git
+```
+
+You can also download the repository as a ZIP file. The commands below assume that the project is in
+a folder `NuGA-Rust`.
+
+**In a Rust project**, add the crate by its path:
+
+```toml
+[dependencies]
+nuga = { path = "NuGA-Rust/crates/nuga" }
+```
+
+**In a TypeScript or JavaScript project**, install the package from its folder. You need Node.js,
+but not Rust:
+
+```bash
+npm install ./NuGA-Rust/packages/nuga
+```
+
+**For the other pieces**, what you install depends on what you want to do:
 
 | You want to… | You need |
 |---|---|
 | **A. Build single-file HTML pages** with NuGA (no server, shareable by e-mail) | Node.js only |
 | **B. View the user-guide website**, demos and benchmarks | Python 3 (or Node.js) |
-| **C. Update the port after changing NuGApy** (`./port.sh`) | Python 3 + numpy, Rust, wasm-pack, Node.js, Claude Code |
+| **C. Update the port after changing NuGApy** (`./port.sh`) | Python 3.13 or later with NumPy and SciPy (to run NuGApy), Rust, wasm-pack, Node.js, Claude Code |
 
-The compiled WebAssembly is already in `packages/nuga/wasm`, so A and B do **not** need Rust.
+### Windows 11
 
-#### Windows 11
-
-Open **PowerShell** (Start menu → type *PowerShell*). Unzip the project to, for example, `C:\nuga-rs`.
+Open **PowerShell** (Start menu → type *PowerShell*). Put the project in, for example,
+`C:\NuGA-Rust`.
 
 *A. Single-file pages (native Windows)*
 ```powershell
 winget install OpenJS.NodeJS.LTS             # then close and reopen PowerShell
 winget install Microsoft.VisualStudioCode    # optional editor
-cd C:\nuga-rs\standalone
+cd C:\NuGA-Rust\standalone
 npm install
 npm run build                                # creates dist\demo.html; double-click it
 ```
@@ -54,7 +197,7 @@ If PowerShell says *running scripts is disabled on this system*, run once:
 *B. The website*
 ```powershell
 winget install Python.Python.3.12            # then reopen PowerShell
-cd C:\nuga-rs
+cd C:\NuGA-Rust
 py -m http.server -d site 8000               # open http://localhost:8000 ; Ctrl+C to stop
 ```
 
@@ -63,47 +206,51 @@ environment built into Windows 11). One time, in PowerShell **as Administrator**
 ```powershell
 wsl --install -d Ubuntu                      # restart Windows when asked, then pick a Linux user name
 ```
-Then open the **Ubuntu** app and follow the Linux steps below. Your Windows drives are under `/mnt`, e.g.
-`cd /mnt/c/nuga-rs`, and your NuGApy folder e.g. `/mnt/c/Users/<you>/NuGApy`. (Keeping both folders inside
-WSL, e.g. under `~/`, makes builds several times faster.)
+Then open the **Ubuntu** app and follow the Linux steps below. Your Windows drives are under `/mnt`,
+e.g. `cd /mnt/c/NuGA-Rust`, and your NuGApy folder e.g. `/mnt/c/Users/<you>/NuGApy`. (Keeping both
+folders inside WSL, e.g. under `~/`, makes builds several times faster.)
 
-#### macOS
+### macOS
 
-Open **Terminal** (Applications → Utilities). Install [Homebrew](https://brew.sh) if you do not have it:
+Open **Terminal** (Applications → Utilities). Install [Homebrew](https://brew.sh) if you do not have
+it:
 `/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"`
 
 *A. Single-file pages*
 ```bash
 brew install node
-cd ~/nuga-rs/standalone          # wherever you unzipped it
+cd ~/NuGA-Rust/standalone          # wherever you put it
 npm install
 npm run build                    # creates dist/demo.html; open it with: open dist/demo.html
 ```
 
 *B. The website*
 ```bash
-cd ~/nuga-rs
+cd ~/NuGA-Rust
 python3 -m http.server -d site 8000      # open http://localhost:8000 ; Ctrl+C to stop
 ```
 
 *C. The update pipeline*
 ```bash
-brew install python node
-python3 -m pip install --user numpy
+brew install node
+curl -LsSf https://astral.sh/uv/install.sh | sh          # uv installs Python 3.13; reopen the terminal
+uv venv --python 3.13 --seed ~/nuga-env
+source ~/nuga-env/bin/activate                          # in every new terminal, before ./port.sh
+pip install numpy scipy
 npm install -g @anthropic-ai/claude-code && claude      # sign in once, then /exit
-cd ~/nuga-rs
+cd ~/NuGA-Rust
 chmod +x port.sh tools/*.sh
 tools/setup.sh                   # installs Rust, the WebAssembly target and wasm-pack
 ./port.sh --src ~/NuGApy         # path to your NuGApy folder (remembered next time)
 ```
 
-#### Linux (Ubuntu/Debian; also WSL on Windows)
+### Linux (Ubuntu/Debian; also WSL on Windows)
 
 *A. Single-file pages*
 ```bash
 curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -
 sudo apt-get install -y nodejs
-cd ~/nuga-rs/standalone
+cd ~/NuGA-Rust/standalone
 npm install
 npm run build                    # creates dist/demo.html; open with: xdg-open dist/demo.html
 ```
@@ -111,29 +258,412 @@ npm run build                    # creates dist/demo.html; open with: xdg-open d
 
 *B. The website*
 ```bash
-cd ~/nuga-rs
+cd ~/NuGA-Rust
 python3 -m http.server -d site 8000      # open http://localhost:8000 ; Ctrl+C to stop
 ```
 
 *C. The update pipeline*
 ```bash
-sudo apt-get install -y python3 python3-pip python3-numpy build-essential curl git
+sudo apt-get install -y build-essential curl git
+curl -LsSf https://astral.sh/uv/install.sh | sh          # uv installs Python 3.13; reopen the terminal
+uv venv --python 3.13 --seed ~/nuga-env
+source ~/nuga-env/bin/activate                          # in every new terminal, before ./port.sh
+pip install numpy scipy
 npm install -g @anthropic-ai/claude-code && claude      # sign in once, then /exit
-cd ~/nuga-rs
+cd ~/NuGA-Rust
 chmod +x port.sh tools/*.sh
 tools/setup.sh                   # installs Rust, the WebAssembly target and wasm-pack
 ./port.sh --src ~/NuGApy
 ```
-On Fedora use `sudo dnf install nodejs python3 python3-numpy gcc git` instead of the apt lines.
+On Fedora use `sudo dnf install nodejs gcc git` instead of the apt lines.
 
-`tools/setup.sh --check` lists anything still missing. Without Claude Code, `./port.sh --no-ai` still
-regenerates the fixtures, tests, builds and tells you which modules need updating by hand.
+After these steps, `tools/setup.sh --check` lists anything still missing. Without Claude Code,
+`./port.sh --no-ai` still regenerates the fixtures, tests, builds and tells you which modules need
+updating by hand.
+
+## Quick start
+
+Each example is shown in TypeScript and in Rust. The TypeScript blocks of this page form one
+program, and so do the Rust blocks, which belong inside `fn main() -> nuga::Result<()>`: each one
+uses the objects of the examples before it. A line with `// →` shows an expression and its value; to
+print it, use `console.log` or `println!`.
+
+### Blades, bivectors and rotors
+
+A plane in space and its products, then a Minkowski space, a bivector exponential, and back again:
+
+```typescript
+import { initNuga, Space } from "@nuga/core";                 // or "./dist/index.js" without a bundler
+await initNuga();                                              // in Node.js, pass the bytes of wasm/nuga_wasm_bg.wasm
+
+const e3 = Space.euclidean(3);
+const plane = e3.subspace([[1, 1], [0, 1], [0, 0]]);           // the span of two columns
+const volume = plane.op(e3.vector([0, 0, 2]));                 // outer product
+volume.weight;                                                 // → 2
+plane.projectVector([1, 2, 3]);                                // → [1, 2, 0]
+
+const space = Space.witt(3, 1);                                // signature (3, 1): one null pair + 2 tail axes
+const u = [1, 2, 0.5, -1], v = [0, 1, 1, 2];
+const b = space.bivector(u.map((_, i) => v.map((_, j) => 0.2 * (u[i] * v[j] - u[j] * v[i]))));   // 0.2 u ∧ v
+const rotor = b.exp();                                         // a similitude (scaled versor)
+space.isIsometry(rotor.isometryMatrix());                      // → true
+rotor.mapVector([1, 0, 0, 0]);                                 // → [0.9747, -0.4994, -0.4614, -0.8721]
+rotor.logarithm();                                             // principal logarithm, back to b
+```
+
+```rust
+use nuga::{Mat, Space, Vector};
+let vec = |x: &[f64]| Vector::from_row_slice(x);
+
+let e3 = Space::euclidean(3)?;
+let plane = e3.subspace(&Mat::from_row_slice(3, 2, &[1., 1., 0., 1., 0., 0.]), 1.0, false)?;     // two columns
+let volume = plane.ga_op(&e3.vector_from_slice(&[0., 0., 2.])?)?;    // outer product
+volume.weight();                                               // → 2
+plane.project_vector(&vec(&[1., 2., 3.]))?;                    // → [1, 2, 0]
+
+let space = Space::witt_minkowski(4)?;                         // signature (3, 1): one null pair + 2 tail axes
+let b = space.bivector_from_outer_product(&(0.2 * vec(&[1., 2., 0.5, -1.])), &vec(&[0., 1., 1., 2.]))?;
+let rotor = b.exp()?;                                          // a similitude (scaled versor)
+space.is_metric_isometry(&rotor.get_isometry_matrix());        // → true
+rotor.map_vector(&vec(&[1., 0., 0., 0.]))?;                    // → [0.9747, -0.4994, -0.4614, -0.8721]
+rotor.get_logarithm_bivector()?;                               // principal logarithm, back to b
+```
+
+### Conformal geometry
+
+Encode a sphere in the Witt layout, move it, and decode it. The canonical layout has the same
+methods:
+
+```typescript
+import { Cga } from "@nuga/core";
+
+const cga = Cga.witt(3);                                       // or Cga.canonical(3)
+const ball = cga.ipnsHyperSphere([1, 2, 0], 4);                // centre (1, 2, 0), squared radius 4
+cga.ipnsContainsPoint(ball, [3, 2, 0]);                        // → true
+const moved = cga.translation([0, 0, 5]).mapSubspace(ball);
+cga.decodeIpns(moved).center;                                  // → [1, 2, 5]
+```
+
+```rust
+use nuga::geometry::WittCGaGeometricSpace;
+
+let cga = WittCGaGeometricSpace::create(3)?;                   // or CanonicalCGaGeometricSpace::create(3)
+let ball = cga.ipns_hyper_sphere(&[1., 2., 0.], 4.0, 1.0)?;    // centre (1, 2, 0), squared radius 4, weight 1
+cga.ipns_round_contains_point(&ball, &[3., 2., 0.])?;          // → true
+let moved = cga.translation(&[0., 0., 5.])?.map_subspace(&ball)?;
+cga.decode_ipns_hyper_sphere_center(&moved)?;                  // → [1, 2, 5]
+```
+
+## Numerics
+
+- **Tolerances.** `Tolerances` is a set of five tolerances: zero, geometric, equivalence, rank and
+  convergence. Every space owns one, and you can choose it when you create the space.
+- **Compensated kernels.** Dot products and sums carry their rounding errors along (error-free
+  transforms), and determinants are stored as a sign and a logarithm.
+- **Exponentials and logarithms.** The exponential of a bivector is the matrix exponential of
+  `L = C·M`, with structured kernels for diagonal and Witt metrics. The principal logarithm is its
+  inverse, in every metric family, degenerate ones included.
+- **Few reflections.** The similitude of an isometry matrix has the smallest possible number of
+  reflections.
+- **Same results as NuGApy.** Deliberate numerical deviations are listed in `PORTING_GUIDE.md`.
+- **Limit.** A blade of a full multivector can use at most 128 basis vectors. Python and C# have no
+  limit.
+
+## Geometry on top: PGA, CGA, and affine subspaces
+
+- **Affine subspaces**: points, lines, planes and their kin, with distances and containment
+  (`AffineSubspace` in both languages).
+- **PGA** over the Galilean metric (Rust `PGaGeometricSpace`, TypeScript `Pga`): points, lines and
+  planes, reflections and motors. The last basis vector `e_0` is the null direction, with
+  `e_0² = 0`.
+- **CGA** in the canonical and the Witt layout (Rust `CanonicalCGaGeometricSpace` and
+  `WittCGaGeometricSpace`, TypeScript `Cga.canonical` and `Cga.witt`): encoders for directions,
+  flats, tangents and rounds (OPNS and IPNS), classification and decoding, containment and
+  distances, and the full conformal versor set: translations, rotations, scalings, inversions,
+  reflections and loxodromic maps.
+- **Converters** (Rust `SymmetricToDiagonalConverter`, `SymmetricToInertiaConverter`,
+  `SymmetricToEuclideanConverter`, `BilinearSpaceConverter` and `WittMetricConverter`, TypeScript
+  `WittConverter`) turn a computation in one metric into a computation in another: symmetric to
+  diagonal, inertia or Euclidean coordinates, bilinear spaces, and Witt to canonical coordinates.
+
+## Full multivectors, symmetry operators, and rigid motions
+
+Multivectors hold only their nonzero terms, in any metric, with rotors, versors, outermorphisms and
+frames. The symmetry operators project a matrix on the class that commutes with a group and measure
+the distance from it. Quaternions and dual quaternions describe rotations and rigid motions.
+
+```typescript
+import { DualQuaternion, GeometricAlgebra, Quaternion, SymmetryGroup } from "@nuga/core";
+
+const ga = GeometricAlgebra.fromSignature(3);
+ga.vector([1, 2, 0]).gp(ga.vector([0, 1, 3])).toString();      // → 2 + e01 + 3 e02 + 6 e12
+
+const turn = Quaternion.fromAxisAngle([0, 0, 1], Math.PI / 2);
+const identity = DualQuaternion.fromArray([1, 0, 0, 0, 0, 0, 0, 0]);
+const half = identity.sclerp(DualQuaternion.motion([0, 0, 2], turn), 0.5);     // half of the screw motion
+half.transformPositions([1, 0, 0]);                            // → [0.7071, 0.7071, 1]
+
+const z = [[2, 0.5, 0.4], [0.4, 2, 0.5], [0.5, 0.4, 2.2]];
+SymmetryGroup.named("cyclic-channel-shift", 3).rho(z);         // distance from the balanced operators, → 0.0435
+```
+
+```rust
+use nuga::algebra::GeometricAlgebra;
+use nuga::linalg::{DualQuaternion, Quaternion};
+use nuga::symmetry::{self, groups::cyclic_channel_shift};
+
+let ga = GeometricAlgebra::euclidean();
+ga.vector(&[1., 2., 0.])?.gp(&ga.vector(&[0., 1., 3.])?)?;     // → 2 + e01 + 3 e02 + 6 e12
+
+let turn = Quaternion::from_axis_angle([0., 0., 1.], std::f64::consts::FRAC_PI_2)?;
+let half = DualQuaternion::IDENTITY.sclerp(&DualQuaternion::motion([0., 0., 2.], turn)?, 0.5)?;
+half.transform_position([1., 0., 0.])?;                        // → [0.7071, 0.7071, 1]
+
+let z = Mat::from_row_slice(3, 3, &[2., 0.5, 0.4, 0.4, 2., 0.5, 0.5, 0.4, 2.2]);
+symmetry::rho(&z, &*cyclic_channel_shift(3)?)?;                // distance from the balanced operators, → 0.0435
+```
+
+## Geometric calculus and estimation
+
+You write a function with the usual methods, and the library differentiates it. The first
+derivatives are exact up to rounding, and there is no step size to choose.
+
+| Task | Where |
+|---|---|
+| Differential, gradient, divergence, curl, Laplacian, adjoint and Jacobian matrix of functions of multivectors, to any order | `nuga::calculus`; `Calculus`, `MultivectorJet`, `ScalarJet` |
+| Derivatives of functions of vectors, bivectors, blades and similitudes, in all five families; shortest paths between subspaces and parallel transport | `nuga::calculus::spaces`; `SpaceCalculus` |
+| Curved surfaces: covariant derivatives, shape operator, curvature | `nuga::calculus::VectorManifold`; `ManifoldPoint` |
+| Rates of points, lines, planes, circles, spheres and motions in PGA and CGA, and velocities of moving bodies | `nuga::geometry::calculus`; `GeometryCalculus` |
+| Fits of flats, circles and spheres | `nuga::estimation::{fit_flat, fit_round}`; `ObjectFit` |
+| Fits of motors, similarities and conformal maps | `TransformationFit` in both languages |
+
+```typescript
+import { Calculus, MotorStates, Pga, SpaceCalculus, TransformationFit } from "@nuga/core";
+
+Calculus.gradient((x) => x.norm(), ga.vector([1, 2, 2]));      // x / |x|, → (1/3, 2/3, 2/3)
+
+// The velocity of a rotated point: the derivative by a bivector, here e0 ∧ e2 with the coordinates [0, 1, 0]
+const halfSpin = e3.bivector([[0, 0, 0.5], [0, 0, 0], [-0.5, 0, 0]]);
+SpaceCalculus.differential(e3, (b) => b.exp().mapVector([1, 2, 3]), halfSpin, [0, 1, 0]);   // → [2.1533, 0, -2.3159]
+
+// The rigid motion that fits measured points best
+const pga = Pga.create(3);
+const poses = MotorStates.pga(pga);
+const points = [[0, 0, 0], [1, 0, 0], [0, 2, 0], [0, 0, 3]];
+const measured = [[1, 0, 0], [1, 1, 0.01], [-1, 0, 0], [1, 0, 3]];
+const fit = TransformationFit.pga(pga).points(points, measured);
+poses.decode(fit.transformation).translation;                  // → [1.0005, 0.0011, 0.0025]
+```
+
+```rust
+use nuga::calculus::{self, spaces, Variable};
+use nuga::estimation::TransformationFit;
+use nuga::geometry::{PGaGeometricSpace, TransformationGroup};
+
+calculus::gradient(|y| y.norm(), &ga.vector(&[1., 2., 2.])?, &Variable::all().dimension(3))?;    // → (1/3, 2/3, 2/3)
+
+// The velocity of a rotated point: the derivative by a bivector
+let p = vec(&[1., 2., 3.]);
+let spin = e3.bivector_from_outer_product(&vec(&[1., 0., 0.]), &vec(&[0., 0., 1.]))?;
+let half_spin = e3.bivector_from_outer_product(&vec(&[0.5, 0., 0.]), &vec(&[0., 0., 1.]))?;
+spaces::differential(|b| b.exp()?.map_vector(&p), &half_spin, &spin)?;    // → [2.1533, 0, -2.3159]
+
+// The rigid motion that fits measured points best. The columns are points.
+let pga = PGaGeometricSpace::create(3)?;
+let points = Mat::from_column_slice(3, 4, &[0., 0., 0., 1., 0., 0., 0., 2., 0., 0., 0., 3.]);
+let measured = Mat::from_column_slice(3, 4, &[1., 0., 0., 1., 1., 0.01, -1., 0., 0., 1., 0., 3.]);
+let fit = TransformationFit::new(&pga, TransformationGroup::Rigid)?.points(&points, &measured, None, None)?;
+pga.decode_motion(&fit.transformation)?.translation;           // → [1.0005, 0.0011, 0.0025]
+```
+
+In a function that is differentiated, numbers can be `ScalarJet` objects, so write `jets.add(a, b)`
+or `a.add(b)` in TypeScript.
+
+## Kalman filters
+
+The filters estimate moving objects from measurements with errors. The uncertainty of a motor is a
+covariance of bivectors, so every estimate is again a motor. Covariances are stored as square roots.
+
+| State | Use |
+|---|---|
+| Vector with linear functions; exact measurements and an unknown start are allowed | `LinearKalmanFilter` |
+| Rotation, rigid motion or similarity, from points, directions, lines, planes, spheres or poses | Rust `KalmanFilter` with `MotorStates`, TypeScript `MotorFilter` |
+| Rotation, velocity, position, landmarks and sensor errors of a body with an inertial sensor | `InertialFilter` |
+| Subspace that turns | Rust `KalmanFilter` with `SubspaceMotionStates`, TypeScript `SubspaceMotionFilter` |
+| Circle or sphere | Rust `KalmanFilter` with `RoundStates`, TypeScript `RoundFilter` |
+| Large linear system with a symmetry | `SymmetricKalmanFilter` |
+| Sequences, harmonics and frequency of a polyphase signal | `PolyphaseTracker` |
+| System that is constant in a turning frame, such as a salient machine | `RotatingFrameFilter` |
+| Your own state and functions | `KalmanFilter` |
+
+```typescript
+import { MotorFilter } from "@nuga/core";
+
+// Deviations at the start: length 1, angles 0.7. The gate ignores outliers.
+const f = new MotorFilter(poses, poses.encode(null, [0, 0, 0]), poses.covariance(1, 0.7), { gate: 0.999, history: true });
+const marks = [[4, 0, 0], [0, 5, 0], [0, 0, 3], [-3, 2, 1]];   // known points of the world
+f.updatePoints(marks, marks.map(([x, y, z]) => [x - 1, y, z]), 0.01, "body");    // where the body sees them
+f.predictVelocity(poses.change([0.5, 0, 0], [0, 0, 0.3]), 1, poses.covariance(0.02, 0.02));
+const result = f.updatePoints([marks[0]], [[2.4, -0.8, 0]], 0.01, "body");
+result.isAccepted;                                             // → true
+f.pose.translation;                                            // → [1.4829, 0.0694, 0.0002]
+f.smooth();                                                    // the path, given all measurements
+```
+
+```rust
+use nuga::filtering::*;
+
+let poses = MotorStates::rigid(&pga)?;                         // deviations at the start: length 1, angles 0.7
+let start = Gaussian::new(poses.clone(), pga.translation(&[0., 0., 0.])?, poses.covariance(1.0, 0.7, 0.0)?)?;
+let mut f = KalmanFilter::new(start);
+let seen = MotorMeasurements::new(&poses);
+let marks = Mat::from_column_slice(3, 4, &[4., 0., 0., 0., 5., 0., 0., 0., 3., -3., 2., 1.]);    // known points of the world
+let shifted = Mat::from_fn(3, 4, |i, j| marks[(i, j)] - if i == 0 { 1.0 } else { 0.0 });         // where the body sees them
+f.update(&seen.points(&marks, &shifted, 0.01, Frame::Body)?)?;
+f.predict_velocity(&poses.change_3d([0.5, 0., 0.], [0., 0., 0.3])?, 1.0, poses.covariance(0.02, 0.02, 0.0)?, Frame::Body)?;
+let first = marks.columns(0, 1).into_owned();
+let next = seen.points(&first, &Mat::from_column_slice(3, 1, &[2.4, -0.8, 0.]), 0.01, Frame::Body)?;
+f.update_with(&next, UpdateMode::Iterated, Some(0.999))?.is_accepted;     // → true; an outlier is ignored
+pga.decode_motion(f.estimate().mean())?.translation;           // → [1.4829, 0.0694, 0.0002]
+f.smooth()?;                                                   // the path, given all measurements
+```
+
+`FilterStep` computes the steady state of a linear filter. In Rust, `simulate` tests whether the
+errors of a filter have the covariance that it estimates; both languages have the consistency test
+(`check_consistency`, `Filtering.checkConsistency`).
+
+### Wrong measurements and unknown noise
+
+New in 0.11.0. Two sensors measure the same constant value 5, and one of the 16 values is wrong. The
+robust loss gives it a small weight, and the noise estimate takes the place of a noise covariance
+that you do not know:
+
+```typescript
+import { Covariance, fitNoise, LinearKalmanFilter, NoiseEstimate } from "@nuga/core";
+
+const values = [[5.1, 4.9], [5.0, 5.1], [4.9, 5.0], [5.1, 9.0], [5.0, 4.9], [4.9, 5.1], [5.1, 5.0], [5.0, 4.9]];
+const noise = new NoiseEstimate(2, 1, { structure: "scale" }); // first guess: variance 1
+const run = () => {
+  const f = new LinearKalmanFilter([0], Covariance.unknown(1));
+  for (const row of values) f.update(row, [[1], [1]], noise, { kind: "student", groupSize: 1 });   // a weight for each sensor
+  return f;
+};
+fitNoise(run, [noise]);                                        // the most likely noise for recorded data
+Math.sqrt(noise.matrix.get(0, 0));                             // → 0.1012
+run().mean;                                                    // → [5.0029], not 5.25
+```
+
+```rust
+let values = [[5.1, 4.9], [5.0, 5.1], [4.9, 5.0], [5.1, 9.0], [5.0, 4.9], [4.9, 5.1], [5.1, 5.0], [5.0, 4.9]];
+let both = Mat::from_element(2, 1, 1.0);                       // both sensors show the state
+let noise = NoiseEstimate::with_structure(2, 1.0, NoiseStructure::Scale)?;        // first guess: variance 1
+let run = || {
+    let mut f = LinearKalmanFilter::new(&[0.0], Covariance::unknown_all(1))?;
+    for row in &values {
+        f.update(row, &both, &noise, RobustLoss::student_t(4.0)?.for_each(1))?;   // a weight for each sensor
+    }
+    Ok::<_, nuga::NugaError>(f)
+};
+fit_noise(run, &[&noise])?;                                    // the most likely noise for recorded data
+noise.matrix()[(0, 0)].sqrt();                                 // → 0.1012
+run()?.mean()[0];                                              // → 5.0029, not 5.25
+```
+
+- With Student's t distribution, the noise is the scale matrix of the errors, not their covariance.
+  Huber's loss has only one best state for a linear model.
+- A first guess of the noise that is much too small needs many measurements to grow. Start with a
+  value that is too large.
+- `SymmetricKalmanFilter` and `RotatingFrameFilter` still need a noise that is known.
+
+## Symmetric systems and signals
+
+If a system does not change when its channels change places, its filters, covariances and stability
+tests split into small independent parts, the modes of the symmetry group.
+
+| Task | Use |
+|---|---|
+| Modes of any group, with type and multiplicity | `ModeDecomposition` |
+| Filter and steady state with one small problem for each mode | `SymmetricKalmanFilter`; Rust `symmetric_steady_state`, TypeScript `Filtering.symmetricSteadyState` |
+| Does a covariance have a symmetry? A better estimate from few samples | Rust `symmetry_shares`, `symmetry_test`, `estimate_symmetric_covariance` |
+| Axes, plane and direction of an ellipse with errors | Rust `UncertainEllipse`, TypeScript `uncertainEllipse` |
+| Wiener filters, and the frequency response of a Kalman filter | `SteadyResponse`; Rust `wiener_filter`, TypeScript `Filtering.scalarWienerFilter` |
+| Passivity and the safe unbalance, without a grid of frequencies | `StateSpaceModel`, `StabilityMargin` |
+| Errors of a pose that the symmetry of the markers makes independent | Rust `PoseSymmetry`, TypeScript `poseSymmetry` of `MotorStates` |
+| Best linear part of a function, with its distortion | Rust `Gaussian::best_linear_part` |
+
+Phase a of a three-phase supply falls to 40% at 0.1 s:
+
+```typescript
+import { PolyphaseTracker, StabilityMargin } from "@nuga/core";
+
+const volts = Array.from({ length: 400 }, (_, k) => [0, 1, 2].map((p) =>
+  (p === 0 && k >= 200 ? 0.4 : 1) * Math.cos(2 * Math.PI * (50 * k / 2000 - p / 3))));
+const tracker = new PolyphaseTracker(2000, 50, 3, 0.0025, { amplitudeNoise: 1, history: true });
+tracker.track(volts);                                          // after each sample
+tracker.smooth()[300].amplitudes;                              // zero, negative, positive sequence: → 0.2, 0.2, 0.8
+
+new StabilityMargin([[-1, 20], [0, -1]], false).margin;        // → 0.0499, but the eigenvalues are at -1
+```
+
+```rust
+use nuga::symmetry::StabilityMargin;
+
+let volts = Mat::from_fn(400, 3, |k, p| {
+    let size = if p == 0 && k >= 200 { 0.4 } else { 1.0 };
+    size * (2.0 * std::f64::consts::PI * (50.0 * k as f64 / 2000.0 - p as f64 / 3.0)).cos()
+});
+let mut tracker = PolyphaseTracker::new(PolyphaseModel::new(2000.0, &[50.0], 3, 0.0025, 1.0)?)?;
+tracker.track(&volts, None)?;                                  // after each sample
+tracker.smooth()?[300].amplitudes();                           // zero, negative, positive sequence: → 0.2, 0.2, 0.8
+
+StabilityMargin::new(&Mat::from_row_slice(2, 2, &[-1., 20., 0., -1.]), false)?.margin();         // → 0.0499
+```
+
+**Vector-valued signals.** `nuga::signals` (`Signals` and `PolarDecomposition` in TypeScript) works
+on whole signals:
+
+- polar scale-rotations `|x| X^{-1/2} v X^{1/2}` for thousands of samples in one call;
+- the vector-valued (VV) convolution of Dalal and Sandoval, direct or by FFT (`n²` scalar
+  convolutions);
+- the general matrix-sequence convolution;
+- planar spectra in canonical or invariant planes, the DFT and its inverse, and the sandwich
+  transform.
+
+```ts
+const y = Signals.scaleRotateBatch(x, h0, 3);                   // |x_k| R_{x_k}(h0) for all samples
+const { y: out, method } = Signals.vvConvolve(x, h, 3, dt);     // FFT for long signals
+const spec = Signals.planarSpectraDft(x, 4, dt);                // canonical planes e12, e34
+```
+
+## Working in Rust and TypeScript
+
+### TypeScript in the browser
+
+```ts
+const rot = e3.rotation(e3.subspace([[1, 0], [0, 1], [0, 0]]), Math.PI / 2);
+rot.mapVector([1, 0, 0]);                                      // Float64Array [0, 1, 0]
+rot.mapVectors(packedXYZ);                                     // N points in one call
+mesh.matrix.fromArray(rot.isometryMatrix().toHomogeneous4());  // hand to Three.js
+```
+
+`cga.mapPoints(versor, points)` applies a conformal map to a packed batch of Euclidean points. The
+website's guide (`site/index.html`) has live, editable examples of every part of the API. To view
+it, see step B of [Installation](#installation) for your operating system (run `tools/build_site.sh`
+first if you changed the code).
+
+### Rust quick start program
+
+[`crates/nuga/examples/quickstart.rs`](crates/nuga/examples/quickstart.rs) is a complete program:
+
+```bash
+cargo run --release -p nuga --example quickstart
+```
 
 ### Single-file HTML pages (no server)
 
 `standalone/` turns your own HTML + TypeScript into **one** `.html` file containing NuGA, its
-WebAssembly binary and any library you import (D3, Three.js…). It opens by double-click, offline, in any
-modern browser; send it to anyone. After the one-time step A above:
+WebAssembly binary and any library you import (D3, Three.js…). It opens by double-click, offline, in
+any modern browser; send it to anyone. After the one-time step A above:
 
 1. Copy `standalone/pages/demo.html` and `demo.ts` to `pages/mypage.html` and `pages/mypage.ts`.
 2. Edit the HTML freely; keep the line `<!-- NUGA-SCRIPT -->` just before `</body>`.
@@ -146,10 +676,10 @@ modern browser; send it to anyone. After the one-time step A above:
 4. `npm run build -- mypage` (or `npm run watch` to rebuild on every save; press F5 in the browser).
 5. Share `standalone/dist/mypage.html`.
 
-Other libraries: `npm install <name>` in `standalone/`, then `import` it. `npm run check` type-checks your
-code. Details: `standalone/README.md`.
+Other libraries: `npm install <name>` in `standalone/`, then `import` it. `npm run check`
+type-checks your code. Details: [`standalone/README.md`](standalone/README.md).
 
-### Every time you change NuGApy
+### Updating the port after a change in NuGApy
 
 ```bash
 ./port.sh --src "/path/to/NuGApy"       # the path is remembered; next time just ./port.sh
@@ -157,14 +687,18 @@ code. Details: `standalone/README.md`.
 
 What it does, in order:
 
-1. Hashes every Python module and compares with `port-manifest.json` (the state of the last successful port).
-2. For each changed, new or deleted module, writes a task file with the diff and the Rust files that carry it
+1. Hashes every Python module and compares with `port-manifest.json` (the state of the last
+   successful port).
+2. For each changed, new or deleted module, writes a task file with the diff and the Rust files that
+   carry it
    (mapping in `PORT_MAP.toml`).
 3. Runs Claude Code headless on those tasks, following `PORTING_GUIDE.md`.
 4. Regenerates the equivalence fixtures by running your Python code (`tools/gen_fixtures.py` and
    `tools/gen_signal_fixtures.py`).
-5. Runs the Rust tests. If anything fails, feeds the failures back to Claude Code and tries again (4 attempts).
-6. Builds the WebAssembly package and the TypeScript API, and runs the JavaScript tests (which replay the
+5. Runs the Rust tests. If anything fails, feeds the failures back to Claude Code and tries again (4
+   attempts).
+6. Builds the WebAssembly package and the TypeScript API, and runs the JavaScript tests (which
+   replay the
    same fixtures through WebAssembly).
 7. Rebuilds the website, records the new baseline, commits to git, and writes `port-report.md`.
 
@@ -179,153 +713,111 @@ If it stops, `port-report.md` and `.port-work/logs/` say where. Useful options:
 
 The tests are the safety net: the AI step can only finish when the Rust code reproduces the fixtures
 generated from your Python code. If you add a new feature to Python, add a case for it to
-`tools/gen_fixtures.py` (and a matching entry in `crates/nuga/src/harness.rs`, which the AI step can do for you)
-so that it is checked too.
+`tools/gen_fixtures.py` (and a matching entry in `crates/nuga/src/harness.rs`, which the AI step can
+do for you) so that it is checked too.
 
-## Using the TypeScript package
+## Conventions
 
-```ts
-import { initNuga, Space } from "@nuga/core";   // or "./dist/index.js" without a bundler
-await initNuga();
+| | NuGA-Rust |
+|---|---|
+| Indices in code | from 0 |
+| Basis names in text | from 0: `e01`; the canonical planes of the signals are named from 1: e12, e34 |
+| Vectors | Rust: `nuga::Vector`, and a list of points is a `Mat` with one point per column. TypeScript: arrays, and a list of points is an array of points or a packed array |
+| Frames of blades, reflection normals | columns of a matrix |
+| Signals | T × n: rows are time samples, columns are channels |
+| Composition | the right factor acts first |
+| Outer product of blades | Rust `a.ga_op(&b)`, TypeScript `a.op(b)` |
 
-const R3 = Space.euclidean(3);
-const plane = R3.subspace([[1, 0], [0, 1], [0, 0]]);          // columns are basis vectors
-const rot = R3.rotation(plane, Math.PI / 2);
-rot.mapVector([1, 0, 0]);                                      // Float64Array [0, 1, 0]
-rot.mapVectors(packedXYZ);                                     // N points in one call
-mesh.matrix.fromArray(rot.isometryMatrix().toHomogeneous4());  // hand to Three.js
+**Sign of quaternions.** The quaternion types store the rotation by θ about the unit axis n as
+`(cos θ/2, −sin θ/2 · n)`, the components of the rotor. This is the conjugate of the convention of
+most graphics libraries. The Rust geometry methods, such as `euclidean_rotation_from_quaternion_3d`,
+read a plain `[w, x, y, z]` array with `+ sin θ/2 · n`, the common convention. `From` and `Into`
+convert between the two types, and in TypeScript `conjugate()` gives the other convention, which
+Three.js uses. The real part of a dual quaternion motion has `+ sin θ/2 · n`, the usual convention
+for rigid motions.
+
+## Tests and validations
+
+Run the tests of the Rust crate, and of the TypeScript package:
+
+```bash
+cargo test --release -p nuga --features harness
+cd packages/nuga && npm install && npm test
 ```
 
-The website's guide (`site/index.html`) has live, editable examples of every part of the API.
-To view it, see step B above for your operating system (run `tools/build_site.sh` first if you changed the code).
+- `fixtures/equivalence.json` (2,456 cases) and `fixtures/signals.json` hold results of NuGApy for
+  random inputs. The Rust tests, the JavaScript tests and the equivalence page of the website all
+  replay them.
+- One more fixture file for each newer module (189 cases) covers calculus, estimation and filters.
+- `fixtures/reference-values.json` holds the reference values of NuGA.NET.
 
-## Using the Rust crate
+`tools/gen_fixtures.py`, `tools/gen_signal_fixtures.py` and `tools/reference/` generate the fixtures
+from NuGApy. The accuracy validations of the algorithms themselves are in NuGApy and NuGA.NET.
 
-```toml
-[dependencies]
-nuga = { path = "crates/nuga" }
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [User-guide website](site/index.html) | Live examples, demos, the API of the TypeScript package, equivalence check and benchmarks; view it with step B of [Installation](#installation) |
+| [Single-file pages](standalone/README.md) | How to pack a page and NuGA into one HTML file |
+| [Porting guide](PORTING_GUIDE.md) | Rules of the port, and deliberate numerical deviations |
+| [Port map](PORT_MAP.toml) | Which Rust file carries which Python module |
+| [NuGApy Math Guide](https://github.com/ga-explorer/NuGApy/blob/main/docs/NuGApy_Math_Guide.pdf) | The mathematics and the algorithms, which are the same in this port |
+
+## Repository layout
+
+```text
+NuGA-Rust/
+├─ crates/
+│  ├─ nuga/src/       Rust library (mirrors the Python package layout)
+│  ├─ nuga/tests/     Rust tests, including the Python-equivalence and C# reference tests
+│  ├─ nuga/examples/  quickstart and benchmark programs
+│  └─ nuga-wasm/      wasm-bindgen layer (JS names in camelCase)
+├─ packages/nuga/     TypeScript wrapper, built JS in dist/, WebAssembly in wasm/
+├─ fixtures/          equivalence.json, signals.json and one file for each newer module (from Python),
+│                     reference-values.json (from NuGA.NET) and the latest Rust report
+├─ bench/             benchmark spec and recorded results
+├─ site/              user-guide website (static files)
+├─ standalone/        builder of single-file HTML pages
+├─ tools/             setup, fixtures, benchmarks, status, site build; tools/reference/ makes the
+│                     fixtures of the newer modules
+├─ port.sh            update pipeline
+├─ PORT_MAP.toml
+└─ PORTING_GUIDE.md
 ```
 
-See `crates/nuga/examples/quickstart.rs` (`cargo run --release -p nuga --example quickstart`):
+## Background and related work
 
-```rust
-use nuga::{Mat, Space};
+The approach is a development of Chapter 5 of Daniel Fontijne's 2007 PhD thesis *Efficient
+Implementation of Geometric Algebra*
+([pure.uva.nl](https://pure.uva.nl/ws/files/4375498/52687_fontijne.pdf)): the multiplicative,
+factorised representation of blades and versors, with `O(n²)` storage and `O(n³)` operations. NuGA
+extends it to arbitrary metrics, including degenerate ones, through the isometry group: bivector
+exponentials and principal logarithms take the place of versor simplification.
 
-fn main() -> nuga::Result<()> {
-    let r3 = Space::euclidean(3)?;
-    let plane = r3.subspace(&Mat::from_row_slice(3, 2, &[1., 0., 0., 1., 0., 0.]), 1.0, false)?;
-    let v = r3.vector_from_slice(&[1.0, 2.0, 3.0])?;
-    println!("plane = {}", plane.to_ga_text(None));
-    println!("v ^ plane = {}", v.ga_op(&plane)?.to_ga_text(None));
-    let rot = r3.rotation(&plane, std::f64::consts::FRAC_PI_2)?;
-    println!("rotated e1 = {:?}", rot.map_vector(&nuga::Vector::from_vec(vec![1.0, 0.0, 0.0]))?.as_slice());
-    Ok(())
+The only other roughly similar implementations are [TbGAL](https://github.com/Prograf-UFF/TbGAL) and
+[GeometricAlgebra.jl](https://github.com/velexi-research/GeometricAlgebra.jl). The NuGApy README
+[compares all of them in detail](https://github.com/ga-explorer/NuGApy#comparison-with-related-multiplicative-implementations).
+
+## Citation
+
+If you use NuGA-Rust in academic or scientific work, please cite the Zenodo archive of NuGApy,
+https://doi.org/10.5281/zenodo.25012349:
+
+> Ahmad Hosny Eid. (2026). *NuGApy: Numerical geometric algebra for Python — over real quadratic spaces of any signature* (v0.11.0). Zenodo. https://doi.org/10.5281/zenodo.25012349
+
+```bibtex
+@software{nugapy_25012349,
+  author       = {Hosny Eid, Ahmad},
+  title        = {NuGApy: Numerical geometric algebra for Python — over real quadratic spaces of any signature},
+  year         = {2026},
+  publisher    = {Zenodo},
+  version      = {v0.11.0},
+  doi          = {10.5281/zenodo.25012349},
+  url          = {https://doi.org/10.5281/zenodo.25012349}
 }
 ```
 
-## What is ported
+## License
 
-Every NuGApy module is ported (see `PORT_MAP.toml`): tolerances, kernels, spaces, subspaces, bivectors,
-similitudes (all five families: Grassmann, Euclidean, canonical, Sylvester, Witt), converters (bilinear,
-symmetric→diagonal/Euclidean/inertia, Witt↔metric), geometry (affine subspaces, PGA, canonical and Witt CGA with
-full encode/decode/versor support), algebra (full multivectors), linalg (quaternions and map factorizations), signals
-and symmetry. `validations/` is the Python
-test-suite itself and is not ported; the equivalence fixtures play its role. Deliberate numerical deviations are
-listed in `PORTING_GUIDE.md`.
-
-`signals` (NuGApy `nuga.signals`) batches whole vector-valued signals. It provides:
-
-- polar scale-rotations `|x| X^{-1/2} v X^{1/2}` for thousands of samples in one call;
-- Dalal and Sandoval's VV convolution, direct or by FFT (`n²` scalar convolutions);
-- the general matrix-sequence convolution;
-- planar spectra in canonical or invariant planes, the DFT and its inverse, and the sandwich transform.
-
-It has its own fixtures, `fixtures/signals.json`, produced by `tools/gen_signal_fixtures.py`, and its own test,
-`--test signals_equivalence`. In TypeScript it is the `Signals` namespace plus the `PolarDecomposition` class:
-
-```ts
-const y = Signals.scaleRotateBatch(x, h0, 3);                   // |x_k| R_{x_k}(h0) for all samples
-const { y: out, method } = Signals.vvConvolve(x, h, 3, dt);     // FFT for long signals
-const spec = Signals.planarSpectraDft(x, 4, dt);                // canonical TOPs e12, e34
-```
-
-In TypeScript the geometry is exposed as `Cga`, `CgaComponents`, `Pga`, `AffineSubspace` and `WittConverter`;
-`cga.mapPoints(versor, points)` applies a conformal map to a packed batch of Euclidean points.
-
-### New in 0.11.0
-
-| Rust | TypeScript | What it is |
-|---|---|---|
-| `RobustLoss::huber`, `huber_at`, `student_t` | `{ kind: "huber" }`, `{ kind: "student", degreesOfFreedom: 4 }` | Wrong measurements get a small weight. Give a loss to a filter, or to one update in place of the gate probability |
-| `NoiseEstimate`, `NoiseStructure` | `NoiseEstimate` | Takes the place of a noise covariance. The filter improves it with each measurement |
-| `fit_noise` | `fitNoise` | The noise with the largest likelihood for recorded data |
-
-```ts
-const sensors = new NoiseEstimate(2, 1, { structure: "diagonal" });    // two variances, first guess 1
-const loss = { kind: "student", groupSize: 1 } as const;               // each sensor has its own weight
-const f = new LinearKalmanFilter([0], Covariance.unknown(1));
-for (const z of samples) f.update(z, [[1], [1]], sensors, loss);
-sensors.matrix; sensors.varianceDeviations;
-```
-
-- Student's t distribution is better if many measurements are wrong. Huber's loss has only one best state for a linear model.
-- A first guess of the noise that is much too small needs many measurements to grow. Start with a value that is too large.
-- **Fixed:** with a completely unknown start, a direction that no sensor had shown yet could get a wrong covariance.
-- **Fixed:** if the noise of a step depends on the state, `KalmanFilter::smooth` stopped slightly beside the most probable path.
-
-### New in 0.10.1
-
-| Rust | TypeScript | What it is |
-|---|---|---|
-| `nuga::calculus` | `ScalarJet`, `jets`, `MultivectorJet`, `Calculus`, `ManifoldPoint`, `SpaceCalculus`, `VectorTangent`, `BivectorTangent`, `SubspaceTangent`, `SimilitudeTangent` | Derivatives of functions of multivectors, vectors, bivectors, blades and similitudes; geodesics; curved surfaces |
-| `nuga::geometry::calculus` | `GeometryCalculus` | Points, planes, spheres and motions of PGA and CGA with their rates |
-| `nuga::estimation` | `ObjectFit`, `TransformationFit` | Fits of flats, circles, spheres, motions, similarities and conformal maps |
-| `nuga::filtering` | `LinearKalmanFilter`, `Covariance`, `FilterStep`, `SteadyResponse`, `KalmanFilter`, `Gaussian`, `States`, `MotorFilter`, `InertialFilter`, `RoundFilter`, `SubspaceMotionFilter`, `PolyphaseTracker`, `SymmetricKalmanFilter`, `RotatingFrameFilter`, `UpdateGeometry`, `Filtering` | Square-root Kalman filters for vectors, versors, subspaces and poses, with smoothers, steady states and consistency tests; polyphase signals; systems with a symmetry |
-| `nuga::symmetry` | `ModeDecomposition`, `StateSpaceModel`, `StabilityMargin` | The modes of any group, causal passivity and safe perturbations |
-
-```rust
-use nuga::filtering::{Covariance, LinearKalmanFilter};
-```
-```ts
-const f = new LinearKalmanFilter([0, 1], 1, { history: true });       // position and velocity
-f.predict([[1, 1], [0, 1]], 0.01);                                    // F and the noise of the step
-f.update([1.2], [[1, 0]], 0.1);                                       // z, H and its noise
-f.mean; f.covariance.matrix; f.smooth();
-```
-
-In a function that is differentiated, numbers can be `ScalarJet` objects, so write `jets.add(a, b)` or `a.add(b)` in TypeScript.
-
-### New in 0.6
-
-These modules came with NuGApy 0.6, which has the features of NuGA.NET as of December 2026.
-
-| Rust | TypeScript | What it is |
-|---|---|---|
-| `nuga::algebra` | `GeometricAlgebra`, `Multivector`, `Versor`, `Outermorphism`, `VectorFrame`, `ConformalSpace` | Full multivectors in any metric, also without a fixed dimension, with only the nonzero terms stored |
-| `nuga::spaces::basis_specs` | `BasisSpecs` | Text and LaTeX of multivectors in a named basis |
-| `nuga::linalg` | `Quaternion`, `DualQuaternion`, `MapSequence`, `interpolateOrthonormalFrames` | Rigid motions, points, lines and planes; matrices as products of rotations, reflections and scalings |
-| `nuga::symmetry` | `SymmetryGroup`, `Symmetry`, `HarmonicSpectrum`, `RotatingFrameOperator` | Operators that commute with a symmetry group, and the transforms that diagonalize them |
-
-- `nuga::clifford` is now a deprecated alias of `nuga::algebra`. `Multivector::coefficients()` returns a `Result`, because a
-  sparse multivector does not always have a dense array. In TypeScript the old `Multivector` methods still work.
-- A blade can use at most 128 basis vectors. Python and C# have no limit.
-- **Sign of quaternions.** `linalg::Quaternion` and the TypeScript `Quaternion` follow `LinFloat64Quaternion` of NuGA.NET: a
-  rotation by θ about n is `cos(θ/2) - sin(θ/2) n`. The Rust geometry methods, such as `euclidean_rotation_from_quaternion_3d`,
-  take a plain `[w, x, y, z]` array with `+ sin(θ/2) n`, as NuGApy does. `From` and `Into` convert between the two types, and
-  in TypeScript `conjugate()` gives the other convention, which Three.js uses.
-- The accuracy fixes of NuGApy 0.6 are included: frames and projections near a degenerate position, logarithms of small
-  isometries, and rounds far from the origin. The weights of frame alignment now enter as `w`, not `w²`.
-
-## Layout
-
-```
-crates/nuga/src        Rust library (mirrors the Python package layout)
-crates/nuga/tests      Rust tests, including the Python-equivalence and C# reference tests
-crates/nuga-wasm       wasm-bindgen layer (JS names in camelCase)
-packages/nuga          TypeScript wrapper, built JS in dist/, WebAssembly in wasm/
-fixtures/              equivalence.json, signals.json and one file for each new module (from Python), reference-values.json
-                       (from NuGA.NET) and the latest Rust report
-bench/                 benchmark spec and recorded results
-site/                  user-guide website (static files)
-tools/                 setup, fixtures, benchmarks, status, site build; tools/reference/ makes the fixtures of the new modules
-```
+Released under the [MIT License](LICENSE). Copyright (c) 2026 Ahmad Hosny Eid.
