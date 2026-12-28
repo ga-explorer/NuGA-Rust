@@ -331,6 +331,29 @@ for (const loss of [undefined, { kind: "student" }]) {
 }
 </script></div>
 
+<h2 id="integrals">Integrals and differential forms</h2>
+<p>An <code>IntegrationDomain</code> is an oriented curve, surface or solid, or a mesh. A <code>DifferentialForm</code> is a function that such a domain can
+integrate. By Stokes' theorem, the voltage along a ring is the integral of the exterior derivative over the disk.</p>
+<div class="play"><script type="text/plain">
+const ga = GeometricAlgebra.fromSignature(3);
+const e = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((v) => ga.vector(v));
+const sum = MultivectorJet.combination;                     // numbers with derivatives times vectors
+
+// Faraday's law for a ring of 10 cm, in a magnetic field along its axis that falls by 50π T/s
+const electric = DifferentialForm.fromComponents(ga, 1, [
+  [[0], (x) => x.get(1).mul(-25 * Math.PI)], [[1], (x) => x.get(0).mul(25 * Math.PI)]]);
+const disk = IntegrationDomain.fromParametrization(
+  ([r, p]) => sum([r.mul(p.cos()), r.mul(p.sin())], e.slice(0, 2)), [[0, 0.1], [0, 2 * Math.PI]], { periodic: [false, true] });
+print("along the ring", electric.integrate(disk.boundary()).toFixed(4), "V, through the disk",
+  electric.exteriorDerivative().integrate(disk).toFixed(4), "V");
+
+// Mass and inertia of a steel body from the triangles of its surface
+const surface = IntegrationDomain.mesh(
+  ga, [[0, 0, 0], [0.3, 0, 0], [0, 0.3, 0], [0, 0, 0.3]], [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]);
+const body = surface.cone(ga.vector([0, 0, 0])).moments({ density: () => 7850, signed: true });
+print("mass", body.mass.toFixed(3), "kg, inertia", body.inertia(Space.euclidean(3)).matrix.toArray().map((r) => r.map((v) => v.toFixed(4))));
+</script></div>
+
 <h2 id="polyphase">Polyphase signals and symmetric systems</h2>
 <p><code>PolyphaseTracker</code> follows the zero, negative and positive sequence of a supply. <code>ModeDecomposition</code> finds the modes of any
 group, and <code>SymmetricKalmanFilter</code> runs one small filter for each.</p>

@@ -4,15 +4,17 @@
 //! is the same file as in NuGApy. It holds the inputs and the C# results; every value is a list of rows. A complex value
 //! has its real rows first, then its imaginary rows.
 use nuga::algebra::{GeometricAlgebra, Multivector};
+use nuga::calculus::{curl, divergence, gradient, integration::IntegrationDomain, vector_derivative, MultivectorJet, Part, ScalarJet, Variable};
+use nuga::forms::DifferentialForm;
 use nuga::geometry::cga::CanonicalCGaGeometricSpace;
 use nuga::estimation::{fit_outermorphism, MapFitData, MapFitOptions, ProjectiveMapFit};
-use nuga::filtering::{Frame, Gaussian, KalmanFilter, MotorMeasurements, MotorStates, RobustLoss, StateSpace};
+use nuga::filtering::{ExtendedPoseStates, Frame, Gaussian, InertialFilter, KalmanFilter, MotorMeasurements, MotorStates, RobustLoss, StateSpace, VersorGroup};
 use nuga::geometry::PGaGeometricSpace;
 use nuga::linalg::{DualQuaternion, Quaternion};
 use nuga::mat::to_row_vec;
 use nuga::symmetry::kernels::{to_complex, CMat, CVector, Complex};
 use nuga::symmetry::{self as sym, dihedral, groups, steered, transforms, SymmetryGroup};
-use nuga::{Mat, OuterDerivation, Outermorphism, Space, Subspace, Vector};
+use nuga::{BilinearForm, Mat, OuterDerivation, Outermorphism, Space, Subspace, Vector};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -414,4 +416,186 @@ fn map_fits() {
     results.push(("translation", row(parts.translation.as_slice())));
     // The iterations stop far below the noise, but above the rounding errors.
     check_within(&outputs, results, 1e-7);
+}
+
+#[test]
+fn map_operations() {
+    let (i, outputs) = load("outermorphism-operations");
+    let [x, y] = ["metric_in", "metric_out"].map(|k| Space::sylvester_from_metric(&i[k]).unwrap());
+    let space = Space::canonical_from_signature(3, 1, 0, None).unwrap();
+    let (f, g) = (Outermorphism::from_matrix(&x, &i["a"], Some(&y)).unwrap(), Outermorphism::from_matrix(&space, &i["square"], None).unwrap());
+    let [p, q, c] = ["p", "q", "c"].map(|k| OuterDerivation::from_matrix(&space, &i[k]).unwrap());
+    let (weights, times) = (to_row_vec(&i["weights"]), to_row_vec(&i["times"]));
+    let turn = |d: &OuterDerivation| OuterDerivation::from_bivector(&d.skew_bivector().unwrap()).unwrap().exp(1.0).unwrap();
+    let rate = |t: f64| p.add(&q.times((3.0 * t).sin())?)?.add(&c.times(t * t)?);
+    let matrix = |f: nuga::Result<Outermorphism>| f.unwrap().matrix().clone();
+    let flows = [&p, &q, &c].map(|d| d.exp(1.0).unwrap());
+    let turns = [turn(&p), Outermorphism::scaling(&space, 2.0, None).unwrap().compose(&turn(&q)).unwrap(), turn(&c)];
+    let moving = turn(&p).boost_and_rotation(&Vector::from_vec(to_row_vec(&i["observer"]))).unwrap();
+    let shift = Outermorphism::from_matrix(&space, &Mat::from_fn(4, 4, |i, j| if (i + 1) % 4 == j { 1.0 } else { 0.0 }), None).unwrap();
+    let samples: Vec<_> = times.iter().map(|t| rate(*t).unwrap()).collect();
+    check(&outputs, vec![
+        ("solution", g.solve_many(&i["y"].rows(0, 4).into_owned()).unwrap()),
+        ("least_squares", f.solve_least_squares(&i["y"]).unwrap()),
+        ("smallest_gain", scalar(f.singular_value_decomposition().unwrap().smallest_gain(2).unwrap())),
+        ("condition", scalar(f.condition_number_of_grade(2).unwrap())),
+        ("distance", scalar(f.distance_to_isometry().unwrap())),
+        ("volume_preserving", matrix(g.volume_preserving_part())),
+        ("conjugate", matrix(flows[0].conjugate_by(&g))),
+        ("order", scalar(shift.conjugate_by(&g).unwrap().get_order(120).unwrap().unwrap() as f64)),
+        ("mean", matrix(Outermorphism::mean(&flows.each_ref(), Some(&weights)))),
+        ("mean_similitude", matrix(Outermorphism::mean(&turns.each_ref(), Some(&weights)))),
+        ("boost", moving.boost.matrix().clone()),
+        ("rotation", moving.rotation.matrix().clone()),
+        ("rapidity", scalar(moving.rapidity)),
+        ("velocity", row(moving.velocity.as_slice())),
+        ("boost_bivector", moving.bivector.coefficients_matrix().clone()),
+        ("magnus", matrix(OuterDerivation::magnus_exp(rate, 0.2, 1.5, 3))),
+        ("magnus_samples", matrix(OuterDerivation::magnus_exp_of_samples(&times, &samples))),
+    ]);
+}
+
+#[test]
+fn coning_correction() {
+    let (i, outputs) = load("filter-coning");
+    let s = ExtendedPoseStates::new(2).unwrap();
+    let (r, t) = s.decode(&s.change_versor(&Vector::from_vec(to_row_vec(&i["change"]))).unwrap());
+    let variances = [0.01, 0.01, 0.01, 0.04, 0.04, 0.04, 0.09, 0.09, 0.09];
+    let start = InertialFilter::new(&r, t.column(0).as_slice(), t.column(1).as_slice(), &variances[..], &[0.01; 6], 1e-3);
+    let mut f = start.unwrap().with_coning_correction();
+    for k in 0..4 {
+        f.predict(&row3_of(&i["w"], k), &row3_of(&i["a"], k), if k == 1 { 0.2 } else { 0.1 }, 1e-3, ()).unwrap();
+    }
+    let p = f.parts();
+    check(&outputs, vec![
+        ("rotation", p.rotation),
+        ("velocity", row(p.velocity.as_slice())),
+        ("position", row(p.position.as_slice())),
+        ("covariance", f.estimate().covariance().matrix().unwrap()),
+    ]);
+}
+fn row3_of(m: &Mat, k: usize) -> [f64; 3] {
+    [m[(k, 0)], m[(k, 1)], m[(k, 2)]]
+}
+
+#[test]
+fn covariance_of_the_image_of_a_plane() {
+    let (i, outputs) = load("outermorphism-covariance");
+    let [x, y] = ["metric_in", "metric_out"].map(|k| Space::sylvester_from_metric(&i[k]).unwrap());
+    let fit = fit_outermorphism(&x, &i["source"].transpose(), &i["target"].transpose(), Some(&y), None, &MapFitOptions::default()).unwrap();
+    let blade = x.subspace(&i["plane"], 1.0, false).unwrap();
+    let (exact, uncertain) = (fit.subspace_covariance(&blade, ()).unwrap(), fit.subspace_covariance(&blade, 1e-4).unwrap());
+    let others: Vec<Subspace> = (0..3).map(|k| y.subspace(&i["others"].columns(2 * k, 2).into_owned(), 1.0, false).unwrap()).collect();
+    let distances = |g: &Gaussian<nuga::filtering::SubspaceStates>| row(&others.iter().map(|b| g.distance(b).unwrap()).collect::<Vec<_>>());
+    let results = vec![("image", projector(exact.mean().basis_matrix())), ("exact", distances(&exact)), ("uncertain", distances(&uncertain))];
+    check_within(&outputs, results, 1e-8);
+}
+
+#[test]
+fn bilinear_forms() {
+    let (i, outputs) = load("bilinear-form");
+    let space = Space::sylvester_from_metric(&i["metric"]).unwrap();
+    let form = |m: &Mat| BilinearForm::from_matrix(&space, m).unwrap();
+    let (b, mass, [x, y]) = (form(&i["matrix"]), form(&i["mass"]), ["x", "y"].map(|k| Vector::from_vec(to_row_vec(&i[k]))));
+    let (u, v) = (space.subspace(&i["u"], 1.0, false).unwrap(), space.subspace(&i["v"], 2.0, false).unwrap());
+    let symmetric = b.symmetric_part().unwrap();
+    let (axes, modes) = (symmetric.principal_axes(None).unwrap(), form(&i["stiffness"]).principal_axes(Some(&mass)).unwrap());
+    let degenerate = form(&(&i["a"] * Mat::from_diagonal(&Vector::from_vec(vec![1.0, -2.0, 0.0])) * i["a"].transpose()));
+    let f = Outermorphism::from_matrix(&Space::euclidean(3).unwrap(), &i["a"], Some(&space)).unwrap();
+    let ((p, q, r), (p0, q0, r0)) = (symmetric.signature(), degenerate.signature());
+    let plane = |s: nuga::Result<Subspace>| projector(s.unwrap().basis_matrix());
+    let matrix = |b: nuga::Result<BilinearForm>| b.unwrap().matrix().clone();
+    check(&outputs, vec![
+        ("value", scalar(b.evaluate(&x, &y).unwrap())),
+        ("quadratic", scalar(b.quadratic(&x).unwrap())),
+        ("many", b.evaluate_many(&i["u"], &i["v"]).unwrap()),
+        ("blades", scalar(b.evaluate_blades(&u, &v).unwrap())),
+        ("compound", b.compound_matrix(2).unwrap()),
+        ("pull_back", matrix(b.pull_back(&f))),
+        ("operator", b.to_operator().unwrap().matrix().clone()),
+        ("bivector", b.to_bivector().unwrap().coefficients_matrix().clone()),
+        ("from_bivector", matrix(BilinearForm::from_bivector(&space.bivector(&i["c"]).unwrap()))),
+        ("signatures", row(&[p, q, r, p0, q0, r0, degenerate.rank()].map(|n| n as f64))),
+        ("radical", plane(degenerate.radical())),
+        ("complement", plane(b.orthogonal_complement(&u))),
+        ("principal_values", row(&axes.values)),
+        ("principal_plane", plane(axes.subspace(1..3))),
+        ("modes", row(&modes.values)),
+        ("softest_mode", plane(modes.subspace(0..1))),
+        ("nearest_positive", matrix(b.nearest_positive(0.0, None))),
+        ("limited", matrix(b.nearest_positive(0.3, Some(&mass)))),
+    ]);
+}
+
+#[test]
+fn integration_and_forms() {
+    fn dense(x: &Multivector) -> Mat {
+        row(&(0..8).map(|mask| x.get(&(0..3).filter(|i| mask >> i & 1 == 1).collect::<Vec<_>>())).collect::<Vec<_>>())
+    }
+    let (i, outputs) = load("integration-and-forms");
+    let (ga, space) = (GeometricAlgebra::from_diagonal(&[-1.0, 1.0, 1.0]).unwrap(), GeometricAlgebra::from_signature(3, 0, 0).unwrap());
+    let c = ga.multivector_from_terms((0..8).map(|mask| (mask, i["c"][(0, mask as usize)]))).unwrap();
+    let vector = |ga: &GeometricAlgebra, key: &str| ga.vector(&to_row_vec(&i[key])).unwrap();
+    let (x, apex, columns) = (vector(&ga, "x"), vector(&ga, "corner"), ga.vectors(&i["frame"]).unwrap());
+    let field = move |p: &MultivectorJet| p.gp(&c)?.gp(p)?.add(&p.constant_like(&c).times_jet(&p.get(&[0]).sin())?);
+    let bend = {
+        let (columns, apex) = (columns.clone(), apex.clone());
+        move |u: &[ScalarJet]| {
+            let numbers: Vec<ScalarJet> = (0..u.len()).map(|i| &u[i] + (&u[i] * &u[(i + 1) % u.len()]).sin() * 0.3).collect();
+            MultivectorJet::combination(&numbers, &columns[..u.len()])?.add(&apex)
+        }
+    };
+    let patch = |m: usize, simplex: bool| IntegrationDomain::from_parametrization(bend.clone(), &vec![(0.0, 1.0); m], &[], simplex).unwrap();
+    let all = Variable::all();
+    let mut results: Vec<(String, Mat)> = vec![];
+    let mut put = |key: String, value: Mat| results.push((key, value));
+    put("curl_curl".into(), dense(&curl(|p| curl(&field, p, &all), &x, &all).unwrap()));
+    put("square".into(), dense(&vector_derivative(|p| vector_derivative(&field, p, Part::Full, &all), &x, Part::Full, &all).unwrap()));
+    let phi = |q: &MultivectorJet| Ok(q.gp(q)?.scalar_part() * q.get(&[1]).cos());
+    put("divergence_gradient".into(), scalar(divergence(|p| gradient(phi, p, &all), &x, &all).unwrap().scalar_part()));
+    let plane = GeometricAlgebra::from_diagonal(&[-1.0, 1.0]).unwrap();
+    for k in 0..=3 {
+        let f = field.clone();
+        let w = DifferentialForm::new(&ga, k, move |p| Ok(f(p)?.grade(k))).unwrap();
+        let at = |w: &DifferentialForm| dense(w.at(&x).unwrap().components());
+        put(format!("hodge_{k}"), at(&w.hodge_dual()));
+        put(format!("laplacian_{k}"), at(&w.laplacian().unwrap()));
+        let map = bend.clone();
+        put(format!("pull_back_{k}"), if k > 2 {
+            scalar(0.0)
+        } else {
+            dense(w.pull_back(move |q| map(&[q.get(&[0]), q.get(&[1])]), &plane).unwrap().at(&vector(&plane, "y")).unwrap().components())
+        });
+        if k > 0 {
+            put(format!("codifferential_{k}"), at(&w.codifferential().unwrap()));
+            put(format!("integral_{k}"), scalar(w.integrate(&patch(k, false), 6).unwrap()));
+            put(format!("simplex_{k}"), scalar(w.integrate(&patch(k, true), 6).unwrap()));
+            let corners = [&[apex.clone()], &columns[..k]].concat();
+            put(format!("flat_{k}"), scalar(w.integrate(&IntegrationDomain::simplex(&corners).unwrap(), 6).unwrap()));
+        }
+        if k < 3 {
+            let d = w.exterior_derivative().unwrap();
+            put(format!("derivative_{k}"), at(&d));
+            put(format!("boundary_{k}"), scalar(w.integrate(&patch(k + 1, false).boundary().unwrap(), 6).unwrap()));
+            put(format!("potential_{k}"), at(&d.potential(&apex, 8).unwrap()));
+        }
+    }
+    let mesh = IntegrationDomain::mesh(&space, &i["points"], &[[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 4, 2], [2, 4, 3], [3, 4, 1]]).unwrap();
+    let direction = vector(&space, "density");
+    let (solid, shell) = (mesh.cone(&vector(&space, "x")).unwrap().moments(None, true, 8).unwrap(), mesh.moments(None, false, 8).unwrap());
+    let density = |p: &Multivector| Ok(1.0 + p.esp(&direction)?.powi(2));
+    let weighted = mesh.moments(Some(&density), false, 4).unwrap();
+    put("shell_mass".into(), scalar(shell.mass));
+    put("shell_centroid".into(), dense(&shell.centroid));
+    put("shell_second".into(), shell.second_moment);
+    put("solid_mass".into(), scalar(solid.mass));
+    put("solid_centroid".into(), dense(&solid.centroid));
+    put("solid_inertia".into(), solid.inertia(&Space::euclidean(3).unwrap(), Some(&direction)).unwrap().matrix().clone());
+    put("weighted_mass".into(), scalar(weighted.mass));
+    put("weighted_second".into(), weighted.second_moment);
+    put("measure".into(), scalar(patch(2, false).measure(6).unwrap()));
+    put("directed_measure".into(), dense(&patch(2, false).directed_measure(6).unwrap()));
+    let root = |p: &Multivector| Ok((p.get(&[0]) - apex.get(&[0])).abs().sqrt());
+    put("adaptive".into(), scalar(patch(1, false).integrate_adaptive(root, &Default::default()).unwrap().value));
+    check(&outputs, results.iter().map(|(k, v)| (k.as_str(), v.clone())).collect());
 }

@@ -199,6 +199,17 @@ export class MultivectorJet {
   norm(): ScalarJet {
     return new ScalarJet(this.raw.norm());
   }
+  /**
+   * A multivector whose derivatives are zero. A derivative in the function of another derivative needs such a point if only its function, and not its point,
+   * depends on the outer variable: `Calculus.differential((z) => y.gp(z), y.constantLike(a), b)`.
+   */
+  constantLike(value: Multivector): MultivectorJet {
+    return new MultivectorJet(this.raw.constantLike(value.raw));
+  }
+  /** A number without derivatives, as a multivector of the same kind. */
+  scalarLike(value: number): MultivectorJet {
+    return new MultivectorJet(this.raw.scalarLike(value));
+  }
   /** The coefficient of a basis blade, given by the indices of its vectors from 0. */
   get(...indices: number[]): ScalarJet {
     return new ScalarJet(this.raw.get(Uint32Array.from(indices)));
@@ -245,7 +256,8 @@ export interface VariableOptions {
   /** Reciprocal vectors of the Euclidean metric, which exist for every algebra. */
   euclidean?: boolean;
 }
-const wrap =
+/** @internal */
+export const wrap =
   (f: MultivectorFunction) =>
   (raw: W.WMultivectorJet): W.WMultivectorJet => {
     const x = new MultivectorJet(raw);
@@ -255,13 +267,16 @@ const wrap =
     if (y instanceof MultivectorJet) return y.raw.copy();
     return typeof y === "number" ? raw.scalarLike(y) : raw.constantLike(y.raw);
   };
-const operator = (name: string, f: MultivectorFunction, x: Multivector, o: VariableOptions): Multivector =>
-  new Multivector(
-    W.calculusOperator(
-      name, wrap(f), x.raw, o.grades && Uint32Array.from(o.grades), o.dimension,
-      o.within && o.within.raw.copy(), o.euclidean ?? false,
-    ),
-  );
+/** The point of a derivative: a multivector, or a multivector with derivatives in the function of another derivative. The result is of the same kind. */
+export type Point = Multivector | MultivectorJet;
+const operator = <P extends Point>(name: string, f: MultivectorFunction, x: P, o: VariableOptions): P => {
+  const rest = [o.grades && Uint32Array.from(o.grades), o.dimension, o.within && o.within.raw.copy(), o.euclidean ?? false] as const;
+  return (
+    x instanceof MultivectorJet
+      ? new MultivectorJet(W.calculusOperatorOfJet(name, wrap(f), x.raw, ...rest))
+      : new Multivector(W.calculusOperator(name, wrap(f), x.raw, ...rest))
+  ) as P;
+};
 
 /**
  * The vector derivative and the derivative by a multivector of functions of multivectors. The derivatives are exact up to rounding: the function is
@@ -272,32 +287,38 @@ const operator = (name: string, f: MultivectorFunction, x: Multivector, o: Varia
  * const x = ga.vector([1, 2, 2]);
  * Calculus.gradient((x) => x.norm(), x);     // x / |x|
  * ```
+ *
+ * The function can contain another derivative, because the point can carry derivatives: `Calculus.curl((y) => Calculus.curl(f, y), x)` is an exact second
+ * derivative.
  */
 export const Calculus = {
   /** `∂F`, the derivative by a multivector, or by a k-vector with the option `grades`. */
-  derivative(f: MultivectorFunction, x: Multivector, options: VariableOptions = {}): Multivector {
+  derivative<P extends Point>(f: MultivectorFunction, x: P, options: VariableOptions = {}): P {
     return operator("derivative", f, x, options);
   },
   /** The vector derivative `∂F`, the sum of the divergence and the curl. */
-  vectorDerivative(f: MultivectorFunction, x: Multivector, options: VariableOptions = {}): Multivector {
+  vectorDerivative<P extends Point>(f: MultivectorFunction, x: P, options: VariableOptions = {}): P {
     return operator("full", f, x, options);
   },
   /** The derivative of a scalar function. */
-  gradient(f: MultivectorFunction, x: Multivector, options: VariableOptions = {}): Multivector {
+  gradient<P extends Point>(f: MultivectorFunction, x: P, options: VariableOptions = {}): P {
     return operator("derivative", f, x, options);
   },
-  divergence(f: MultivectorFunction, x: Multivector, options: VariableOptions = {}): Multivector {
+  divergence<P extends Point>(f: MultivectorFunction, x: P, options: VariableOptions = {}): P {
     return operator("divergence", f, x, options);
   },
-  curl(f: MultivectorFunction, x: Multivector, options: VariableOptions = {}): Multivector {
+  curl<P extends Point>(f: MultivectorFunction, x: P, options: VariableOptions = {}): P {
     return operator("curl", f, x, options);
   },
-  laplacian(f: MultivectorFunction, x: Multivector, options: VariableOptions = {}): Multivector {
+  laplacian<P extends Point>(f: MultivectorFunction, x: P, options: VariableOptions = {}): P {
     return operator("laplacian", f, x, options);
   },
   /** The derivative of `F(x + t a)` by t at zero, of the given order. */
-  differential(f: MultivectorFunction, x: Multivector, a: Multivector, order = 1): Multivector {
-    return new Multivector(W.calculusDifferential(wrap(f), x.raw, a.raw, order));
+  differential<P extends Point>(f: MultivectorFunction, x: P, a: Point, order = 1): P {
+    if (x instanceof Multivector && a instanceof Multivector) return new Multivector(W.calculusDifferential(wrap(f), x.raw, a.raw, order)) as P;
+    const like = (x instanceof MultivectorJet ? x : a) as MultivectorJet;
+    const jet = (p: Point) => (p instanceof MultivectorJet ? p.raw : like.raw.constantLike(p.raw));
+    return new MultivectorJet(W.calculusDifferentialOfJet(wrap(f), jet(x), jet(a), order)) as unknown as P;
   },
   /** The adjoint of the differential, applied to b. */
   adjoint(f: MultivectorFunction, x: Multivector, b: Multivector, options: VariableOptions = {}): Multivector {

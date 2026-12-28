@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::{Arc, OnceLock};
 
-use super::{OuterDerivation, OutermorphismKind, OutermorphismSvd, PolarDecomposition};
+use super::{BoostAndRotation, OuterDerivation, OutermorphismKind, OutermorphismSvd, PolarDecomposition};
 use crate::algebra::basis::Blade;
 use crate::algebra::convert::check_metric;
 use crate::algebra::{self, GeometricAlgebra, Multivector, MultivectorMap};
@@ -12,9 +12,10 @@ use crate::calculus::spaces::{BivectorTangent, SubspaceTangent, VectorTangent};
 use crate::error::{runtime_err, value_err, Result};
 use crate::kernels::accuracy::compensated_dot;
 use crate::kernels::determinants::{frexp, ldexp, DeterminantData};
-use crate::kernels::linalg::eigenvalues;
+use crate::kernels::linalg::{eigenvalues, random_orthogonal_matrix};
 use crate::kernels::utils::column_norms;
-use crate::mat::{self, Mat, Svd, Vector};
+use crate::mat::{self, Lu, Mat, Svd, Vector};
+use crate::rng::Rng;
 use crate::spaces::factories::Eigenspace;
 use crate::spaces::Family;
 use crate::subspaces::{determinant_data, orthonormalize_image};
@@ -33,7 +34,7 @@ pub(crate) fn same_metric(a: &Space, b: &Space) -> bool {
     let (m, k) = (a.metric_matrix(), b.metric_matrix());
     mat::max_abs(&(m - k)) <= a.tolerances().equivalence * mat::max_abs(m).max(mat::max_abs(k))
 }
-fn require_same_metric(input: &Space, output: Option<&Space>) -> Result<()> {
+pub(crate) fn require_same_metric(input: &Space, output: Option<&Space>) -> Result<()> {
     match output {
         Some(output) if !same_metric(input, output) => value_err("The two spaces need the same dimension and the same metric matrix."),
         _ => Ok(()),
@@ -142,7 +143,7 @@ fn canonical_coordinates(space: &Space) -> (Mat, Mat) {
     (Mat::from_fn(one.nrows(), one.ncols(), |i, j| to[(order[i], j)]), mat::cols(&back, &order))
 }
 /// `(T, T⁻¹)` for coordinates in which the metric is the identity.
-pub(super) fn orthonormal_coordinates(space: &Space) -> Result<(Mat, Mat)> {
+pub(crate) fn orthonormal_coordinates(space: &Space) -> Result<(Mat, Mat)> {
     if !space.is_positive_definite() {
         return value_err("This needs positive definite metrics in both spaces. In PGA it exists for the linear part of an affine map.");
     }
@@ -201,6 +202,7 @@ struct Inner {
     similarity_factor: OnceLock<Option<f64>>,
     determinant: OnceLock<DeterminantData>,
     metric_svd: OnceLock<Arc<OutermorphismSvd>>,
+    factors: OnceLock<(Lu, Vec<i32>, Vec<i32>)>,
 }
 
 /// The extension `f(a ∧ b) = f(a) ∧ f(b)` of the linear map `x ↦ A x` from an input space to an output space.
@@ -285,6 +287,7 @@ impl Outermorphism {
             similarity_factor: OnceLock::new(),
             determinant: OnceLock::new(),
             metric_svd: OnceLock::new(),
+            factors: OnceLock::new(),
         })))
     }
     /// The same space for both sides if the spaces are equal, so that the map counts as an operator.
@@ -467,6 +470,29 @@ impl Outermorphism {
         let matrix = subspace.get_projection_matrix() * a + mat::eye(space.dimensions()) * b;
         let inverse = (a == 2.0).then(|| matrix.clone());
         Self::create(space, output_space, matrix, inverse)
+    }
+    /// A random map with given stretches between spaces with positive definite metrics.
+    ///
+    /// There is one number for each dimension of the smaller space. Two orthonormal frames are drawn, one for each space.
+    pub fn random_with_singular_values(rng: &mut Rng, input_space: &Space, singular_values: &[f64], output_space: Option<&Space>) -> Result<Self> {
+        let target = output_space.unwrap_or(input_space);
+        let k = singular_values.len();
+        if k != input_space.dimensions().min(target.dimensions()) || !singular_values.iter().all(|s| *s >= 0.0 && s.is_finite()) {
+            return value_err("Expected one non-negative number for each dimension of the smaller space.");
+        }
+        let (to_in, from_out) = (orthonormal_coordinates(input_space)?.0, orthonormal_coordinates(target)?.1);
+        let mut frame = |space: &Space| random_orthogonal_matrix(rng, space.dimensions(), Some(k));
+        let (u, v) = (frame(target), frame(input_space));
+        let matrix = from_out * mat::scale_cols(&u, &Vector::from_column_slice(singular_values)) * (v.transpose() * to_in);
+        Self::create(input_space, output_space, matrix, None)
+    }
+    /// The mean of invertible maps between the same two spaces.
+    ///
+    /// It is the map m for which the weighted sum of the logarithms of `m⁻¹ f_i` is 0. For two maps it is [`interpolate`](Self::interpolate) at the
+    /// relative weight of the second one. The mean of isometries is an isometry, the one of similitudes is a similitude, and the mean does not
+    /// depend on the observer. It is an error if the maps are too far apart. Without `weights` all maps count the same.
+    pub fn mean(maps: &[&Self], weights: Option<&[f64]>) -> Result<Self> {
+        super::means::mean(maps, weights)
     }
     /// An isometry between two spaces with the same signature, such as the canonical and the Witt layout of CGA.
     ///
@@ -766,6 +792,19 @@ impl Outermorphism {
     pub fn condition_number(&self) -> Result<f64> {
         Ok(self.singular_value_decomposition()?.condition_number())
     }
+    /// The largest factor for the volume of a k-blade divided by the smallest one. It is infinite if a k-blade maps to 0.
+    pub fn condition_number_of_grade(&self, grade: usize) -> Result<f64> {
+        self.singular_value_decomposition()?.condition_number_of_grade(grade)
+    }
+    /// `sqrt(Σ log² s_i)` for the stretches s_i: the size of the logarithm of the stretch (the Hencky strain).
+    ///
+    /// It is 0 for an isometry, and f and its inverse have the same distance. It is infinite if a vector maps to 0. Both metrics must be positive
+    /// definite.
+    pub fn distance_to_isometry(&self) -> Result<f64> {
+        let svd = self.singular_value_decomposition()?;
+        let is_injective = svd.rank() == self.matrix().ncols();
+        Ok(if is_injective { svd.singular_values.map(f64::ln).norm() } else { f64::INFINITY })
+    }
     /// The nearest map whose image has at most `rank` dimensions. Both metrics must be positive definite.
     pub fn low_rank_approximation(&self, rank: usize) -> Result<Self> {
         self.singular_value_decomposition()?.truncate(rank)
@@ -779,6 +818,42 @@ impl Outermorphism {
             return self.inverse();
         }
         self.singular_value_decomposition()?.pseudoinverse(rank)
+    }
+    /// The vector x with `f(x) = y`, for an invertible map.
+    ///
+    /// This is more accurate than [`inverse`](Self::inverse) and keeps its factorization for the next vector.
+    pub fn solve(&self, y: &Vector) -> Result<Vector> {
+        Ok(mat::col(&self.solve_many(&Mat::from_column_slice(y.len(), 1, y.as_slice()))?, 0))
+    }
+    /// [`solve`](Self::solve) for the columns of a matrix.
+    pub fn solve_many(&self, y: &Mat) -> Result<Mat> {
+        self.check_rows(y)?;
+        if !self.is_invertible() {
+            return value_err("The map is not invertible. Use solve_least_squares.");
+        }
+        if let Some(inverse) = &self.0.inverse {
+            return Ok(inverse * y);
+        }
+        let (lu, r, c) = self.0.factors.get_or_init(|| {
+            let (b, r, c) = equilibrated(self.matrix());
+            (Lu::new(&b), r, c)
+        });
+        let x = lu.solve(&Mat::from_fn(y.nrows(), y.ncols(), |i, j| ldexp(y[(i, j)], -r[i])))?;
+        Ok(Mat::from_fn(x.nrows(), x.ncols(), |i, j| ldexp(x[(i, j)], -c[i])))
+    }
+    /// The shortest x for which `f(x)` is as near as possible to y, for each column y of a matrix.
+    ///
+    /// Lengths are those of the two metrics, as in [`pseudoinverse`](Self::pseudoinverse), so the output metric can hold the weights of
+    /// measurements.
+    pub fn solve_least_squares(&self, y: &Mat) -> Result<Mat> {
+        self.check_rows(y)?;
+        if self.is_invertible() { self.solve_many(y) } else { Ok(self.singular_value_decomposition()?.solve(y)) }
+    }
+    fn check_rows(&self, y: &Mat) -> Result<()> {
+        if y.nrows() != self.matrix().nrows() {
+            return value_err(format!("Expected vectors with {} coordinates.", self.matrix().nrows()));
+        }
+        Ok(())
     }
     /// The map limited to a subspace, in coordinates of the subspace.
     ///
@@ -1038,6 +1113,50 @@ impl Outermorphism {
         let adjoint = self.adjoint()?;
         let (a, b) = (self.matrix(), adjoint.matrix());
         Ok(self.is_near(&(a * b - b * a), a.norm() * b.norm()))
+    }
+
+    /// The smallest `k > 0` with `fᵏ = 1`, or None if there is none up to `max_order`.
+    pub fn get_order(&self, max_order: usize) -> Result<Option<usize>> {
+        self.operator_space()?;
+        let (a, size) = (self.matrix(), self.size());
+        // All powers of a map of finite order are bounded, so an eigenvalue with another size settles it.
+        if eigenvalues(a)?.iter().any(|(re, im)| (re.hypot(*im) - 1.0).abs() > 1e-3) {
+            return Ok(None);
+        }
+        let (one, mut power, mut largest) = (mat::eye(a.nrows()), a.clone(), size);
+        for k in 1..=max_order {
+            if self.is_near(&(&power - &one), (largest * size).max(1.0)) {
+                return Ok(Some(k));
+            }
+            power *= a;
+            largest = largest.max(power.norm());
+        }
+        Ok(None)
+    }
+    /// True if the map returns to the identity after at most 120 steps. See [`get_order`](Self::get_order).
+    pub fn is_finite_order(&self) -> bool {
+        self.get_order(120).is_ok_and(|k| k.is_some())
+    }
+    /// The same map for another observer, `g ∘ f ∘ g⁻¹` for an invertible map g from this space to the one of the observer.
+    pub fn conjugate_by(&self, change: &Self) -> Result<Self> {
+        change.compose(self)?.compose(&change.inverse()?)
+    }
+    /// The parts `f = boost ∘ rotation` for an observer in a space with one time dimension.
+    ///
+    /// `observer` is the vector of the time axis. The rotation keeps this vector, and the boost turns it into its image. f must be an isometry that
+    /// does not reverse the time direction.
+    pub fn boost_and_rotation(&self, observer: &Vector) -> Result<BoostAndRotation> {
+        super::decompositions::boost_and_rotation(self, self.operator_space()?, observer)
+    }
+    /// The map `f / |det f|^(1/n)`, whose determinant is 1 or −1. In mechanics it is the isochoric part of a deformation.
+    pub fn volume_preserving_part(&self) -> Result<Self> {
+        let space = self.operator_space()?;
+        let (sign, size) = self.sign_and_log_determinant()?;
+        if sign == 0.0 {
+            return value_err("The map is singular, so it has no volume-preserving part.");
+        }
+        let factor = (-size / self.matrix().nrows() as f64).exp();
+        Self::operator(space, self.matrix() * factor, self.0.inverse.as_ref().map(|b| b / factor))
     }
 
     // -------------------------------------------------------------------------------------------------- invariants

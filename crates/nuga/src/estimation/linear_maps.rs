@@ -2,10 +2,11 @@
 use super::least_squares::{least_squares, LeastSquaresOptions};
 use crate::error::{value_err, Result};
 use crate::filtering::consistency::chi_squared_quantile;
-use crate::filtering::RobustLoss;
+use crate::calculus::spaces::SubspaceTangent;
+use crate::filtering::{Covariance, Gaussian, IntoCovariance, RobustLoss, StateSpace, SubspaceStates};
 use crate::geometry::{PGaGeometricSpace, PGaProjectiveMap};
 use crate::mat::{self, Mat, Vector};
-use crate::{Outermorphism, Space};
+use crate::{Outermorphism, Space, Subspace};
 
 const GOLDEN: f64 = 0.6180339887498949;
 
@@ -46,6 +47,13 @@ impl MapFitResult<Outermorphism> {
         let j = Mat::from_fn(m, m * n, |i, k| if k / n == i { point[k % n] } else { 0.0 });
         Ok(&j * &self.covariance * j.transpose())
     }
+    /// The image of a subspace and its covariance, because of the uncertainty of the map and of the subspace.
+    ///
+    /// The result has the coordinates of [`SubspaceStates`] in the output space, whose metric must be positive definite. `covariance` is the one of
+    /// the subspace in the same kind of coordinates in the input space, or `()` if the subspace is exact. The two errors are independent.
+    pub fn subspace_covariance(&self, subspace: &Subspace, covariance: impl IntoCovariance) -> Result<Gaussian<SubspaceStates>> {
+        blade_covariance(&self.map, &self.covariance, subspace, covariance)
+    }
 }
 impl MapFitResult<PGaProjectiveMap> {
     /// The matrix of the map. The one of a homography or a camera has the norm 1, and the depths of the points are positive.
@@ -62,6 +70,34 @@ impl MapFitResult<PGaProjectiveMap> {
         let j = point_rows(self.matrix(), &x).1;
         Ok(&j * &self.covariance * j.transpose())
     }
+    /// The image of a subspace and its covariance, because of the uncertainty of the map and of the subspace.
+    ///
+    /// The subspaces belong to Euclidean spaces of homogeneous coordinates: a point x is the vector `(x, 1)`, and a line is the span of two of them.
+    /// The result has the coordinates of [`SubspaceStates`]. `covariance` is the one of the subspace in the same kind of coordinates, or `()` if the
+    /// subspace is exact. The two errors are independent.
+    pub fn subspace_covariance(&self, subspace: &Subspace, covariance: impl IntoCovariance) -> Result<Gaussian<SubspaceStates>> {
+        let (m, n) = self.matrix().shape();
+        let f = Outermorphism::from_matrix(&Space::euclidean(n)?, self.matrix(), Some(&Space::euclidean(m)?))?;
+        blade_covariance(&f, &self.covariance, subspace, covariance)
+    }
+}
+fn blade_covariance(f: &Outermorphism, map_covariance: &Mat, blade: &Subspace, covariance: impl IntoCovariance) -> Result<Gaussian<SubspaceStates>> {
+    if !mat::all_finite(map_covariance) {
+        return value_err("The covariance of the map is not known. Give the standard deviation of the measurements.");
+    }
+    let (a, q, k) = (f.matrix(), blade.basis_matrix(), blade.subspace_dimensions());
+    let ((m, n), image, columns) = (a.shape(), f.map_subspace(blade)?, a * q);
+    let (states, source) = (SubspaceStates::new(f.output_space(), k)?, SubspaceStates::new(f.input_space(), k)?);
+    let rates = |changes: &[Mat]| {
+        let t = SubspaceTangent::from_frame(image.clone(), blade.weight(), &columns, changes, &vec![0.0; changes.len()])?;
+        Ok::<_, crate::NugaError>(states.read_rates(&t)?.1)
+    };
+    // The columns A q change by e_i q[j, :] for the number a[i, j].
+    let by_map: Vec<Mat> = (0..m * n).map(|e| Mat::from_fn(m, k, |i, c| if i == e / n { q[(e % n, c)] } else { 0.0 })).collect();
+    let by_blade: Vec<Mat> = source.with_rates(blade, &mat::eye(source.dimension()))?.basis_rates().iter().map(|d| a * d).collect();
+    let result = Covariance::from_matrix(map_covariance)?.map(&rates(&by_map)?);
+    let result = result.plus(&covariance.into_covariance(source.dimension())?.map(&rates(&by_blade)?));
+    Gaussian::new(states, image, result)
 }
 
 // ----------------------------------------------------------------------------------------------------------- the residuals

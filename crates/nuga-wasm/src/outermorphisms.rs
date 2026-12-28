@@ -3,18 +3,19 @@
 //!
 //! N points cross as a packed N×n array. The TypeScript name of `WSpaceOutermorphism` is `SpaceOutermorphism`, because `Outermorphism` is the map
 //! of multivectors of one algebra.
-use js_sys::Array;
+use js_sys::{Array, Function};
 use nuga::estimation::{fit_outermorphism, MapFitData, MapFitOptions, MapFitResult, ProjectiveMapFit};
 use nuga::filtering::RobustLoss;
 use nuga::geometry::{PGaGeometricSpace, PGaProjectiveMap};
-use nuga::outermorphisms::{OutermorphismKind, OutermorphismSvd, PolarDecomposition};
+use nuga::outermorphisms::{BoostAndRotation, OutermorphismKind, OutermorphismSvd, PolarDecomposition};
+use nuga::rng::Rng;
 use nuga::symmetry::transforms::ClarkeTransform;
 use nuga::{Mat, OuterDerivation, Outermorphism};
 use std::sync::Arc;
 use wasm_bindgen::prelude::*;
 
-use crate::calculus::{WBivectorTangent, WSubspaceTangent, WVectorTangent};
-use crate::{je, mat, rows, vecn, JsResult, WBivector, WMultivector, WPga, WSimilitude, WSpace, WSubspace};
+use crate::calculus::{call, returned, WBivectorTangent, WSubspaceTangent, WVectorTangent};
+use crate::{je, mat, rows, vecn, JsResult, WBivector, WGaussian, WMultivector, WNoise, WPga, WSimilitude, WSpace, WSubspace};
 
 fn columns(data: &[f64], n: usize) -> JsResult<Mat> {
     if n == 0 || data.len() % n != 0 {
@@ -68,6 +69,7 @@ simple! {
     "isInvolution" is_involution -> bool; "isOrthogonalProjection" is_orthogonal_projection -> bool; "isSelfAdjoint" is_self_adjoint -> bool;
     "isSkewAdjoint" is_skew_adjoint -> bool; "isNormal" is_normal -> flag;
     "determinant" determinant -> number; "trace" trace -> number; "norm" norm -> number; "conditionNumber" condition_number -> number;
+    "distanceToIsometry" distance_to_isometry -> number; "isFiniteOrder" is_finite_order -> bool; "volumePreservingPart" volume_preserving_part -> map;
     "kernel" kernel -> blade; "image" image -> blade;
     "adjugate" adjugate -> map; "inverse" inverse -> map; "transpose" transpose -> map; "adjoint" adjoint -> map;
     "inverseTranspose" inverse_transpose -> map; "inverseAdjoint" inverse_adjoint -> map; "symmetricPart" symmetric_part -> map;
@@ -298,6 +300,72 @@ impl WSpaceOutermorphism {
     }
 }
 
+#[wasm_bindgen]
+impl WSpaceOutermorphism {
+    pub fn copy(&self) -> Om {
+        WSpaceOutermorphism { inner: self.inner.clone() }
+    }
+    /// The solutions of `f(x) = y` for packed vectors y.
+    pub fn solve(&self, y: &[f64]) -> JsResult<Vec<f64>> {
+        Ok(self.inner.solve_many(&columns(y, self.inner.output_space().dimensions())?).map_err(je)?.as_slice().to_vec())
+    }
+    #[wasm_bindgen(js_name = solveLeastSquares)]
+    pub fn solve_least_squares(&self, y: &[f64]) -> JsResult<Vec<f64>> {
+        Ok(self.inner.solve_least_squares(&columns(y, self.inner.output_space().dimensions())?).map_err(je)?.as_slice().to_vec())
+    }
+    #[wasm_bindgen(js_name = conditionNumberOfGrade)]
+    pub fn condition_number_of_grade(&self, grade: usize) -> JsResult<f64> {
+        self.inner.condition_number_of_grade(grade).map_err(je)
+    }
+    #[wasm_bindgen(js_name = randomWithSingularValues)]
+    pub fn random_with_singular_values(seed: u32, input: &WSpace, output: &WSpace, values: &[f64]) -> JsResult<Om> {
+        om(Outermorphism::random_with_singular_values(&mut Rng::new(seed as u64), &input.inner, values, Some(&output.inner)))
+    }
+    /// The mean of some maps, which this call takes over.
+    pub fn mean(maps: Vec<WSpaceOutermorphism>, weights: Option<Vec<f64>>) -> JsResult<Om> {
+        om(Outermorphism::mean(&maps.iter().map(|f| &f.inner).collect::<Vec<_>>(), weights.as_deref()))
+    }
+    #[wasm_bindgen(js_name = getOrder)]
+    pub fn get_order(&self, max_order: usize) -> JsResult<Option<usize>> {
+        self.inner.get_order(max_order).map_err(je)
+    }
+    #[wasm_bindgen(js_name = conjugateBy)]
+    pub fn conjugate_by(&self, change: &WSpaceOutermorphism) -> JsResult<Om> {
+        om(self.inner.conjugate_by(&change.inner))
+    }
+    #[wasm_bindgen(js_name = boostAndRotation)]
+    pub fn boost_and_rotation(&self, observer: &[f64]) -> JsResult<WBoostAndRotation> {
+        Ok(WBoostAndRotation { inner: self.inner.boost_and_rotation(&vecn(observer)).map_err(je)? })
+    }
+}
+/// The parts of a Lorentz transformation for an observer.
+#[wasm_bindgen]
+pub struct WBoostAndRotation {
+    inner: BoostAndRotation,
+}
+#[wasm_bindgen]
+impl WBoostAndRotation {
+    pub fn observer(&self) -> Vec<f64> {
+        self.inner.observer.as_slice().to_vec()
+    }
+    pub fn boost(&self) -> Om {
+        WSpaceOutermorphism { inner: self.inner.boost.clone() }
+    }
+    pub fn rotation(&self) -> Om {
+        WSpaceOutermorphism { inner: self.inner.rotation.clone() }
+    }
+    #[wasm_bindgen(getter)]
+    pub fn rapidity(&self) -> f64 {
+        self.inner.rapidity
+    }
+    pub fn velocity(&self) -> Vec<f64> {
+        self.inner.velocity.as_slice().to_vec()
+    }
+    pub fn bivector(&self) -> WBivector {
+        WBivector { inner: self.inner.bivector.clone() }
+    }
+}
+
 /// The principal directions and stretches of a map.
 #[wasm_bindgen]
 pub struct WOutermorphismSvd {
@@ -324,6 +392,10 @@ impl WOutermorphismSvd {
     #[wasm_bindgen(js_name = largestGain)]
     pub fn largest_gain(&self, grade: usize) -> JsResult<f64> {
         self.inner.largest_gain(grade).map_err(je)
+    }
+    #[wasm_bindgen(js_name = smallestGain)]
+    pub fn smallest_gain(&self, grade: usize) -> JsResult<f64> {
+        self.inner.smallest_gain(grade).map_err(je)
     }
     #[wasm_bindgen(js_name = inputSubspace)]
     pub fn input_subspace(&self, grade: usize) -> JsResult<WSubspace> {
@@ -397,6 +469,18 @@ impl WOuterDerivation {
     }
     pub fn exp(&self, time: f64) -> JsResult<Om> {
         om(self.inner.exp(time))
+    }
+    pub fn copy(&self) -> WOuterDerivation {
+        WOuterDerivation { inner: self.inner.clone() }
+    }
+    /// The flow of a derivation that depends on the time. This call takes over the derivations that the function returns.
+    #[wasm_bindgen(js_name = magnusExp)]
+    pub fn magnus_exp(rate: &Function, start: f64, end: f64, steps: usize) -> JsResult<Om> {
+        om(OuterDerivation::magnus_exp(|t| Ok(returned::<WOuterDerivation>(call(rate, t)?, "an OuterDerivation")?.inner), start, end, steps))
+    }
+    #[wasm_bindgen(js_name = magnusExpOfSamples)]
+    pub fn magnus_exp_of_samples(times: &[f64], samples: Vec<WOuterDerivation>) -> JsResult<Om> {
+        om(OuterDerivation::magnus_exp_of_samples(times, &samples.into_iter().map(|d| d.inner).collect::<Vec<_>>()))
     }
     pub fn commutator(&self, other: &WOuterDerivation) -> JsResult<WOuterDerivation> {
         od(self.inner.commutator(&other.inner))
@@ -582,6 +666,11 @@ impl WMapFitResult {
     #[wasm_bindgen(js_name = pointCovariance)]
     pub fn point_covariance(&self, point: &[f64]) -> JsResult<Vec<f64>> {
         Ok(rows(&fitted!(self, r => r.point_covariance(point)).map_err(je)?))
+    }
+    /// The image of a blade with its covariance.
+    #[wasm_bindgen(js_name = subspaceCovariance)]
+    pub fn subspace_covariance(&self, subspace: &WSubspace, covariance: &WNoise) -> JsResult<WGaussian> {
+        WGaussian::of_subspace(&fitted!(self, r => r.subspace_covariance(&subspace.inner, covariance)).map_err(je)?)
     }
     pub fn residuals(&self) -> Vec<f64> {
         fitted!(self, r => r.residuals.as_slice().to_vec())

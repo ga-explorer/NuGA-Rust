@@ -78,6 +78,8 @@
 "symmetry/steered.py"          = { rust = ["crates/nuga/src/symmetry/steered.rs"], status = "ported" }
 "symmetry/time_frequency.py"   = { rust = ["crates/nuga/src/symmetry/time_frequency.rs"], status = "ported" }
 "symmetry/transforms.py"       = { rust = ["crates/nuga/src/symmetry/transforms.rs"], status = "ported" }
+"calculus/integration/domains.py" = { rust = ["crates/nuga/src/calculus/integration/domains.rs", "crates/nuga/src/calculus/integration/mod.rs"], status = "ported" }
+"calculus/integration/quadrature.py" = { rust = ["crates/nuga/src/calculus/integration/quadrature.rs"], status = "ported" }
 "calculus/manifolds.py"        = { rust = ["crates/nuga/src/calculus/manifolds.rs"], status = "ported" }
 "calculus/multivector_jet.py"  = { rust = ["crates/nuga/src/calculus/multivector_jet.rs"], status = "ported" }
 "calculus/operators.py"        = { rust = ["crates/nuga/src/calculus/operators.rs"], status = "ported" }
@@ -95,6 +97,10 @@
 "estimation/linear_maps.py"    = { rust = ["crates/nuga/src/estimation/linear_maps.rs"], status = "ported" }
 "outermorphisms/outermorphism.py" = { rust = ["crates/nuga/src/outermorphisms/outermorphism.rs", "crates/nuga/src/outermorphisms/kind.rs", "crates/nuga/src/outermorphisms/mod.rs"], status = "ported" }
 "outermorphisms/decompositions.py" = { rust = ["crates/nuga/src/outermorphisms/decompositions.rs"], status = "ported" }
+"outermorphisms/means.py"      = { rust = ["crates/nuga/src/outermorphisms/means.rs"], status = "ported" }
+"forms/bilinear.py"            = { rust = ["crates/nuga/src/forms/bilinear.rs", "crates/nuga/src/forms/mod.rs"], status = "ported" }
+"forms/alternating.py"         = { rust = ["crates/nuga/src/forms/alternating.rs"], status = "ported" }
+"forms/differential.py"        = { rust = ["crates/nuga/src/forms/differential.rs"], status = "ported" }
 "outermorphisms/derivation.py" = { rust = ["crates/nuga/src/outermorphisms/derivation.rs"], status = "ported" }
 "geometry/projective_maps.py"  = { rust = ["crates/nuga/src/geometry/projective_maps.rs"], status = "ported" }
 "filtering/consistency.py"     = { rust = ["crates/nuga/src/filtering/consistency.rs"], status = "ported" }

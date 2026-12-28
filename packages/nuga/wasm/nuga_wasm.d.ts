@@ -64,6 +64,39 @@ export class WAlgebra {
 }
 
 /**
+ * An alternating form of k vectors.
+ */
+export class WAlternatingForm {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    add(other: WAlternatingForm): WAlternatingForm;
+    components(): WMultivector;
+    evaluateBlade(blade: WMultivector): number;
+    /**
+     * The coordinates of the vectors, one vector after the other.
+     */
+    evaluate(coordinates: Float64Array | number[]): number;
+    static fromBilinear(b: WBilinearForm): WAlternatingForm;
+    static fromComponents(components: WMultivector, degree: number): WAlternatingForm;
+    static fromMultivector(x: WMultivector, degree: number): WAlternatingForm;
+    get(indices: Uint32Array | number[]): number;
+    hodgeDual(): WAlternatingForm;
+    innerProduct(other: WAlternatingForm): number;
+    interior(vector: WMultivector): WAlternatingForm;
+    /**
+     * The pullback with a matrix by rows.
+     */
+    pullBack(matrix: Float64Array | number[], ga: WAlgebra): WAlternatingForm;
+    times(factor: number): WAlternatingForm;
+    toBilinear(space: WSpace): WBilinearForm;
+    toMultivector(): WMultivector;
+    static volume(ga: WAlgebra): WAlternatingForm;
+    wedge(other: WAlternatingForm): WAlternatingForm;
+    readonly degree: number;
+}
+
+/**
  * Compares the filter with averaged noise with the best one.
  */
 export class WAveragedFilterReport {
@@ -88,6 +121,50 @@ export class WBasisSpecs {
     toLatex(x: WMultivector, tolerance: number): string;
     toText(x: WMultivector, tolerance: number): string;
     static vga(n: number): WBasisSpecs;
+}
+
+/**
+ * The form `b(x, y) = xᵀ B y` on a space.
+ */
+export class WBilinearForm {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    add(other: WBilinearForm): WBilinearForm;
+    compoundMatrix(grade: number): Float64Array;
+    evaluateBlades(x: WSubspace, y: WSubspace): number;
+    /**
+     * The values for all pairs of the columns of two matrices, which cross by rows.
+     */
+    evaluateMany(x: Float64Array | number[], y: Float64Array | number[]): Float64Array;
+    evaluate(x: Float64Array | number[], y: Float64Array | number[]): number;
+    static fromBivector(b: WBivector): WBilinearForm;
+    static fromMatrix(space: WSpace, matrix: Float64Array | number[]): WBilinearForm;
+    static fromMetric(space: WSpace): WBilinearForm;
+    static fromOperator(f: WSpaceOutermorphism): WBilinearForm;
+    isIndefinite(): boolean;
+    isPositiveDefinite(): boolean;
+    isPositiveSemidefinite(): boolean;
+    isSkew(): boolean;
+    isSymmetric(): boolean;
+    matrix(): Float64Array;
+    nearestPositiveRelativeTo(lower_limit: number, second: WBilinearForm): WBilinearForm;
+    nearestPositive(lower_limit: number): WBilinearForm;
+    orthogonalComplement(subspace: WSubspace): WSubspace;
+    principalAxesRelativeTo(second: WBilinearForm): WPrincipalAxes;
+    principalAxes(): WPrincipalAxes;
+    pullBack(f: WSpaceOutermorphism): WBilinearForm;
+    radical(): WSubspace;
+    signature(): Uint32Array;
+    skewPart(): WBilinearForm;
+    space(): WSpace;
+    symmetricPart(): WBilinearForm;
+    times(factor: number): WBilinearForm;
+    toBivector(): WBivector;
+    toOperator(): WSpaceOutermorphism;
+    toQuadraticSpace(): WSpace;
+    transpose(): WBilinearForm;
+    readonly rank: number;
 }
 
 export class WBivector {
@@ -153,6 +230,21 @@ export class WBivectorTangent {
      * The number of directions.
      */
     readonly count: number;
+}
+
+/**
+ * The parts of a Lorentz transformation for an observer.
+ */
+export class WBoostAndRotation {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    bivector(): WBivector;
+    boost(): WSpaceOutermorphism;
+    observer(): Float64Array;
+    rotation(): WSpaceOutermorphism;
+    velocity(): Float64Array;
+    readonly rapidity: number;
 }
 
 /**
@@ -316,6 +408,43 @@ export class WCovariance {
 }
 
 /**
+ * An alternating form at every point.
+ */
+export class WDifferentialForm {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    add(other: WDifferentialForm): WDifferentialForm;
+    algebra(): WAlgebra;
+    at(x: WMultivector): WAlternatingForm;
+    codifferential(): WDifferentialForm;
+    components(x: WMultivectorJet): WMultivectorJet;
+    static constant(form: WAlternatingForm): WDifferentialForm;
+    exteriorDerivative(): WDifferentialForm;
+    /**
+     * The multivector field of the form, at a point with derivatives.
+     */
+    field(x: WMultivectorJet): WMultivectorJet;
+    static flux(ga: WAlgebra, f: Function): WDifferentialForm;
+    static fromField(ga: WAlgebra, degree: number, f: Function): WDifferentialForm;
+    /**
+     * The functions of this class get a `WMultivectorJet` and return one.
+     */
+    static fromFunction(ga: WAlgebra, degree: number, f: Function): WDifferentialForm;
+    hodgeDual(): WDifferentialForm;
+    integrateAdaptive(domain: WIntegrationDomain, relative: number, absolute: number, orders: Uint32Array | number[], limit: number): WIntegralEstimate;
+    integrate(domain: WIntegrationDomain, orders: Uint32Array | number[]): number;
+    interior(f: Function): WDifferentialForm;
+    isClosed(coordinates: Float64Array | number[], tolerance: number): boolean;
+    laplacian(): WDifferentialForm;
+    potential(center: WMultivector, order: number): WDifferentialForm;
+    pullBack(map: Function, ga: WAlgebra): WDifferentialForm;
+    times(factor: number): WDifferentialForm;
+    wedge(other: WDifferentialForm): WDifferentialForm;
+    readonly degree: number;
+}
+
+/**
  * One update and one prediction of a system that does not change, as a symplectic matrix.
  */
 export class WFilterStep {
@@ -437,7 +566,7 @@ export class WInertialFilter {
     /**
      * `covariance` belongs to the nine coordinates of attitude, velocity and position with components along the axes of the body.
      */
-    constructor(rotation: Float64Array | number[], velocity: Float64Array | number[], position: Float64Array | number[], covariance: WNoise, biases: Float64Array | number[], bias_covariance: WNoise, gravity: Float64Array | number[], mode: string, outliers: Float64Array | number[] | null | undefined, history: boolean);
+    constructor(rotation: Float64Array | number[], velocity: Float64Array | number[], position: Float64Array | number[], covariance: WNoise, biases: Float64Array | number[], bias_covariance: WNoise, gravity: Float64Array | number[], mode: string, outliers: Float64Array | number[] | null | undefined, history: boolean, coning: boolean);
     position(): Float64Array;
     /**
      * A step with the measured angular velocity and acceleration.
@@ -462,6 +591,62 @@ export class WInertialFilter {
     vector(index: number): WVectorEstimate;
     velocity(): Float64Array;
     readonly logLikelihood: number;
+}
+
+/**
+ * An integral with an estimate of its error.
+ */
+export class WIntegralEstimate {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * A number or a `WMultivector`.
+     */
+    value(): any;
+    readonly converged: boolean;
+    readonly error: number;
+    readonly evaluations: number;
+}
+
+/**
+ * A sum of oriented curves, surfaces or solids.
+ */
+export class WIntegrationDomain {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    add(other: WIntegrationDomain): WIntegrationDomain;
+    boundary(): WIntegrationDomain | undefined;
+    cone(apex: WMultivector): WIntegrationDomain;
+    directedMeasure(orders: Uint32Array | number[]): WMultivector;
+    /**
+     * The function gets an array of `WScalarJet` and returns a `WMultivectorJet`. `bounds` has two numbers for each coordinate.
+     */
+    static fromParametrization(f: Function, bounds: Float64Array | number[], periodic: Uint8Array | number[], is_simplex: boolean): WIntegrationDomain;
+    integrateAdaptive(f: Function, relative: number, absolute: number, orders: Uint32Array | number[], limit: number): WIntegralEstimate;
+    integrateDirectedAdaptive(f: Function, relative: number, absolute: number, orders: Uint32Array | number[], limit: number): WIntegralEstimate;
+    /**
+     * The function gets an array of the position and the directed measure.
+     */
+    integrateDirected(f: Function, orders: Uint32Array | number[]): any;
+    /**
+     * The function gets a position and returns a number or a `WMultivector`.
+     */
+    integrate(f: Function, orders: Uint32Array | number[]): any;
+    measure(orders: Uint32Array | number[]): number;
+    /**
+     * One point in each row of `points`, and `size` numbers of points for each element.
+     */
+    static mesh(ga: WAlgebra, points: Float64Array | number[], columns: number, simplices: Uint32Array | number[], size: number): WIntegrationDomain;
+    moments(density: Function | null | undefined, signed: boolean, orders: Uint32Array | number[]): WMoments;
+    /**
+     * The parallelepiped with a corner and edges. The first row of the coordinates is the corner.
+     */
+    static parallelepiped(ga: WAlgebra, coordinates: Float64Array | number[]): WIntegrationDomain;
+    reversed(): WIntegrationDomain;
+    readonly count: number;
+    readonly dimension: number;
 }
 
 /**
@@ -569,6 +754,10 @@ export class WMapFitResult {
     pointCovariance(point: Float64Array | number[]): Float64Array;
     projectiveMap(): WProjectiveMap | undefined;
     residuals(): Float64Array;
+    /**
+     * The image of a blade with its covariance.
+     */
+    subspaceCovariance(subspace: WSubspace, covariance: WNoise): WGaussian;
     weights(): Float64Array;
     readonly error: number;
     readonly isConverged: boolean;
@@ -643,6 +832,22 @@ export class WModeDecomposition {
      */
     readonly classDimension: number;
     readonly count: number;
+}
+
+/**
+ * The mass, the centroid and the second moments of a domain.
+ */
+export class WMoments {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    centroid(): WMultivector;
+    inertia(space: WSpace, point?: WMultivector | null): WBilinearForm;
+    /**
+     * The matrix about a point, by default the centroid.
+     */
+    secondMoment(point?: WMultivector | null): Float64Array;
+    readonly mass: number;
 }
 
 /**
@@ -961,10 +1166,16 @@ export class WOuterDerivation {
     add(other: WOuterDerivation): WOuterDerivation;
     commutator(other: WOuterDerivation): WOuterDerivation;
     compoundMatrix(grade: number): Float64Array;
+    copy(): WOuterDerivation;
     exp(time: number): WSpaceOutermorphism;
     static fromBivector(bivector: WBivector): WOuterDerivation;
     static fromMatrix(space: WSpace, matrix: Float64Array | number[]): WOuterDerivation;
     generatesIsometries(): boolean;
+    static magnusExpOfSamples(times: Float64Array | number[], samples: WOuterDerivation[]): WSpaceOutermorphism;
+    /**
+     * The flow of a derivation that depends on the time. This call takes over the derivations that the function returns.
+     */
+    static magnusExp(rate: Function, start: number, end: number, steps: number): WSpaceOutermorphism;
     mapBivector(x: WBivector): WBivector;
     mapMultivector(x: WMultivector): WMultivector;
     matrix(): Float64Array;
@@ -1005,6 +1216,7 @@ export class WOutermorphismSvd {
     outputSubspace(grade: number): WSubspace;
     outputVectors(): Float64Array;
     singularValues(): Float64Array;
+    smallestGain(grade: number): number;
     readonly rank: number;
 }
 
@@ -1176,6 +1388,22 @@ export class WPrediction {
     free(): void;
     [Symbol.dispose](): void;
     constructor(state: WState, matrix: Float64Array | number[], noise: WNoise);
+}
+
+/**
+ * The values and axes of a symmetric form.
+ */
+export class WPrincipalAxes {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * The subspace of the axes `start, …, end - 1`.
+     */
+    subspace(start: number, end: number): WSubspace;
+    values(): Float64Array;
+    vectors(): Float64Array;
+    withValues(values: Float64Array | number[]): WBilinearForm;
 }
 
 /**
@@ -1470,6 +1698,7 @@ export class WSpaceOutermorphism {
     [Symbol.dispose](): void;
     adjoint(): WSpaceOutermorphism;
     adjugate(): WSpaceOutermorphism;
+    boostAndRotation(observer: Float64Array | number[]): WBoostAndRotation;
     static changeOfCoordinates(input: WSpace, output: WSpace): WSpaceOutermorphism;
     characteristicCoefficients(): Float64Array;
     /**
@@ -1482,11 +1711,15 @@ export class WSpaceOutermorphism {
     classify(): string;
     compose(first: WSpaceOutermorphism): WSpaceOutermorphism;
     compoundMatrix(grade: number): Float64Array;
+    conditionNumberOfGrade(grade: number): number;
     conditionNumber(): number;
+    conjugateBy(change: WSpaceOutermorphism): WSpaceOutermorphism;
     static coordinateEmbedding(input: WSpace, output: WSpace, indices: Uint32Array | number[]): WSpaceOutermorphism;
     static coordinateSelection(input: WSpace, output: WSpace, indices: Uint32Array | number[]): WSpaceOutermorphism;
+    copy(): WSpaceOutermorphism;
     determinant(): number;
     static directSum(first: WSpaceOutermorphism, second: WSpaceOutermorphism, input?: WSpace | null, output?: WSpace | null): WSpaceOutermorphism;
+    distanceToIsometry(): number;
     fractionalPower(exponent: number): WSpaceOutermorphism;
     static fromBivector(bivector: WBivector): WSpaceOutermorphism;
     /**
@@ -1495,6 +1728,7 @@ export class WSpaceOutermorphism {
     static fromFrames(input: WSpace, output: WSpace, input_frame: Float64Array | number[], output_frame: Float64Array | number[]): WSpaceOutermorphism;
     static fromMatrix(input: WSpace, output: WSpace, matrix: Float64Array | number[]): WSpaceOutermorphism;
     static fromSimilitude(similitude: WSimilitude): WSpaceOutermorphism;
+    getOrder(max_order: number): number | undefined;
     image(): WSubspace;
     inputSpace(): WSpace;
     interpolate(other: WSpaceOutermorphism, t: number): WSpaceOutermorphism;
@@ -1506,6 +1740,7 @@ export class WSpaceOutermorphism {
     inverseTranspose(): WSpaceOutermorphism;
     inverse(): WSpaceOutermorphism;
     isAutomorphism(): boolean;
+    isFiniteOrder(): boolean;
     isIdentity(): boolean;
     isInjective(): boolean;
     isInvertible(): boolean;
@@ -1537,6 +1772,10 @@ export class WSpaceOutermorphism {
     mapVectorTangent(x: WVectorTangent): WVectorTangent;
     mapVectors(points: Float64Array | number[]): Float64Array;
     matrix(): Float64Array;
+    /**
+     * The mean of some maps, which this call takes over.
+     */
+    static mean(maps: WSpaceOutermorphism[], weights?: Float64Array | number[] | null): WSpaceOutermorphism;
     nearestSimilitude(): WSimilitude;
     norm(): number;
     /**
@@ -1552,6 +1791,7 @@ export class WSpaceOutermorphism {
     power(exponent: number): WSpaceOutermorphism;
     pseudoinverse(rank?: number | null): WSpaceOutermorphism;
     pullBack(x: WSubspace): WSubspace;
+    static randomWithSingularValues(seed: number, input: WSpace, output: WSpace, values: Float64Array | number[]): WSpaceOutermorphism;
     restrictInput(subspace: WSubspace): WSpaceOutermorphism;
     restrictOutput(subspace: WSubspace): WSpaceOutermorphism;
     static scaling(input: WSpace, output: WSpace, factor: number): WSpaceOutermorphism;
@@ -1559,6 +1799,11 @@ export class WSpaceOutermorphism {
     similarityFactor(): number | undefined;
     skewBivector(): WBivector;
     skewPart(): WSpaceOutermorphism;
+    solveLeastSquares(y: Float64Array | number[]): Float64Array;
+    /**
+     * The solutions of `f(x) = y` for packed vectors y.
+     */
+    solve(y: Float64Array | number[]): Float64Array;
     static subspaceEmbedding(subspace: WSubspace): WSpaceOutermorphism;
     svd(): WOutermorphismSvd;
     symmetricPart(): WSpaceOutermorphism;
@@ -1567,6 +1812,7 @@ export class WSpaceOutermorphism {
     transpose(): WSpaceOutermorphism;
     volumeFactorOf(subspace: WSubspace): number;
     volumeFactor(): number;
+    volumePreservingPart(): WSpaceOutermorphism;
     readonly cols: number;
     readonly rank: number;
     readonly rows: number;
@@ -2170,10 +2416,17 @@ export function calculusAdjoint(f: Function, x: WMultivector, b: WMultivector, g
  */
 export function calculusDifferential(f: Function, x: WMultivector, a: WMultivector, order: number): WMultivector;
 
+export function calculusDifferentialOfJet(f: Function, x: WMultivectorJet, a: WMultivectorJet, order: number): WMultivectorJet;
+
 /**
  * A derivative of a function of a multivector. `operator` is one of `derivative`, `right-derivative`, `full`, `divergence`, `curl` and `laplacian`.
  */
 export function calculusOperator(operator: string, f: Function, x: WMultivector, grades: Uint32Array | number[] | null | undefined, n: number | null | undefined, within: WMultivector | null | undefined, euclidean: boolean): WMultivector;
+
+/**
+ * The same at a point that carries derivatives, in the function of another operator.
+ */
+export function calculusOperatorOfJet(operator: string, f: Function, x: WMultivectorJet, grades: Uint32Array | number[] | null | undefined, n: number | null | undefined, within: WMultivector | null | undefined, euclidean: boolean): WMultivectorJet;
 
 /**
  * `[mean, lower limit, upper limit, p-value]` of a test of normalised squares.
@@ -2282,9 +2535,9 @@ export function geodesicExponential(start: WSubspace, direction: WBivector): WSu
 export function geodesicLogarithm(start: WSubspace, target: WSubspace): WBivector;
 
 /**
- * One step of inertial navigation without a filter: `[R by rows, v, p]`.
+ * One step of inertial navigation without a filter: `[R by rows, v, p]`. `slopes` are the changes per second of the six measured numbers.
  */
-export function inertialStep(state: Float64Array | number[], angular_velocity: Float64Array | number[], acceleration: Float64Array | number[], time: number, gravity: Float64Array | number[]): Float64Array;
+export function inertialStep(state: Float64Array | number[], angular_velocity: Float64Array | number[], acceleration: Float64Array | number[], time: number, gravity: Float64Array | number[], slopes: Float64Array | number[]): Float64Array;
 
 /**
  * The frame a fraction `t` of the way from `a` to `b` along the shortest rotation (n×k orthonormal columns).
@@ -2446,23 +2699,32 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly __wbg_get_wintegralestimate_converged: (a: number) => number;
+    readonly __wbg_get_wintegralestimate_error: (a: number) => number;
+    readonly __wbg_get_wintegralestimate_evaluations: (a: number) => number;
     readonly __wbg_waffine_free: (a: number, b: number) => void;
     readonly __wbg_walgebra_free: (a: number, b: number) => void;
+    readonly __wbg_walternatingform_free: (a: number, b: number) => void;
     readonly __wbg_waveragedfilterreport_free: (a: number, b: number) => void;
     readonly __wbg_wbasisspecs_free: (a: number, b: number) => void;
+    readonly __wbg_wbilinearform_free: (a: number, b: number) => void;
     readonly __wbg_wbivector_free: (a: number, b: number) => void;
     readonly __wbg_wbivectortangent_free: (a: number, b: number) => void;
+    readonly __wbg_wboostandrotation_free: (a: number, b: number) => void;
     readonly __wbg_wcga_free: (a: number, b: number) => void;
     readonly __wbg_wcgacomponents_free: (a: number, b: number) => void;
     readonly __wbg_wcomplexarray_free: (a: number, b: number) => void;
     readonly __wbg_wconformalspace_free: (a: number, b: number) => void;
     readonly __wbg_wcovariance_free: (a: number, b: number) => void;
+    readonly __wbg_wdifferentialform_free: (a: number, b: number) => void;
     readonly __wbg_wfilterstep_free: (a: number, b: number) => void;
     readonly __wbg_wfitreport_free: (a: number, b: number) => void;
     readonly __wbg_wgaussian_free: (a: number, b: number) => void;
     readonly __wbg_wgeometrycalculus_free: (a: number, b: number) => void;
     readonly __wbg_wharmonicspectrum_free: (a: number, b: number) => void;
     readonly __wbg_winertialfilter_free: (a: number, b: number) => void;
+    readonly __wbg_wintegralestimate_free: (a: number, b: number) => void;
+    readonly __wbg_wintegrationdomain_free: (a: number, b: number) => void;
     readonly __wbg_wkalmanfilter_free: (a: number, b: number) => void;
     readonly __wbg_wlinearkalmanfilter_free: (a: number, b: number) => void;
     readonly __wbg_wmanifoldpoint_free: (a: number, b: number) => void;
@@ -2471,6 +2733,7 @@ export interface InitOutput {
     readonly __wbg_wmappolardecomposition_free: (a: number, b: number) => void;
     readonly __wbg_wmapsequence_free: (a: number, b: number) => void;
     readonly __wbg_wmodedecomposition_free: (a: number, b: number) => void;
+    readonly __wbg_wmoments_free: (a: number, b: number) => void;
     readonly __wbg_wmotorestimate_free: (a: number, b: number) => void;
     readonly __wbg_wmotorfilter_free: (a: number, b: number) => void;
     readonly __wbg_wmotorstates_free: (a: number, b: number) => void;
@@ -2490,6 +2753,7 @@ export interface InitOutput {
     readonly __wbg_wpolyphasetracker_free: (a: number, b: number) => void;
     readonly __wbg_wposesymmetry_free: (a: number, b: number) => void;
     readonly __wbg_wprediction_free: (a: number, b: number) => void;
+    readonly __wbg_wprincipalaxes_free: (a: number, b: number) => void;
     readonly __wbg_wprojectivemap_free: (a: number, b: number) => void;
     readonly __wbg_wrotatingframefilter_free: (a: number, b: number) => void;
     readonly __wbg_wrotatingframeoperator_free: (a: number, b: number) => void;
@@ -2528,7 +2792,9 @@ export interface InitOutput {
     readonly algebraReflect: (a: number, b: number) => [number, number, number];
     readonly calculusAdjoint: (a: any, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
     readonly calculusDifferential: (a: any, b: number, c: number, d: number) => [number, number, number];
+    readonly calculusDifferentialOfJet: (a: any, b: number, c: number, d: number) => [number, number, number];
     readonly calculusOperator: (a: number, b: number, c: any, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
+    readonly calculusOperatorOfJet: (a: number, b: number, c: any, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
     readonly checkConsistency: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly checkEquivalence: (a: number, b: number, c: number) => [number, number];
     readonly chiSquaredQuantile: (a: number, b: number) => [number, number, number];
@@ -2564,7 +2830,7 @@ export interface InitOutput {
     readonly frameRotation: (a: number, b: number) => [number, number];
     readonly geodesicExponential: (a: number, b: number) => [number, number, number];
     readonly geodesicLogarithm: (a: number, b: number) => [number, number, number];
-    readonly inertialStep: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number, number];
+    readonly inertialStep: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number, number];
     readonly interpolateOrthonormalFrames: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
     readonly linearTangent: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly logarithmCondition: (a: number) => [number, number, number];
@@ -2636,6 +2902,24 @@ export interface InitOutput {
     readonly walgebra_randomMultivector: (a: number, b: bigint, c: number) => [number, number, number];
     readonly walgebra_scalar: (a: number, b: number) => number;
     readonly walgebra_vector: (a: number, b: number, c: number) => [number, number, number];
+    readonly walternatingform_add: (a: number, b: number) => [number, number, number];
+    readonly walternatingform_components: (a: number) => number;
+    readonly walternatingform_degree: (a: number) => number;
+    readonly walternatingform_evaluate: (a: number, b: number, c: number) => [number, number, number];
+    readonly walternatingform_evaluateBlade: (a: number, b: number) => [number, number, number];
+    readonly walternatingform_fromBilinear: (a: number) => [number, number, number];
+    readonly walternatingform_fromComponents: (a: number, b: number) => [number, number, number];
+    readonly walternatingform_fromMultivector: (a: number, b: number) => [number, number, number];
+    readonly walternatingform_get: (a: number, b: number, c: number) => number;
+    readonly walternatingform_hodgeDual: (a: number) => [number, number, number];
+    readonly walternatingform_innerProduct: (a: number, b: number) => [number, number, number];
+    readonly walternatingform_interior: (a: number, b: number) => [number, number, number];
+    readonly walternatingform_pullBack: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly walternatingform_times: (a: number, b: number) => number;
+    readonly walternatingform_toBilinear: (a: number, b: number) => [number, number, number];
+    readonly walternatingform_toMultivector: (a: number) => [number, number, number];
+    readonly walternatingform_volume: (a: number) => [number, number, number];
+    readonly walternatingform_wedge: (a: number, b: number) => [number, number, number];
     readonly waveragedfilterreport_actual: (a: number) => number;
     readonly waveragedfilterreport_averaged: (a: number) => number;
     readonly waveragedfilterreport_loss: (a: number) => number;
@@ -2646,6 +2930,38 @@ export interface InitOutput {
     readonly wbasisspecs_toLatex: (a: number, b: number, c: number) => [number, number, number, number];
     readonly wbasisspecs_toText: (a: number, b: number, c: number) => [number, number, number, number];
     readonly wbasisspecs_vga: (a: number) => [number, number, number];
+    readonly wbilinearform_add: (a: number, b: number) => [number, number, number];
+    readonly wbilinearform_compoundMatrix: (a: number, b: number) => [number, number, number, number];
+    readonly wbilinearform_evaluate: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly wbilinearform_evaluateBlades: (a: number, b: number, c: number) => [number, number, number];
+    readonly wbilinearform_evaluateMany: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly wbilinearform_fromBivector: (a: number) => [number, number, number];
+    readonly wbilinearform_fromMatrix: (a: number, b: number, c: number) => [number, number, number];
+    readonly wbilinearform_fromMetric: (a: number) => [number, number, number];
+    readonly wbilinearform_fromOperator: (a: number) => [number, number, number];
+    readonly wbilinearform_isIndefinite: (a: number) => number;
+    readonly wbilinearform_isPositiveDefinite: (a: number) => number;
+    readonly wbilinearform_isPositiveSemidefinite: (a: number) => number;
+    readonly wbilinearform_isSkew: (a: number) => number;
+    readonly wbilinearform_isSymmetric: (a: number) => number;
+    readonly wbilinearform_matrix: (a: number) => [number, number];
+    readonly wbilinearform_nearestPositive: (a: number, b: number) => [number, number, number];
+    readonly wbilinearform_nearestPositiveRelativeTo: (a: number, b: number, c: number) => [number, number, number];
+    readonly wbilinearform_orthogonalComplement: (a: number, b: number) => [number, number, number];
+    readonly wbilinearform_principalAxes: (a: number) => [number, number, number];
+    readonly wbilinearform_principalAxesRelativeTo: (a: number, b: number) => [number, number, number];
+    readonly wbilinearform_pullBack: (a: number, b: number) => [number, number, number];
+    readonly wbilinearform_radical: (a: number) => [number, number, number];
+    readonly wbilinearform_rank: (a: number) => number;
+    readonly wbilinearform_signature: (a: number) => [number, number];
+    readonly wbilinearform_skewPart: (a: number) => [number, number, number];
+    readonly wbilinearform_space: (a: number) => number;
+    readonly wbilinearform_symmetricPart: (a: number) => [number, number, number];
+    readonly wbilinearform_times: (a: number, b: number) => [number, number, number];
+    readonly wbilinearform_toBivector: (a: number) => [number, number, number];
+    readonly wbilinearform_toOperator: (a: number) => [number, number, number];
+    readonly wbilinearform_toQuadraticSpace: (a: number) => [number, number, number];
+    readonly wbilinearform_transpose: (a: number) => [number, number, number];
     readonly wbivector_add: (a: number, b: number) => [number, number, number];
     readonly wbivector_applyExponential: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly wbivector_applyExponentialBatch: (a: number, b: number, c: number, d: number) => [number, number, number];
@@ -2690,6 +3006,12 @@ export interface InitOutput {
     readonly wbivectortangent_times: (a: number, b: number) => [number, number, number];
     readonly wbivectortangent_value: (a: number) => number;
     readonly wbivectortangent_withRates: (a: number, b: number, c: number) => [number, number, number];
+    readonly wboostandrotation_bivector: (a: number) => number;
+    readonly wboostandrotation_boost: (a: number) => number;
+    readonly wboostandrotation_observer: (a: number) => [number, number];
+    readonly wboostandrotation_rapidity: (a: number) => number;
+    readonly wboostandrotation_rotation: (a: number) => number;
+    readonly wboostandrotation_velocity: (a: number) => [number, number];
     readonly wcga_bladeKind: (a: number, b: number) => [number, number];
     readonly wcga_canonical: (a: number) => [number, number, number];
     readonly wcga_decodeIpns: (a: number, b: number) => [number, number, number];
@@ -2777,6 +3099,28 @@ export interface InitOutput {
     readonly wcovariance_unknownDirections: (a: number) => [number, number];
     readonly wcovariance_unknownIn: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly wcovariance_zero: (a: number) => number;
+    readonly wdifferentialform_add: (a: number, b: number) => [number, number, number];
+    readonly wdifferentialform_algebra: (a: number) => number;
+    readonly wdifferentialform_at: (a: number, b: number) => [number, number, number];
+    readonly wdifferentialform_codifferential: (a: number) => [number, number, number];
+    readonly wdifferentialform_components: (a: number, b: number) => [number, number, number];
+    readonly wdifferentialform_constant: (a: number) => [number, number, number];
+    readonly wdifferentialform_degree: (a: number) => number;
+    readonly wdifferentialform_exteriorDerivative: (a: number) => [number, number, number];
+    readonly wdifferentialform_field: (a: number, b: number) => [number, number, number];
+    readonly wdifferentialform_flux: (a: number, b: any) => [number, number, number];
+    readonly wdifferentialform_fromField: (a: number, b: number, c: any) => [number, number, number];
+    readonly wdifferentialform_fromFunction: (a: number, b: number, c: any) => [number, number, number];
+    readonly wdifferentialform_hodgeDual: (a: number) => number;
+    readonly wdifferentialform_integrate: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wdifferentialform_integrateAdaptive: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+    readonly wdifferentialform_interior: (a: number, b: any) => [number, number, number];
+    readonly wdifferentialform_isClosed: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wdifferentialform_laplacian: (a: number) => [number, number, number];
+    readonly wdifferentialform_potential: (a: number, b: number, c: number) => [number, number, number];
+    readonly wdifferentialform_pullBack: (a: number, b: any, c: number) => [number, number, number];
+    readonly wdifferentialform_times: (a: number, b: number) => number;
+    readonly wdifferentialform_wedge: (a: number, b: number) => number;
     readonly wfilterstep_apply: (a: number, b: number, c: number) => [number, number, number];
     readonly wfilterstep_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number];
     readonly wfilterstep_steadyState: (a: number) => [number, number, number];
@@ -2815,7 +3159,7 @@ export interface InitOutput {
     readonly winertialfilter_covariance: (a: number) => number;
     readonly winertialfilter_landmarks: (a: number) => [number, number];
     readonly winertialfilter_logLikelihood: (a: number) => number;
-    readonly winertialfilter_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number, q: number) => [number, number, number];
+    readonly winertialfilter_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number, q: number, r: number) => [number, number, number];
     readonly winertialfilter_position: (a: number) => [number, number];
     readonly winertialfilter_predict: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number];
     readonly winertialfilter_rotation: (a: number) => [number, number];
@@ -2827,6 +3171,23 @@ export interface InitOutput {
     readonly winertialfilter_updateVelocity: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly winertialfilter_vector: (a: number, b: number) => [number, number, number];
     readonly winertialfilter_velocity: (a: number) => [number, number];
+    readonly wintegralestimate_value: (a: number) => any;
+    readonly wintegrationdomain_add: (a: number, b: number) => [number, number, number];
+    readonly wintegrationdomain_boundary: (a: number) => number;
+    readonly wintegrationdomain_cone: (a: number, b: number) => [number, number, number];
+    readonly wintegrationdomain_count: (a: number) => number;
+    readonly wintegrationdomain_dimension: (a: number) => number;
+    readonly wintegrationdomain_directedMeasure: (a: number, b: number, c: number) => [number, number, number];
+    readonly wintegrationdomain_fromParametrization: (a: any, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly wintegrationdomain_integrate: (a: number, b: any, c: number, d: number) => [number, number, number];
+    readonly wintegrationdomain_integrateAdaptive: (a: number, b: any, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+    readonly wintegrationdomain_integrateDirected: (a: number, b: any, c: number, d: number) => [number, number, number];
+    readonly wintegrationdomain_integrateDirectedAdaptive: (a: number, b: any, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+    readonly wintegrationdomain_measure: (a: number, b: number, c: number) => [number, number, number];
+    readonly wintegrationdomain_mesh: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+    readonly wintegrationdomain_moments: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly wintegrationdomain_parallelepiped: (a: number, b: number, c: number) => [number, number, number];
+    readonly wintegrationdomain_reversed: (a: number) => number;
     readonly wkalmanfilter_estimate: (a: number) => number;
     readonly wkalmanfilter_logLikelihood: (a: number) => number;
     readonly wkalmanfilter_new: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
@@ -2872,6 +3233,7 @@ export interface InitOutput {
     readonly wmapfitresult_projectiveMap: (a: number) => number;
     readonly wmapfitresult_residuals: (a: number) => [number, number];
     readonly wmapfitresult_standardDeviation: (a: number) => number;
+    readonly wmapfitresult_subspaceCovariance: (a: number, b: number, c: number) => [number, number, number];
     readonly wmapfitresult_weights: (a: number) => [number, number];
     readonly wmappolardecomposition_isometry: (a: number) => number;
     readonly wmappolardecomposition_outputStretch: (a: number) => [number, number, number];
@@ -2892,6 +3254,10 @@ export interface InitOutput {
     readonly wmodedecomposition_projector: (a: number, b: number) => [number, number, number, number];
     readonly wmodedecomposition_sizes: (a: number) => [number, number];
     readonly wmodedecomposition_types: (a: number) => [number, number];
+    readonly wmoments_centroid: (a: number) => number;
+    readonly wmoments_inertia: (a: number, b: number, c: number) => [number, number, number];
+    readonly wmoments_mass: (a: number) => number;
+    readonly wmoments_secondMoment: (a: number, b: number) => [number, number, number, number];
     readonly wmotorestimate_covariance: (a: number) => number;
     readonly wmotorestimate_mean: (a: number) => number;
     readonly wmotorfilter_estimate: (a: number) => number;
@@ -3041,10 +3407,13 @@ export interface InitOutput {
     readonly wouterderivation_add: (a: number, b: number) => [number, number, number];
     readonly wouterderivation_commutator: (a: number, b: number) => [number, number, number];
     readonly wouterderivation_compoundMatrix: (a: number, b: number) => [number, number, number, number];
+    readonly wouterderivation_copy: (a: number) => number;
     readonly wouterderivation_exp: (a: number, b: number) => [number, number, number];
     readonly wouterderivation_fromBivector: (a: number) => [number, number, number];
     readonly wouterderivation_fromMatrix: (a: number, b: number, c: number) => [number, number, number];
     readonly wouterderivation_generatesIsometries: (a: number) => number;
+    readonly wouterderivation_magnusExp: (a: any, b: number, c: number, d: number) => [number, number, number];
+    readonly wouterderivation_magnusExpOfSamples: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly wouterderivation_mapBivector: (a: number, b: number) => [number, number, number];
     readonly wouterderivation_mapMultivector: (a: number, b: number) => [number, number, number];
     readonly wouterderivation_matrix: (a: number) => [number, number];
@@ -3068,6 +3437,7 @@ export interface InitOutput {
     readonly woutermorphismsvd_outputVectors: (a: number) => [number, number];
     readonly woutermorphismsvd_rank: (a: number) => number;
     readonly woutermorphismsvd_singularValues: (a: number) => [number, number];
+    readonly woutermorphismsvd_smallestGain: (a: number, b: number) => [number, number, number];
     readonly wpga_create: (a: number) => [number, number, number];
     readonly wpga_galileanSpace: (a: number) => number;
     readonly wpga_hyperPlane: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
@@ -3126,6 +3496,10 @@ export interface InitOutput {
     readonly wposesymmetry_order: (a: number) => number;
     readonly wposesymmetry_pattern: (a: number) => [number, number];
     readonly wprediction_new: (a: number, b: number, c: number, d: number) => number;
+    readonly wprincipalaxes_subspace: (a: number, b: number, c: number) => [number, number, number];
+    readonly wprincipalaxes_values: (a: number) => [number, number];
+    readonly wprincipalaxes_vectors: (a: number) => [number, number];
+    readonly wprincipalaxes_withValues: (a: number, b: number, c: number) => [number, number, number];
     readonly wprojectivemap_affine: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly wprojectivemap_camera: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
     readonly wprojectivemap_cameraParameters: (a: number) => [number, number, number, number];
@@ -3287,6 +3661,7 @@ export interface InitOutput {
     readonly wspace_wittFromSignature: (a: number, b: number, c: number) => [number, number, number];
     readonly wspaceoutermorphism_adjoint: (a: number) => [number, number, number];
     readonly wspaceoutermorphism_adjugate: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_boostAndRotation: (a: number, b: number, c: number) => [number, number, number];
     readonly wspaceoutermorphism_changeOfCoordinates: (a: number, b: number) => [number, number, number];
     readonly wspaceoutermorphism_characteristicCoefficients: (a: number) => [number, number, number, number];
     readonly wspaceoutermorphism_clarkePlanes: (a: number, b: number, c: number) => [number, number, number];
@@ -3295,15 +3670,20 @@ export interface InitOutput {
     readonly wspaceoutermorphism_compose: (a: number, b: number) => [number, number, number];
     readonly wspaceoutermorphism_compoundMatrix: (a: number, b: number) => [number, number, number, number];
     readonly wspaceoutermorphism_conditionNumber: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_conditionNumberOfGrade: (a: number, b: number) => [number, number, number];
+    readonly wspaceoutermorphism_conjugateBy: (a: number, b: number) => [number, number, number];
     readonly wspaceoutermorphism_coordinateEmbedding: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly wspaceoutermorphism_coordinateSelection: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wspaceoutermorphism_copy: (a: number) => number;
     readonly wspaceoutermorphism_determinant: (a: number) => [number, number, number];
     readonly wspaceoutermorphism_directSum: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly wspaceoutermorphism_distanceToIsometry: (a: number) => [number, number, number];
     readonly wspaceoutermorphism_fractionalPower: (a: number, b: number) => [number, number, number];
     readonly wspaceoutermorphism_fromBivector: (a: number) => [number, number, number];
     readonly wspaceoutermorphism_fromFrames: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly wspaceoutermorphism_fromMatrix: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly wspaceoutermorphism_fromSimilitude: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_getOrder: (a: number, b: number) => [number, number, number];
     readonly wspaceoutermorphism_image: (a: number) => [number, number, number];
     readonly wspaceoutermorphism_inputSpace: (a: number) => number;
     readonly wspaceoutermorphism_interpolate: (a: number, b: number, c: number) => [number, number, number];
@@ -3312,6 +3692,7 @@ export interface InitOutput {
     readonly wspaceoutermorphism_inverseAdjoint: (a: number) => [number, number, number];
     readonly wspaceoutermorphism_inverseTranspose: (a: number) => [number, number, number];
     readonly wspaceoutermorphism_isAutomorphism: (a: number) => number;
+    readonly wspaceoutermorphism_isFiniteOrder: (a: number) => number;
     readonly wspaceoutermorphism_isIdentity: (a: number) => number;
     readonly wspaceoutermorphism_isInjective: (a: number) => number;
     readonly wspaceoutermorphism_isInvertible: (a: number) => number;
@@ -3343,6 +3724,7 @@ export interface InitOutput {
     readonly wspaceoutermorphism_mapVectorTangent: (a: number, b: number) => [number, number, number];
     readonly wspaceoutermorphism_mapVectors: (a: number, b: number, c: number) => [number, number, number, number];
     readonly wspaceoutermorphism_matrix: (a: number) => [number, number];
+    readonly wspaceoutermorphism_mean: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly wspaceoutermorphism_nearestSimilitude: (a: number) => [number, number, number];
     readonly wspaceoutermorphism_norm: (a: number) => [number, number, number];
     readonly wspaceoutermorphism_ofHyperplane: (a: number, b: number, c: number, d: number) => [number, number, number];
@@ -3352,6 +3734,7 @@ export interface InitOutput {
     readonly wspaceoutermorphism_power: (a: number, b: number) => [number, number, number];
     readonly wspaceoutermorphism_pseudoinverse: (a: number, b: number) => [number, number, number];
     readonly wspaceoutermorphism_pullBack: (a: number, b: number) => [number, number, number];
+    readonly wspaceoutermorphism_randomWithSingularValues: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly wspaceoutermorphism_rank: (a: number) => number;
     readonly wspaceoutermorphism_restrictInput: (a: number, b: number) => [number, number, number];
     readonly wspaceoutermorphism_restrictOutput: (a: number, b: number) => [number, number, number];
@@ -3361,6 +3744,8 @@ export interface InitOutput {
     readonly wspaceoutermorphism_similarityFactor: (a: number) => [number, number];
     readonly wspaceoutermorphism_skewBivector: (a: number) => [number, number, number];
     readonly wspaceoutermorphism_skewPart: (a: number) => [number, number, number];
+    readonly wspaceoutermorphism_solve: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly wspaceoutermorphism_solveLeastSquares: (a: number, b: number, c: number) => [number, number, number, number];
     readonly wspaceoutermorphism_subspaceEmbedding: (a: number) => [number, number, number];
     readonly wspaceoutermorphism_svd: (a: number) => [number, number, number];
     readonly wspaceoutermorphism_symmetricPart: (a: number) => [number, number, number];
@@ -3369,6 +3754,7 @@ export interface InitOutput {
     readonly wspaceoutermorphism_transpose: (a: number) => [number, number, number];
     readonly wspaceoutermorphism_volumeFactor: (a: number) => [number, number, number];
     readonly wspaceoutermorphism_volumeFactorOf: (a: number, b: number) => [number, number, number];
+    readonly wspaceoutermorphism_volumePreservingPart: (a: number) => [number, number, number];
     readonly wstabilitymargin_certifies: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly wstabilitymargin_eigenvalueMargin: (a: number) => number;
     readonly wstabilitymargin_frequency: (a: number) => number;

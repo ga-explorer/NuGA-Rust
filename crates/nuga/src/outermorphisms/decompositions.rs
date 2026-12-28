@@ -3,7 +3,7 @@ use super::outermorphism::{orthonormal_coordinates, Outermorphism};
 use crate::error::{value_err, Result};
 use crate::kernels::linalg::eigenvalues;
 use crate::mat::{self, Mat, Vector};
-use crate::{Space, Subspace};
+use crate::{Bivector, Space, Subspace};
 
 /// The singular value decomposition `f(v_i) = s_i u_i` of a map between two spaces with positive definite metrics.
 ///
@@ -54,15 +54,35 @@ impl OutermorphismSvd {
     }
     /// The largest stretch divided by the smallest one. It is infinite if a direction maps to 0.
     pub fn condition_number(&self) -> f64 {
-        let s = &self.singular_values;
-        let last = s[s.len() - 1];
-        if s.len() == self.input_vectors.nrows() && last > 0.0 { s[0] / last } else { f64::INFINITY }
+        self.condition_number_of_grade(1).unwrap_or(f64::INFINITY)
     }
-    /// The largest factor for the volume of a k-blade: a length for `grade = 1`, an area for 2, and so on.
-    pub fn largest_gain(&self, grade: usize) -> Result<f64> {
+    /// The largest gain divided by the smallest one for k-blades. It is infinite if a k-blade maps to 0.
+    pub fn condition_number_of_grade(&self, grade: usize) -> Result<f64> {
+        self.check_grade(grade)?;
+        let (s, n) = (&self.singular_values, self.singular_values.len());
+        if grade > 0 && (n < self.input_vectors.nrows() || s[n - 1] == 0.0) {
+            return Ok(f64::INFINITY);
+        }
+        // The common stretches cancel.
+        let k = grade.min(n - grade);
+        Ok((0..k).map(|i| s[i] / s[n - k + i]).product())
+    }
+    fn check_grade(&self, grade: usize) -> Result<()> {
         if grade > self.input_vectors.nrows() {
             return value_err("The grade must be between 0 and the dimension of the input space.");
         }
+        Ok(())
+    }
+    /// The smallest factor for the volume of a k-blade. It is 0 if a k-blade maps to 0.
+    pub fn smallest_gain(&self, grade: usize) -> Result<f64> {
+        self.check_grade(grade)?;
+        let s = &self.singular_values;
+        let is_complete = grade == 0 || s.len() == self.input_vectors.nrows();
+        Ok(if is_complete { s.iter().rev().take(grade).product() } else { 0.0 })
+    }
+    /// The largest factor for the volume of a k-blade: a length for `grade = 1`, an area for 2, and so on.
+    pub fn largest_gain(&self, grade: usize) -> Result<f64> {
+        self.check_grade(grade)?;
         Ok(if grade <= self.singular_values.len() { self.singular_values.iter().take(grade).product() } else { 0.0 })
     }
     fn check_count(&self, count: usize) -> Result<()> {
@@ -97,6 +117,12 @@ impl OutermorphismSvd {
         let s = Vector::from_fn(k, |i, _| 1.0 / self.singular_values[i]);
         let matrix = mat::scale_cols(&mat::col_range(&self.input_vectors, 0, k), &s) * self.output_rows.rows(0, k);
         Outermorphism::create(&self.output_space, Some(&self.input_space), matrix, None)
+    }
+    /// See [`Outermorphism::solve_least_squares`]. y has one vector in each column.
+    pub(super) fn solve(&self, y: &Mat) -> Mat {
+        let k = self.rank();
+        let along = self.output_rows.rows(0, k) * y;
+        mat::col_range(&self.input_vectors, 0, k) * Mat::from_fn(k, y.ncols(), |i, j| along[(i, j)] / self.singular_values[i])
     }
 }
 
@@ -160,4 +186,43 @@ pub(super) fn polar_decomposition(f: &Outermorphism) -> Result<PolarDecompositio
         (scaled, last) = (scaled && change > 1e-2, change);
     }
     value_err("The map has no polar decomposition in this metric.")
+}
+
+/// The parts `f = boost ∘ rotation` of an isometry of a Lorentzian space for one observer.
+#[derive(Debug, Clone)]
+pub struct BoostAndRotation {
+    /// The unit vector of the time axis of the observer.
+    pub observer: Vector,
+    pub boost: Outermorphism,
+    /// The rotation or rotoreflection of the space of the observer, which acts first.
+    pub rotation: Outermorphism,
+    /// The angle φ of the boost. It is not negative.
+    pub rapidity: f64,
+    /// The velocity of the image of the observer in units of the speed of light. It is orthogonal to the observer and has the length `tanh φ`.
+    pub velocity: Vector,
+    /// The generator of the boost: `exp(bivector)` is the boost.
+    pub bivector: Bivector,
+}
+
+pub(super) fn boost_and_rotation(f: &Outermorphism, space: &Space, observer: &Vector) -> Result<BoostAndRotation> {
+    let ((p, q, r), square) = (space.signature(), space.inner_product(observer, observer)?);
+    if r > 0 || !((q == 1 && square < 0.0) || (p == 1 && square > 0.0)) {
+        return value_err("The observer must be a timelike vector of a space with one time dimension.");
+    }
+    if !f.is_isometry() {
+        return value_err("The map is not an isometry.");
+    }
+    let u = observer / square.abs().sqrt();
+    let v = f.map_vector(&u)?;
+    if square.signum() * space.inner_product(&u, &v)? <= 0.0 {
+        return value_err("The map reverses the time direction of the observer.");
+    }
+    let d = &v - &u;
+    let rapidity = 2.0 * (0.5 * (-square.signum() * space.inner_product(&d, &d)?).max(0.0).sqrt()).asinh();
+    // Two reflections, first in the hyperplane of u and then in the one of u + v, take u to v and keep all vectors orthogonal to both. The last column
+    // acts first.
+    let versor = space.similitude(&mat::column_stack(&[&u + &v, u.clone()], u.len()), 1.0)?;
+    let boost = Outermorphism::from_similitude(&versor, None)?;
+    let rotation = boost.inverse()?.compose(f)?;
+    Ok(BoostAndRotation { velocity: v / rapidity.cosh() - &u, bivector: versor.get_logarithm_bivector()?, observer: u, boost, rotation, rapidity })
 }

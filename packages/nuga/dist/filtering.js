@@ -4,7 +4,8 @@ import { ScalarJet, SimilitudeTangent, SubspaceTangent } from "./calculus.js";
 import { Bivector, plainComplex, Similitude, Subspace } from "./core.js";
 import { f64, Handle, mat, Matrix } from "./internal.js";
 import { packed } from "./modes.js";
-const noiseOf = (c) => {
+/** @internal */
+export const noiseOf = (c) => {
     if (typeof c === "number")
         return W.WNoise.same(c);
     if (c instanceof Covariance)
@@ -423,10 +424,10 @@ export const Filtering = {
     chiSquaredQuantile(probability, degreesOfFreedom) {
         return W.chiSquaredQuantile(probability, degreesOfFreedom);
     },
-    /** One step of inertial navigation without a filter. */
-    inertialStep(state, angularVelocity, acceleration, time, gravity = [0, 0, -9.81]) {
+    /** One step of inertial navigation without a filter. `slopes` are the changes per second of the angular velocity and of the acceleration. */
+    inertialStep(state, angularVelocity, acceleration, time, gravity = [0, 0, -9.81], slopes = [0, 0, 0, 0, 0, 0]) {
         const x = Float64Array.from([...Matrix.from(state.rotation).data, ...Array.from(state.velocity), ...Array.from(state.position)]);
-        const y = W.inertialStep(x, f64(angularVelocity), f64(acceleration), time, f64(gravity));
+        const y = W.inertialStep(x, f64(angularVelocity), f64(acceleration), time, f64(gravity), f64(slopes));
         return { rotation: mat(y.slice(0, 9), 3, 3), velocity: y.slice(9, 12), position: y.slice(12, 15) };
     },
 };
@@ -805,7 +806,7 @@ export class MotorFilter extends Handle {
 /** The filter for a body with an inertial sensor: attitude, velocity, position, and the biases of the sensor. */
 export class InertialFilter extends Handle {
     constructor(start, options = {}) {
-        super(new W.WInertialFilter(Matrix.from(start.rotation).data, f64(start.velocity), f64(start.position), noiseOf(start.covariance), f64(start.biases ?? [0, 0, 0, 0, 0, 0]), noiseOf(start.biasCovariance ?? 0), f64(start.gravity ?? [0, 0, -9.81]), options.mode ?? "iterated", ruleOf(options), options.history ?? false));
+        super(new W.WInertialFilter(Matrix.from(start.rotation).data, f64(start.velocity), f64(start.position), noiseOf(start.covariance), f64(start.biases ?? [0, 0, 0, 0, 0, 0]), noiseOf(start.biasCovariance ?? 0), f64(start.gravity ?? [0, 0, -9.81]), options.mode ?? "iterated", ruleOf(options), options.history ?? false, start.coningCorrection ?? false));
     }
     get rotation() {
         return mat(this.raw.rotation(), 3, 3);

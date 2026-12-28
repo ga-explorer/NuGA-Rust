@@ -9,7 +9,8 @@ import type { ProjectiveMap, SpaceOutermorphism } from "./outermorphisms.js";
 // ------------------------------------------------------------------------------------------------------------ covariances
 /** A covariance, or the variance of each number, or one variance for all numbers, or a noise that the filter estimates. */
 export type CovarianceLike = number | VectorLike | MatrixLike | Covariance | NoiseEstimate | MappedNoise;
-const noiseOf = (c: CovarianceLike): W.WNoise => {
+/** @internal */
+export const noiseOf = (c: CovarianceLike): W.WNoise => {
   if (typeof c === "number") return W.WNoise.same(c);
   if (c instanceof Covariance) return W.WNoise.any(c.raw);
   if (c instanceof NoiseEstimate) return W.WNoise.estimate(c.raw);
@@ -501,10 +502,12 @@ export const Filtering = {
   chiSquaredQuantile(probability: number, degreesOfFreedom: number): number {
     return W.chiSquaredQuantile(probability, degreesOfFreedom);
   },
-  /** One step of inertial navigation without a filter. */
-  inertialStep(state: Navigation, angularVelocity: VectorLike, acceleration: VectorLike, time: number, gravity: VectorLike = [0, 0, -9.81]): Navigation {
+  /** One step of inertial navigation without a filter. `slopes` are the changes per second of the angular velocity and of the acceleration. */
+  inertialStep(
+    state: Navigation, angularVelocity: VectorLike, acceleration: VectorLike, time: number, gravity: VectorLike = [0, 0, -9.81], slopes: VectorLike = [0, 0, 0, 0, 0, 0],
+  ): Navigation {
     const x = Float64Array.from([...Matrix.from(state.rotation).data, ...Array.from(state.velocity), ...Array.from(state.position)]);
-    const y = W.inertialStep(x, f64(angularVelocity), f64(acceleration), time, f64(gravity));
+    const y = W.inertialStep(x, f64(angularVelocity), f64(acceleration), time, f64(gravity), f64(slopes));
     return { rotation: mat(y.slice(0, 9), 3, 3), velocity: y.slice(9, 12), position: y.slice(12, 15) };
   },
 };
@@ -963,6 +966,11 @@ export interface InertialStart extends Navigation {
   biases?: VectorLike;
   biasCovariance?: CovarianceLike;
   gravity?: VectorLike;
+  /**
+   * Takes into account that the angular velocity and the acceleration change during a step (the coning and sculling of inertial navigation). Their slopes
+   * come from the difference to the step before, so this needs steps that follow each other without a gap.
+   */
+  coningCorrection?: boolean;
 }
 /** The filter for a body with an inertial sensor: attitude, velocity, position, and the biases of the sensor. */
 export class InertialFilter extends Handle<W.WInertialFilter> {
@@ -970,7 +978,7 @@ export class InertialFilter extends Handle<W.WInertialFilter> {
     super(
       new W.WInertialFilter(
         Matrix.from(start.rotation).data, f64(start.velocity), f64(start.position), noiseOf(start.covariance), f64(start.biases ?? [0, 0, 0, 0, 0, 0]), noiseOf(start.biasCovariance ?? 0),
-        f64(start.gravity ?? [0, 0, -9.81]), options.mode ?? "iterated", ruleOf(options), options.history ?? false,
+        f64(start.gravity ?? [0, 0, -9.81]), options.mode ?? "iterated", ruleOf(options), options.history ?? false, start.coningCorrection ?? false,
       ),
     );
   }

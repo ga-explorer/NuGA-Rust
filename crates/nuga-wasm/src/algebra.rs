@@ -48,7 +48,7 @@ fn packed_rows(points: &[f64], n: usize) -> JsResult<Vec<Vector>> {
 /// A geometric algebra: a fixed quadratic form, or an open-dimensional diagonal metric.
 #[wasm_bindgen]
 pub struct WAlgebra {
-    inner: GeometricAlgebra,
+    pub(crate) inner: GeometricAlgebra,
 }
 
 #[wasm_bindgen]

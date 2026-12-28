@@ -37,10 +37,10 @@ same numbers, and has these pieces:
 You do not need to know Rust to use the TypeScript package, the website and the single-file pages:
 the compiled WebAssembly is in the repository.
 
-This is version **0.13.0**. NuGA-Rust is one of five libraries with the same capabilities, in C#,
+This is version **0.15.0**. NuGA-Rust is one of five libraries with the same capabilities, in C#,
 Python, Julia, MATLAB and Rust/TypeScript: see [The NuGA family](#the-nuga-family).
 
-**Contents:** [The NuGA family](#the-nuga-family) · [What's new](#whats-new-in-v0130) · [Why NuGA-Rust?](#why-nuga-rust) · [Space families](#the-space-families) · [Library map](#library-map) · [Installation](#installation) · [Quick start](#quick-start) · [Numerics](#numerics) · [Geometry](#geometry-on-top-pga-cga-and-affine-subspaces) · [Multivectors, symmetry, rigid motions](#full-multivectors-symmetry-operators-and-rigid-motions) · [Calculus and estimation](#geometric-calculus-and-estimation) · [Kalman filters](#kalman-filters) · [Symmetric systems and signals](#symmetric-systems-and-signals) · [Working in Rust and TypeScript](#working-in-rust-and-typescript) · [Conventions](#conventions) · [Tests and validations](#tests-and-validations) · [Documentation](#documentation) · [Repository layout](#repository-layout) · [Background](#background-and-related-work) · [Citation](#citation) · [License](#license)
+**Contents:** [The NuGA family](#the-nuga-family) · [What's new](#whats-new-in-v0150) · [Why NuGA-Rust?](#why-nuga-rust) · [Space families](#the-space-families) · [Library map](#library-map) · [Installation](#installation) · [Quick start](#quick-start) · [Numerics](#numerics) · [Geometry](#geometry-on-top-pga-cga-and-affine-subspaces) · [Multivectors, symmetry, rigid motions](#full-multivectors-symmetry-operators-and-rigid-motions) · [Calculus and estimation](#geometric-calculus-and-estimation) · [Kalman filters](#kalman-filters) · [Symmetric systems and signals](#symmetric-systems-and-signals) · [Working in Rust and TypeScript](#working-in-rust-and-typescript) · [Conventions](#conventions) · [Tests and validations](#tests-and-validations) · [Documentation](#documentation) · [Repository layout](#repository-layout) · [Background](#background-and-related-work) · [Citation](#citation) · [License](#license)
 
 ## The NuGA family
 
@@ -58,35 +58,23 @@ The five libraries have the same version number, the same capabilities and simil
 examples on this page give the same numbers in each of them. NuGA.NET computes a file of reference
 values, and NuGApy records test cases for random inputs. The tests of the other libraries read both.
 
-## What's new in v0.13.0
+## What's new in v0.15.0
 
-This version also has the additions of 0.12.0, which were first in NuGA.NET and NuGApy only.
+- **Integrals.** `IntegrationDomain` is an oriented curve, surface or solid, from a formula or from a
+  mesh of flat pieces. It integrates numbers, multivectors and forms, and `integrate_adaptive` also
+  gives an error estimate. `moments` has the mass, the centroid and the inertia. The `cone` of a
+  closed surface is the solid inside, so the triangles of a surface are enough. See
+  [Integrals and differential forms](#integrals-and-differential-forms).
+- **Alternating forms.** `AlternatingForm` holds linear forms and forms of higher degree, with
+  the wedge product, the pullback and the Hodge dual. The values and the pullback also work in PGA.
+- **Differential forms.** `DifferentialForm` has an exact `exterior_derivative`, the
+  Laplacian, the pullback along a map, integrals with the sign of Stokes' theorem, and the
+  `potential` of a closed form.
+- **Derivatives of derivatives.** The operators of the calculus can be nested, as in
+  `curl(|y| curl(f, y, &all), &x, &all)`.
 
-- **Linear maps between two spaces (0.12.0).** `Outermorphism` (TypeScript `SpaceOutermorphism`) maps vectors, blades, bivectors and
-  multivectors from one quadratic space to another, by any `m × n` matrix. See
-  [Linear maps between spaces](#linear-maps-between-spaces).
-- **Affine maps, homographies and cameras (0.12.0)** for PGA, camera measurements for Kalman filters,
-  and reduced Clarke transforms that also map the voltage-current bivector.
-- **The parts of a linear map.** `singular_value_decomposition` and `polar_decomposition` split a map into
-  stretches and an isometry, for the metrics of both spaces. `pseudoinverse` gives the best
-  estimate from weighted measurements, and `low_rank_approximation` the closest simpler map.
-- **Flows.** `OuterDerivation` is the constant velocity of a linear flow. Its exponential is a map,
-  and the logarithm of a map gives it back. `fractional_power` and `interpolate` use both.
-- **Fits.** `ProjectiveMapFit` and `fit_outermorphism` (TypeScript `MapFit`) find affine maps, homographies, cameras and
-  other linear maps from measured points and lines, with robust losses and with the uncertainty of
-  the result. `camera_parameters` gives the calibration and the pose of a camera.
-- **Classification.** `is_automorphism`, `is_isometry`, `is_similitude` and 15 more tests, or all of
-  them in one step with `classify`.
-- **Invariants.** `determinant`, `sign_and_log_determinant`, `adjugate`, `volume_factor`, the
-  trace and `characteristic_coefficients`.
-- **Conversion to similitudes.** `to_similitude` works between two spaces too, if they have the same
-  metric matrix. `nearest_similitude` gives the closest similitude of any invertible map.
-- **Also new:** `symmetric_part`, `skew_bivector`, `restrict` (to a subspace) and `direct_sum`.
-
-Earlier versions: calculus, estimation, Kalman filters and symmetric systems came with 0.10.1; full
-multivectors, dual quaternions and symmetry operators with 0.6. Since 0.10.1, `reflection` of a PGA
-flat gives the reflection in the flat itself. Before, it used the metric dual, which is a different
-flat for points and lines. The weights of frame alignment enter as `w`, not `w²`, since 0.6.
+Version 0.14.0 introduced [bilinear forms](#bilinear-forms), the solution of equations, means and the
+uncertainty of [linear maps](#linear-maps-between-spaces).
 
 ## Why NuGA-Rust?
 
@@ -143,6 +131,8 @@ class for each family, the types `Space`, `Subspace`, `Bivector` and `Similitude
 | Converters between metrics and coordinate layouts | `nuga::converters` | `WittConverter` |
 | PGA, CGA and affine subspaces | `nuga::geometry` | `Cga`, `CgaComponents`, `Pga`, `AffineSubspace` |
 | Linear maps between two spaces | `nuga::outermorphisms` | `SpaceOutermorphism`, `OuterDerivation`, `ProjectiveMap`, `MapFit` |
+| Bilinear forms: inertias, stiffnesses, weights; alternating and differential forms | `nuga::forms` | `BilinearForm`, `PrincipalAxes`, `AlternatingForm`, `DifferentialForm` |
+| Integrals over curves, surfaces, solids and meshes | `nuga::calculus::integration` | `IntegrationDomain`, `Moments` |
 | Sparse full multivectors in any metric, rotors, versors, outermorphisms, frames | `nuga::algebra` | `GeometricAlgebra`, `Multivector`, `Versor`, `Outermorphism`, `VectorFrame`, `ConformalSpace` |
 | Quaternions, dual quaternions, and linear maps stored by planes and directions | `nuga::linalg` | `Quaternion`, `DualQuaternion`, `MapSequence`, `interpolateOrthonormalFrames` |
 | Geometric calculus | `nuga::calculus`, `nuga::geometry::calculus` | `ScalarJet`, `jets`, `MultivectorJet`, `Calculus`, `ManifoldPoint`, `SpaceCalculus`, `VectorTangent`, `BivectorTangent`, `SubspaceTangent`, `SimilitudeTangent`, `GeometryCalculus` |
@@ -515,6 +505,45 @@ found.weights[3];                                              // → 0.00025
   use its linear part.
 - Not every map has a real logarithm: a reflection has none.
 
+### Bilinear forms
+
+A bilinear form is a number `b(x, y)` that is linear in two vectors. Here the masses and the
+stiffnesses of a building with three floors are two forms, and their common axes are the modes of its
+vibration. The numbers are only an example, in tonnes and MN/m.
+
+```ts
+const floors = Space.euclidean(3);
+const mass = BilinearForm.fromMatrix(floors, [[20, 0, 0], [0, 20, 0], [0, 0, 15]]);
+const stiffness = BilinearForm.fromMatrix(floors, [[40, -20, 0], [-20, 35, -15], [0, -15, 15]]);
+stiffness.quadratic([0.01, 0.02, 0.03]) / 2;                   // → 0.00275 MJ of energy
+const modes = stiffness.principalAxes(mass);                   // K v = λ M v
+modes.values.map((v) => Math.sqrt(1000 * v) / (2 * Math.PI));  // → [2.375, 6.099, 8.802] Hz
+
+// Correlations that were measured one by one do not belong together. The nearest covariance matrix:
+const measured = BilinearForm.fromMatrix(floors, [[1, 0.9, 0.2], [0.9, 1, 0.9], [0.2, 0.9, 1]]);
+measured.signature();                                          // → [2, 1, 0]
+measured.nearestPositive().matrix.toArray()[0];               // → [1.0407, 0.8377, 0.2407]
+```
+
+```rust
+use nuga::BilinearForm;
+
+let floors = Space::euclidean(3)?;
+let mass = BilinearForm::from_matrix(&floors, &from_row_slice(3, 3, &[20., 0., 0., 0., 20., 0., 0., 0., 15.]))?;
+let stiffness = BilinearForm::from_matrix(&floors, &from_row_slice(3, 3, &[40., -20., 0., -20., 35., -15., 0., -15., 15.]))?;
+let energy = stiffness.quadratic(&Vector::from_vec(vec![0.01, 0.02, 0.03]))? / 2.0;            // → 0.00275 MJ
+let modes = stiffness.principal_axes(Some(&mass))?;            // K v = λ M v
+modes.values.iter().map(|v| (1000.0 * v).sqrt() / std::f64::consts::TAU);                      // → 2.375, 6.099, 8.802 Hz
+
+let measured = BilinearForm::from_matrix(&floors, &from_row_slice(3, 3, &[1., 0.9, 0.2, 0.9, 1., 0.9, 0.2, 0.9, 1.]))?;
+measured.signature();                                          // → (2, 1, 0)
+measured.nearest_positive(0.0, None)?.matrix().row(0);         // → [1.0407, 0.8377, 0.2407]
+```
+
+- The values of a form do not depend on the metric, so it works in every space, including the one of PGA.
+  The principal axes need a positive definite metric or second form.
+- A bivector is a skew form. A symmetric form has no blade, which is why it has its own class.
+
 ## Full multivectors, symmetry operators, and rigid motions
 
 Multivectors hold only their nonzero terms, in any metric, with rotors, versors, outermorphisms and
@@ -563,6 +592,7 @@ derivatives are exact up to rounding, and there is no step size to choose.
 | Derivatives of functions of vectors, bivectors, blades and similitudes, in all five families; shortest paths between subspaces and parallel transport | `nuga::calculus::spaces`; `SpaceCalculus` |
 | Curved surfaces: covariant derivatives, shape operator, curvature | `nuga::calculus::VectorManifold`; `ManifoldPoint` |
 | Rates of points, lines, planes, circles, spheres and motions in PGA and CGA, and velocities of moving bodies | `nuga::geometry::calculus`; `GeometryCalculus` |
+| Integrals over curves, surfaces, solids and meshes; alternating and differential forms | `nuga::calculus::integration`, `nuga::forms`; `IntegrationDomain`, `DifferentialForm` |
 | Fits of flats, circles and spheres | `nuga::estimation::{fit_flat, fit_round}`; `ObjectFit` |
 | Fits of motors, similarities and conformal maps | `TransformationFit` in both languages |
 | Fits of linear maps, affine maps, homographies and cameras, from points and lines | `ProjectiveMapFit`, `fit_outermorphism`; `MapFit` |
@@ -606,6 +636,79 @@ pga.decode_motion(&fit.transformation)?.translation;           // → [1.0005, 0
 
 In a function that is differentiated, numbers can be `ScalarJet` objects, so write `jets.add(a, b)`
 or `a.add(b)` in TypeScript.
+
+### Integrals and differential forms
+
+An integration domain is an oriented curve, surface or solid. A differential form is a function that
+such a domain can integrate: a force along a path, a flux through a surface, or a density in a solid.
+The numbers of these examples are not measured.
+
+```typescript
+import { DifferentialForm, IntegrationDomain, MultivectorJet } from "@nuga/core";
+
+const e = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((v) => ga.vector(v));
+const zero = ga.vector([0, 0, 0]);
+const sum = MultivectorJet.combination;                        // numbers with derivatives times vectors
+// Faraday's law for a ring of 10 cm, in a magnetic field along its axis that falls by 50π T/s
+const rate = 50 * Math.PI;
+const electric = DifferentialForm.fromComponents(ga, 1, [[[0], (x) => x.get(1).mul(-rate / 2)], [[1], (x) => x.get(0).mul(rate / 2)]]);
+const disk = IntegrationDomain.fromParametrization(
+  ([r, p]) => sum([r.mul(p.cos()), r.mul(p.sin())], e.slice(0, 2)), [[0, 0.1], [0, 2 * Math.PI]], { periodic: [false, true] });
+electric.integrate(disk.boundary()!);                          // → 4.9348 V along the ring
+electric.exteriorDerivative().integrate(disk);                 // → 4.9348, the same through the disk
+
+// The area that a three-phase voltage sweeps in one period. A drop in phase 2 tilts its plane.
+const shift = 2 * Math.PI / 3;
+const period = IntegrationDomain.curve(
+  (t) => sum([t.cos().mul(325), t.sub(shift).cos().mul(260), t.add(shift).cos().mul(325)], e), 0, 2 * Math.PI, true);
+period.cone(zero).directedMeasure();                           // → 229899 e01 - 287374 e02 + 229899 e12
+
+// Mass and inertia of a steel body from the triangles of its surface
+const surface = IntegrationDomain.mesh(
+  ga, [[0, 0, 0], [0.3, 0, 0], [0, 0.3, 0], [0, 0, 0.3]], [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]);
+const body = surface.cone(zero).moments({ density: () => 7850, signed: true });
+body.mass;                                                     // → 35.325 kg
+body.inertia(Space.euclidean(3)).matrix.toArray()[0];          // → [0.2384, 0.0397, 0.0397] kg m²
+```
+
+```rust
+use nuga::calculus::integration::IntegrationDomain;
+use nuga::calculus::{MultivectorJet, ScalarJet};
+use nuga::forms::DifferentialForm;
+use std::f64::consts::{PI, TAU};
+
+let zero = ga.vector(&[0., 0., 0.])?;
+let e = [ga.vector(&[1., 0., 0.])?, ga.vector(&[0., 1., 0.])?, ga.vector(&[0., 0., 1.])?];
+// Faraday's law for a ring of 10 cm, in a magnetic field along its axis that falls by 50π T/s
+let plane = e[..2].to_vec();
+let field = plane.clone();
+let electric = DifferentialForm::new(&ga, 1, move |x: &MultivectorJet| {
+    MultivectorJet::combination(&[x.get(&[1]) * (-25. * PI), x.get(&[0]) * (25. * PI)], &field)
+})?;
+let disk = IntegrationDomain::from_parametrization(
+    move |u: &[ScalarJet]| MultivectorJet::combination(&[&u[0] * &u[1].cos(), &u[0] * &u[1].sin()], &plane),
+    &[(0., 0.1), (0., TAU)], &[false, true], false)?;
+electric.integrate(&disk.boundary().unwrap(), 8)?;             // → 4.9348 V along the ring
+electric.exterior_derivative()?.integrate(&disk, 8)?;          // → 4.9348, the same through the disk
+
+// The area that a three-phase voltage sweeps in one period. A drop in phase 2 tilts its plane.
+let axes = e.to_vec();
+let period = IntegrationDomain::curve(
+    move |t| MultivectorJet::combination(&[t.cos() * 325., (t - TAU / 3.).cos() * 260., (t + TAU / 3.).cos() * 325.], &axes),
+    0., TAU, true)?;
+period.cone(&zero)?.directed_measure(8)?;                      // → 229899 e01 - 287374 e02 + 229899 e12
+
+// Mass and inertia of a steel body from the triangles of its surface
+let points = from_row_slice(4, 3, &[0., 0., 0., 0.3, 0., 0., 0., 0.3, 0., 0., 0., 0.3]);
+let surface = IntegrationDomain::mesh(&ga, &points, &[[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])?;
+let body = surface.cone(&zero)?.moments(Some(&|_: &_| Ok(7850.)), true, 8)?;
+body.mass;                                                     // → 35.325 kg
+body.inertia(&Space::euclidean(3)?, None)?.matrix().row(0);    // → [0.2384, 0.0397, 0.0397] kg m²
+```
+
+- A fixed order has no error estimate. Use the adaptive integrals for functions with peaks or corners.
+- The test for a closed form looks at some points and is not a proof.
+- The number of components grows as 2ⁿ, so the forms are for small dimensions.
 
 ## Kalman filters
 
@@ -932,7 +1035,7 @@ The only other roughly similar implementations are [TbGAL](https://github.com/Pr
 If you use NuGA-Rust in academic or scientific work, please cite the Zenodo archive of NuGApy,
 https://doi.org/10.5281/zenodo.25012349:
 
-> Ahmad Hosny Eid. (2026). *NuGApy: Numerical geometric algebra for Python — over real quadratic spaces of any signature* (v0.13.0). Zenodo. https://doi.org/10.5281/zenodo.25012349
+> Ahmad Hosny Eid. (2026). *NuGApy: Numerical geometric algebra for Python — over real quadratic spaces of any signature* (v0.15.0). Zenodo. https://doi.org/10.5281/zenodo.25012349
 
 ```bibtex
 @software{nugapy_25012349,
@@ -940,7 +1043,7 @@ https://doi.org/10.5281/zenodo.25012349:
   title        = {NuGApy: Numerical geometric algebra for Python — over real quadratic spaces of any signature},
   year         = {2026},
   publisher    = {Zenodo},
-  version      = {v0.13.0},
+  version      = {v0.15.0},
   doi          = {10.5281/zenodo.25012349},
   url          = {https://doi.org/10.5281/zenodo.25012349}
 }

@@ -190,6 +190,17 @@ export class MultivectorJet {
     norm() {
         return new ScalarJet(this.raw.norm());
     }
+    /**
+     * A multivector whose derivatives are zero. A derivative in the function of another derivative needs such a point if only its function, and not its point,
+     * depends on the outer variable: `Calculus.differential((z) => y.gp(z), y.constantLike(a), b)`.
+     */
+    constantLike(value) {
+        return new MultivectorJet(this.raw.constantLike(value.raw));
+    }
+    /** A number without derivatives, as a multivector of the same kind. */
+    scalarLike(value) {
+        return new MultivectorJet(this.raw.scalarLike(value));
+    }
     /** The coefficient of a basis blade, given by the indices of its vectors from 0. */
     get(...indices) {
         return new ScalarJet(this.raw.get(Uint32Array.from(indices)));
@@ -222,7 +233,8 @@ export class MultivectorJet {
         return new MultivectorJet(this.raw.pow(n));
     }
 }
-const wrap = (f) => (raw) => {
+/** @internal */
+export const wrap = (f) => (raw) => {
     const x = new MultivectorJet(raw);
     const y = f(x);
     // The caller takes the result, so an object that the function may still hold is copied.
@@ -232,7 +244,12 @@ const wrap = (f) => (raw) => {
         return y.raw.copy();
     return typeof y === "number" ? raw.scalarLike(y) : raw.constantLike(y.raw);
 };
-const operator = (name, f, x, o) => new Multivector(W.calculusOperator(name, wrap(f), x.raw, o.grades && Uint32Array.from(o.grades), o.dimension, o.within && o.within.raw.copy(), o.euclidean ?? false));
+const operator = (name, f, x, o) => {
+    const rest = [o.grades && Uint32Array.from(o.grades), o.dimension, o.within && o.within.raw.copy(), o.euclidean ?? false];
+    return (x instanceof MultivectorJet
+        ? new MultivectorJet(W.calculusOperatorOfJet(name, wrap(f), x.raw, ...rest))
+        : new Multivector(W.calculusOperator(name, wrap(f), x.raw, ...rest)));
+};
 /**
  * The vector derivative and the derivative by a multivector of functions of multivectors. The derivatives are exact up to rounding: the function is
  * called with a {@link MultivectorJet}.
@@ -242,6 +259,9 @@ const operator = (name, f, x, o) => new Multivector(W.calculusOperator(name, wra
  * const x = ga.vector([1, 2, 2]);
  * Calculus.gradient((x) => x.norm(), x);     // x / |x|
  * ```
+ *
+ * The function can contain another derivative, because the point can carry derivatives: `Calculus.curl((y) => Calculus.curl(f, y), x)` is an exact second
+ * derivative.
  */
 export const Calculus = {
     /** `∂F`, the derivative by a multivector, or by a k-vector with the option `grades`. */
@@ -267,7 +287,11 @@ export const Calculus = {
     },
     /** The derivative of `F(x + t a)` by t at zero, of the given order. */
     differential(f, x, a, order = 1) {
-        return new Multivector(W.calculusDifferential(wrap(f), x.raw, a.raw, order));
+        if (x instanceof Multivector && a instanceof Multivector)
+            return new Multivector(W.calculusDifferential(wrap(f), x.raw, a.raw, order));
+        const like = (x instanceof MultivectorJet ? x : a);
+        const jet = (p) => (p instanceof MultivectorJet ? p.raw : like.raw.constantLike(p.raw));
+        return new MultivectorJet(W.calculusDifferentialOfJet(wrap(f), jet(x), jet(a), order));
     },
     /** The adjoint of the differential, applied to b. */
     adjoint(f, x, b, options = {}) {

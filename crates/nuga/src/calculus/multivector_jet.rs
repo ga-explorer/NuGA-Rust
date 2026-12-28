@@ -1,4 +1,6 @@
 //! Multivectors that carry their derivatives (port of `calculus/multivector_jet.py`).
+use std::borrow::Cow;
+
 use super::scalar_jet::ScalarJet;
 use super::truncation::Truncation;
 use crate::algebra::{indices_of, Blade, GeometricAlgebra, Multivector, Product};
@@ -17,20 +19,44 @@ pub struct MultivectorJet {
 
 /// Multivectors and jets, as factors of a product with a jet.
 pub trait IntoJet {
-    /// This object as a jet with the given truncation. The derivatives of a multivector are zero.
+    /// This object as a jet with the given truncation, which must begin with its own. The other derivatives are zero.
     fn to_jet(&self, truncation: &Truncation) -> Result<MultivectorJet>;
+    /// The truncation of a jet.
+    fn jet_truncation(&self) -> Option<&Truncation>;
+    /// The value without derivatives.
+    fn plain_value(&self) -> &Multivector;
 }
 impl IntoJet for Multivector {
     fn to_jet(&self, truncation: &Truncation) -> Result<MultivectorJet> {
         Ok(MultivectorJet::constant(truncation, self))
     }
+    fn jet_truncation(&self) -> Option<&Truncation> {
+        None
+    }
+    fn plain_value(&self) -> &Multivector {
+        self
+    }
 }
 impl IntoJet for MultivectorJet {
     fn to_jet(&self, truncation: &Truncation) -> Result<MultivectorJet> {
-        if self.truncation != *truncation {
+        if self.truncation == *truncation {
+            return Ok(self.clone());
+        }
+        let stride = self.truncation.stride_in(truncation);
+        if stride == 0 {
             return value_err("the jets have different truncations");
         }
-        Ok(self.clone())
+        let mut c = vec![self.algebra().zero(); truncation.size()];
+        for (i, v) in self.c.iter().enumerate() {
+            c[i * stride] = v.clone();
+        }
+        Ok(MultivectorJet { truncation: truncation.clone(), c })
+    }
+    fn jet_truncation(&self) -> Option<&Truncation> {
+        Some(&self.truncation)
+    }
+    fn plain_value(&self) -> &Multivector {
+        &self.c[0]
     }
 }
 
@@ -87,6 +113,22 @@ impl MultivectorJet {
         MultivectorJet { truncation: x.truncation().clone(), c: x.coefficients().iter().map(|&v| algebra.scalar(v)).collect() }
     }
 
+    /// `Σ numbers[i]·multivectors[i]`, such as a point from its coordinates in a frame.
+    pub fn combination(numbers: &[ScalarJet], multivectors: &[Multivector]) -> Result<Self> {
+        if numbers.is_empty() || numbers.len() != multivectors.len() {
+            return value_err("expected one multivector for each number");
+        }
+        let mut total: Option<Self> = None;
+        for (x, a) in numbers.iter().zip(multivectors) {
+            let term = MultivectorJet { truncation: x.truncation().clone(), c: x.coefficients().iter().map(|&v| a.times(v)).collect() };
+            total = Some(match total {
+                None => term,
+                Some(t) => t.add(&term)?,
+            });
+        }
+        Ok(total.unwrap())
+    }
+
     fn wrapped(&self, c: Vec<Multivector>) -> Self {
         MultivectorJet { truncation: self.truncation.clone(), c }
     }
@@ -106,6 +148,21 @@ impl MultivectorJet {
     pub fn derivative(&self, k: usize) -> Multivector {
         let factor = self.truncation.factors()[k];
         if factor == 1.0 { self.c[k].clone() } else { self.c[k].times(factor) }
+    }
+    /// Derivative k of the inner series of a [`Truncation::product`], as a series in the outer variables.
+    pub fn inner_derivative(&self, k: usize) -> Result<Self> {
+        let Some((outer, inner)) = self.truncation.parts() else { return value_err("the jet has no inner series") };
+        let factor = inner.factors()[k];
+        let c = self.c.iter().skip(k).step_by(inner.size()).map(|v| if factor == 1.0 { v.clone() } else { v.times(factor) }).collect();
+        Ok(MultivectorJet { truncation: outer.clone(), c })
+    }
+    /// Whether the value and the derivatives have only this grade.
+    pub fn is_k_vector(&self, grade: usize) -> bool {
+        self.c.iter().all(|x| x.is_k_vector(grade))
+    }
+    /// The number of basis vectors that the value and the derivatives need.
+    pub fn span_dimension(&self) -> usize {
+        self.c.iter().map(Multivector::span_dimension).max().unwrap_or(0)
     }
     /// A multivector with zero derivatives and the truncation of this jet.
     pub fn constant_like(&self, value: &Multivector) -> Self {
@@ -149,38 +206,49 @@ impl MultivectorJet {
 
     // ------------------------------------------------------------------- products
 
+    /// Both factors with the same truncation.
+    fn aligned<'a>(&'a self, other: &impl IntoJet) -> Result<(Cow<'a, Self>, Self)> {
+        match other.jet_truncation() {
+            Some(t) if *t != self.truncation => {
+                let t = self.truncation.common(t)?;
+                Ok((Cow::Owned(self.to_jet(&t)?), other.to_jet(&t)?))
+            }
+            _ => Ok((Cow::Borrowed(self), other.to_jet(&self.truncation)?)),
+        }
+    }
+
     /// Any product that is linear in both factors, by the product rule.
     pub fn bilinear(&self, other: &impl IntoJet, product: impl Fn(&Multivector, &Multivector) -> Result<Multivector>) -> Result<Self> {
-        let o = other.to_jet(&self.truncation)?;
-        if o.algebra() != self.algebra() {
+        let (this, o) = self.aligned(other)?;
+        if o.algebra() != this.algebra() {
             return value_err("multivectors belong to different algebras");
         }
-        let mut out = Vec::with_capacity(self.c.len());
-        for pairs in self.truncation.pairs() {
+        let mut out = Vec::with_capacity(this.c.len());
+        for pairs in this.truncation.pairs() {
             let mut terms = vec![];
             let mut single = None;
             for &(i, j) in pairs {
-                if !self.c[i].is_zero() && !o.c[j].is_zero() {
-                    if let Some(first) = single.replace(product(&self.c[i], &o.c[j])?) {
+                if !this.c[i].is_zero() && !o.c[j].is_zero() {
+                    if let Some(first) = single.replace(product(&this.c[i], &o.c[j])?) {
                         terms.extend(first.terms().iter().copied());
                     }
                 }
             }
             out.push(match single {
-                None => self.algebra().zero(),
+                None => this.algebra().zero(),
                 Some(last) if terms.is_empty() => last,
                 Some(last) => {
                     terms.extend(last.terms().iter().copied());
-                    self.algebra().multivector_from_terms(terms)?
+                    this.algebra().multivector_from_terms(terms)?
                 }
             });
         }
-        Ok(self.wrapped(out))
+        Ok(this.wrapped(out))
     }
     fn scalar_bilinear(&self, other: &impl IntoJet, kind: Product, euclidean: bool) -> Result<ScalarJet> {
-        let o = other.to_jet(&self.truncation)?;
-        let c = self.truncation.pairs().iter().map(|pairs| pairs.iter().map(|&(i, j)| Ok(self.c[i].product(kind, &o.c[j], euclidean)?.scalar_part())).sum());
-        Ok(ScalarJet::wrap(&self.truncation, c.collect::<Result<_>>()?))
+        let (this, o) = self.aligned(other)?;
+        let c = this.truncation.pairs().iter().map(|pairs| pairs.iter().map(|&(i, j)| Ok(this.c[i].product(kind, &o.c[j], euclidean)?.scalar_part())).sum());
+        Ok(ScalarJet::wrap(&this.truncation, c.collect::<Result<_>>()?))
     }
     bilinear!(
         /// Geometric product.
@@ -201,12 +269,12 @@ impl MultivectorJet {
         self.scalar_bilinear(other, Product::Sp, true)
     }
     pub fn add(&self, other: &impl IntoJet) -> Result<Self> {
-        let o = other.to_jet(&self.truncation)?;
-        Ok(self.wrapped(self.c.iter().zip(&o.c).map(|(a, b)| a.add(b)).collect::<Result<_>>()?))
+        let (this, o) = self.aligned(other)?;
+        Ok(this.wrapped(this.c.iter().zip(&o.c).map(|(a, b)| a.add(b)).collect::<Result<_>>()?))
     }
     pub fn sub(&self, other: &impl IntoJet) -> Result<Self> {
-        let o = other.to_jet(&self.truncation)?;
-        Ok(self.wrapped(self.c.iter().zip(&o.c).map(|(a, b)| a.sub(b)).collect::<Result<_>>()?))
+        let (this, o) = self.aligned(other)?;
+        Ok(this.wrapped(this.c.iter().zip(&o.c).map(|(a, b)| a.sub(b)).collect::<Result<_>>()?))
     }
     pub fn add_scalar(&self, s: f64) -> Self {
         let mut r = self.clone();
@@ -364,7 +432,7 @@ pub fn versor_map(versor: &MultivectorJet, x: &MultivectorJet) -> Result<Multive
 }
 
 /// The outermorphism that maps the basis vector i to `images[i]`, applied to x. This differentiates with respect to the linear
-/// map as well.
+/// map as well. The images may belong to another algebra than x.
 pub fn outermorphism(images: &[MultivectorJet], x: &MultivectorJet) -> Result<MultivectorJet> {
     fn image(images: &[MultivectorJet], cache: &mut std::collections::HashMap<Blade, MultivectorJet>, blade: Blade) -> Result<MultivectorJet> {
         if let Some(found) = cache.get(&blade) {
@@ -383,10 +451,11 @@ pub fn outermorphism(images: &[MultivectorJet], x: &MultivectorJet) -> Result<Mu
         return value_err("x uses basis vectors without an image");
     }
     let mut cache = std::collections::HashMap::new();
-    let mut total = x.scalar_like(0.0);
+    let mut total = images.first().unwrap_or(x).scalar_like(0.0);
+    let algebra = total.algebra().clone();
     for b in blades {
         let c = x.get(&indices_of(b));
-        let term = if b == 0 { MultivectorJet::from_scalar_jet(x.algebra(), &c) } else { image(images, &mut cache, b)?.times_jet(&c)? };
+        let term = if b == 0 { MultivectorJet::from_scalar_jet(&algebra, &c) } else { image(images, &mut cache, b)?.times_jet(&c)? };
         total = total.add(&term)?;
     }
     Ok(total)

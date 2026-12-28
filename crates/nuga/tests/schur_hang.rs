@@ -60,3 +60,16 @@ fn schur_ladder_never_errors_on_random_matrices() {
         }
     }
 }
+
+/// The double-shift iteration makes no progress for cyclic permutations. Their eigenvalues are the roots of unity.
+#[test]
+fn cyclic_permutations_have_a_schur_form() {
+    for n in 2..=9 {
+        for step in 1..n {
+            let a = Mat::from_fn(n, n, |i, j| if (i + step) % n == j { 1.0 } else { 0.0 });
+            let (t, q) = schur::real_schur(&a).unwrap();
+            assert!((&q * t * q.transpose() - &a).norm() < 1e-13 * n as f64, "{n} {step}");
+            assert!((q.transpose() * &q - Mat::identity(n, n)).norm() < 1e-13 * n as f64, "{n} {step}");
+        }
+    }
+}

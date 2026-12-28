@@ -8,7 +8,7 @@ use nuga::calculus::spaces::{
     exponential_condition, geodesic_exponential, geodesic_logarithm, logarithm_condition, parallel_transport, sectional_curvature, BivectorTangent, IntoTangent,
     Rate, SimilitudeTangent, SpaceVariable, SpaceVector, SubspaceTangent, VectorTangent,
 };
-use nuga::calculus::{self, ManifoldPoint, MultivectorJet, Pairing, Part, ScalarJet, Side, Variable, VectorManifold};
+use nuga::calculus::{self, ManifoldPoint, MultivectorJet, Pairing, Part, Point, ScalarJet, Side, Variable, VectorManifold};
 use nuga::error::value_err;
 use nuga::geometry::{CGaGeometricSpace, GeometryCalculus, PGaGeometricSpace};
 use wasm_bindgen::convert::TryFromJsValue;
@@ -110,9 +110,9 @@ impl WScalarJet {
 #[wasm_bindgen]
 #[derive(Clone)]
 pub struct WMultivectorJet {
-    inner: MultivectorJet,
+    pub(crate) inner: MultivectorJet,
 }
-fn jet(x: nuga::Result<MultivectorJet>) -> JsResult<WMultivectorJet> {
+pub(crate) fn jet(x: nuga::Result<MultivectorJet>) -> JsResult<WMultivectorJet> {
     Ok(WMultivectorJet { inner: x.map_err(je)? })
 }
 macro_rules! products {
@@ -226,27 +226,40 @@ fn variable(grades: Option<Vec<usize>>, n: Option<usize>, within: Option<WMultiv
 fn multivector_function(f: &Function) -> impl Fn(&MultivectorJet) -> nuga::Result<MultivectorJet> + '_ {
     |x| Ok(returned::<WMultivectorJet>(call(f, WMultivectorJet { inner: x.clone() })?, "a MultivectorJet")?.inner)
 }
+fn operate<P: Point<Derivative<MultivectorJet> = P>>(operator: &str, f: &Function, x: &P, v: &Variable) -> nuga::Result<P> {
+    let g = multivector_function(f);
+    match operator {
+        "derivative" => calculus::derivative(g, x, v, Side::Left),
+        "right-derivative" => calculus::derivative(g, x, v, Side::Right),
+        "full" => calculus::vector_derivative(g, x, Part::Full, v),
+        "divergence" => calculus::divergence(g, x, v),
+        "curl" => calculus::curl(g, x, v),
+        "laplacian" => calculus::laplacian(g, x, v),
+        _ => value_err(format!("unknown operator {operator:?}")),
+    }
+}
 /// A derivative of a function of a multivector. `operator` is one of `derivative`, `right-derivative`, `full`, `divergence`, `curl` and `laplacian`.
 #[wasm_bindgen(js_name = calculusOperator)]
 pub fn calculus_operator(
     operator: &str, f: &Function, x: &WMultivector, grades: Option<Vec<usize>>, n: Option<usize>, within: Option<WMultivector>, euclidean: bool,
 ) -> JsResult<WMultivector> {
-    let (g, v, x) = (multivector_function(f), variable(grades, n, within, euclidean), &x.inner);
-    let inner = match operator {
-        "derivative" => calculus::derivative(g, x, &v, Side::Left),
-        "right-derivative" => calculus::derivative(g, x, &v, Side::Right),
-        "full" => calculus::vector_derivative(g, x, Part::Full, &v),
-        "divergence" => calculus::divergence(g, x, &v),
-        "curl" => calculus::curl(g, x, &v),
-        "laplacian" => calculus::laplacian(g, x, &v),
-        _ => value_err(format!("unknown operator {operator:?}")),
-    };
-    Ok(WMultivector { inner: inner.map_err(je)? })
+    Ok(WMultivector { inner: operate(operator, f, &x.inner, &variable(grades, n, within, euclidean)).map_err(je)? })
+}
+/// The same at a point that carries derivatives, in the function of another operator.
+#[wasm_bindgen(js_name = calculusOperatorOfJet)]
+pub fn calculus_operator_of_jet(
+    operator: &str, f: &Function, x: &WMultivectorJet, grades: Option<Vec<usize>>, n: Option<usize>, within: Option<WMultivector>, euclidean: bool,
+) -> JsResult<WMultivectorJet> {
+    jet(operate(operator, f, &x.inner, &variable(grades, n, within, euclidean)))
 }
 /// The derivative of the given order of `f(x + t a)` at t = 0.
 #[wasm_bindgen(js_name = calculusDifferential)]
 pub fn calculus_differential(f: &Function, x: &WMultivector, a: &WMultivector, order: usize) -> JsResult<WMultivector> {
     Ok(WMultivector { inner: calculus::higher_differential(multivector_function(f), &x.inner, &a.inner, order).map_err(je)? })
+}
+#[wasm_bindgen(js_name = calculusDifferentialOfJet)]
+pub fn calculus_differential_of_jet(f: &Function, x: &WMultivectorJet, a: &WMultivectorJet, order: usize) -> JsResult<WMultivectorJet> {
+    jet(calculus::higher_differential(multivector_function(f), &x.inner, &a.inner, order))
 }
 /// The adjoint of the differential of f at x, applied to b.
 #[wasm_bindgen(js_name = calculusAdjoint)]

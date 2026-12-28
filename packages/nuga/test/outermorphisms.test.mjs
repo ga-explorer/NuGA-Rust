@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
-  Bivector, BivectorTangent, Covariance, GeometricAlgebra, initNuga, MapFit, Matrix, MotorFilter, MotorStates, OuterDerivation, Pga, ProjectiveMap, Space,
+  BilinearForm, Bivector, BivectorTangent, Covariance, Filtering, GeometricAlgebra, InertialFilter, initNuga, MapFit, Matrix, MotorFilter, MotorStates, OuterDerivation, Pga, ProjectiveMap, Space,
   SpaceOutermorphism, SubspaceTangent, VectorTangent,
 } from "../dist/index.js";
 
@@ -268,4 +268,97 @@ test("fits of maps", () => {
   check("outermorphism-fits", actual, 1e-7);
   assert.deepEqual([fitted.covariance.rows, fits.lines.lineResiduals.length], [12, 2 * i.starts.length]);
   assert.throws(() => MapFit.camera(p, { source: i.x.slice(0, 4), target: i.image.slice(0, 4) }));
+});
+
+test("equations, means, boosts and flows", () => {
+  const i = shared["outermorphism-operations"].Inputs;
+  const [x, y, space] = [Space.sylvester(i.metric_in), Space.sylvester(i.metric_out), Space.fromSignature(3, 1)];
+  const [f, g] = [SpaceOutermorphism.fromMatrix(x, i.a, y), SpaceOutermorphism.fromMatrix(space, i.square)];
+  const [p, q, c] = [i.p, i.q, i.c].map((m) => OuterDerivation.fromMatrix(space, m));
+  const turn = (d) => OuterDerivation.fromBivector(d.skewBivector()).exp();
+  const rate = (t) => p.add(q.times(Math.sin(3 * t))).add(c.times(t * t));
+  const transposed = (rows) => Matrix.from(rows).transpose();
+  const unpacked = (data, n) => new Matrix(data.length / n, n, data).transpose();
+  const Y = transposed(i.y);
+  const flows = [p, q, c].map((d) => d.exp());
+  const turns = [turn(p), SpaceOutermorphism.scaling(space, 2).compose(turn(q)), turn(c)];
+  const moving = turn(p).boostAndRotation(i.observer.flat());
+  const shift = SpaceOutermorphism.fromMatrix(space, [[0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1], [1, 0, 0, 0]]);
+  const square = transposed(i.y.slice(0, 4));
+  check("outermorphism-operations", {
+    solution: unpacked(g.solveMany(square.data), 4), least_squares: unpacked(f.solveLeastSquares(Y.data), x.dimensions),
+    smallest_gain: f.singularValueDecomposition().smallestGain(2), condition: f.conditionNumber(2), distance: f.distanceToIsometry(),
+    volume_preserving: g.volumePreservingPart().matrix, conjugate: flows[0].conjugateBy(g).matrix, order: shift.conjugateBy(g).getOrder(),
+    mean: SpaceOutermorphism.mean(flows, i.weights.flat()).matrix, mean_similitude: SpaceOutermorphism.mean(turns, i.weights.flat()).matrix,
+    boost: moving.boost.matrix, rotation: moving.rotation.matrix, rapidity: moving.rapidity, velocity: moving.velocity, boost_bivector: moving.bivector.coefficients,
+    magnus: OuterDerivation.magnusExp(rate, 0.2, 1.5, 3).matrix, magnus_samples: OuterDerivation.magnusExpOfSamples(i.times.flat(), i.times.flat().map(rate)).matrix,
+  });
+  close(g.solve(g.map([1, 2, 3, 4])), [1, 2, 3, 4], 1e-9);
+  assert.throws(() => g.solve([1, 2, 3]), /4 coordinates/);
+  assert.deepEqual([shift.isFiniteOrder(), shift.getOrder(3), g.isFiniteOrder(), f.isFiniteOrder()], [true, undefined, false, false]);
+  const e = Space.euclidean(4);
+  close(SpaceOutermorphism.randomWithSingularValues(1, e, [1, 5, 2, 0.5]).singularValueDecomposition().singularValues, [5, 2, 1, 0.5]);
+  assert.throws(() => SpaceOutermorphism.mean([]), /map/);
+  // An error in the function of the time arrives here.
+  assert.throws(() => OuterDerivation.magnusExp(() => { throw new Error("no data"); }, 0, 1, 2), /no data/);
+});
+
+test("coning correction", () => {
+  const i = shared["filter-coning"].Inputs;
+  const zero = [0, 0, 0];
+  // The filter agrees with single steps that get the slopes of the measured numbers.
+  let state = { rotation: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], velocity: [1, 2, 3], position: zero };
+  const options = { ...state, covariance: 0.01 };
+  const [filter, plain] = [new InertialFilter({ ...options, coningCorrection: true }), new InertialFilter(options)];
+  let last;
+  for (let k = 0; k < 4; k++) {
+    const [w, a, time] = [i.w[k], i.a[k], 0.1];
+    const slopes = last ? [...w, ...a].map((x, j) => (x - last[j]) / time) : [...zero, ...zero];
+    state = Filtering.inertialStep(state, w, a, time, undefined, slopes);
+    for (const f of [filter, plain]) f.predict(w, a, time, 1e-3);
+    last = [...w, ...a];
+  }
+  close(filter.rotation, state.rotation, 1e-12);
+  close(filter.position, state.position, 1e-12);
+  assert.ok(filter.rotation.data.some((v, k) => Math.abs(v - plain.rotation.data[k]) > 1e-4));
+});
+
+test("the covariance of the image of a plane", () => {
+  const i = shared["outermorphism-covariance"].Inputs;
+  const [x, y] = [Space.sylvester(i.metric_in), Space.sylvester(i.metric_out)];
+  const fit = MapFit.linear(x, i.source, i.target, {}, y);
+  const blade = x.subspace(i.plane);
+  const [exact, uncertain] = [fit.subspaceCovariance(blade), fit.subspaceCovariance(blade, 1e-4)];
+  const others = [0, 1, 2].map((k) => y.subspace(i.others.map((r) => r.slice(2 * k, 2 * k + 2))));
+  const distances = (g) => others.map((b) => Math.sqrt(g.normalizedErrorSquared(b)));
+  check("outermorphism-covariance", { image: projector(exact.mean), exact: distances(exact), uncertain: distances(uncertain) }, 1e-8);
+  assert.equal(exact.states.dimension, exact.covariance.dimension);
+});
+
+test("bilinear forms", () => {
+  const i = shared["bilinear-form"].Inputs;
+  const space = Space.sylvester(i.metric);
+  const form = (m) => BilinearForm.fromMatrix(space, m);
+  const [b, mass, a] = [form(i.matrix), form(i.mass), Matrix.from(i.a)];
+  const [u, v, symmetric] = [space.subspace(i.u), space.subspace(i.v, 2), b.symmetricPart()];
+  const [axes, modes] = [symmetric.principalAxes(), form(i.stiffness).principalAxes(mass)];
+  const degenerate = form(a.multiply(Matrix.from([[1, 0, 0], [0, -2, 0], [0, 0, 0]])).multiply(a.transpose()));
+  check("bilinear-form", {
+    value: b.evaluate(i.x.flat(), i.y.flat()), quadratic: b.quadratic(i.x.flat()), many: b.evaluateMany(i.u, i.v), blades: b.evaluateBlades(u, v), compound: b.compoundMatrix(2),
+    pull_back: b.pullBack(SpaceOutermorphism.fromMatrix(Space.euclidean(3), i.a, space)).matrix, operator: b.toOperator().matrix, bivector: b.toBivector().coefficients,
+    from_bivector: BilinearForm.fromBivector(space.bivector(i.c)).matrix, signatures: [...symmetric.signature(), ...degenerate.signature(), degenerate.rank],
+    radical: projector(degenerate.radical()), complement: projector(b.orthogonalComplement(u)), principal_values: axes.values,
+    principal_plane: projector(axes.subspace(1, 3)), modes: modes.values, softest_mode: projector(modes.subspace(0)),
+    nearest_positive: b.nearestPositive().matrix, limited: b.nearestPositive(0.3, mass).matrix,
+  });
+  close(b.sub(b.skewPart()).matrix, symmetric.matrix);
+  close(axes.toForm().matrix, symmetric.matrix);
+  close(b.transpose().evaluate(i.x.flat(), i.y.flat()), b.evaluate(i.y.flat(), i.x.flat()));
+  close(BilinearForm.fromOperator(b.toOperator()).matrix, b.matrix);
+  close(BilinearForm.fromMetric(space).matrix, space.metricMatrix);
+  close(symmetric.toQuadraticSpace().metricMatrix, symmetric.matrix);
+  assert.deepEqual([mass.isPositiveDefinite(), mass.isPositiveSemidefinite(), degenerate.isIndefinite(), degenerate.isDegenerate()], [true, true, true, true]);
+  assert.deepEqual([symmetric.isSymmetric(), b.skewPart().isSkew(), b.isSymmetric(), b.space.dimensions], [true, true, false, 4]);
+  assert.throws(() => form([[1, 0], [0, 1]]), /4x4/);
+  assert.throws(() => b.principalAxes(), /symmetric/);
 });

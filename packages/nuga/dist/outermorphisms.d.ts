@@ -2,7 +2,7 @@
 import * as W from "../wasm/nuga_wasm.js";
 import { BivectorTangent, SubspaceTangent, VectorTangent } from "./calculus.js";
 import { Bivector, Multivector, Pga, Similitude, Space, Subspace } from "./core.js";
-import { type RobustLoss } from "./filtering.js";
+import { Gaussian, type CovarianceLike, type RobustLoss } from "./filtering.js";
 import { Handle, Matrix, type MatrixLike, type VectorLike } from "./internal.js";
 import { type PointsLike } from "./modes.js";
 /** The properties that {@link SpaceOutermorphism.classify} finds. The methods with the same names explain them. */
@@ -43,6 +43,18 @@ export declare class SpaceOutermorphism extends Handle<W.WSpaceOutermorphism> {
     static subspaceRejection(subspace: Subspace): SpaceOutermorphism;
     /** The reflection in a subspace. It keeps the vectors of the subspace. */
     static subspaceReflection(subspace: Subspace): SpaceOutermorphism;
+    /**
+     * A random map with given stretches, from the largest to the smallest one or in any other order. The other `n - k` stretches are 0. Both metrics must be
+     * positive definite. The same seed gives the same map.
+     */
+    static randomWithSingularValues(seed: number, input: Space, singularValues: VectorLike, output?: Space): SpaceOutermorphism;
+    /**
+     * The mean m of some invertible maps of a space, with `Σ wᵢ log(m⁻¹ fᵢ) = 0`. The mean of similitudes is a similitude.
+     *
+     * A change of coordinates and a map before or after all maps move the mean with them. The maps must be near enough to each other. If they are not, the
+     * method throws.
+     */
+    static mean(maps: SpaceOutermorphism[], weights?: VectorLike): SpaceOutermorphism;
     /** An isometry from a small space with the dimension and the signature of a subspace, whose image is the subspace. */
     static subspaceEmbedding(subspace: Subspace): SpaceOutermorphism;
     /** An isometry between two spaces with the same signature, such as the canonical and the Witt layout of CGA. */
@@ -87,6 +99,10 @@ export declare class SpaceOutermorphism extends Handle<W.WSpaceOutermorphism> {
     isSkewAdjoint(): boolean;
     /** True if the map commutes with its adjoint. */
     isNormal(): boolean;
+    /** The smallest `k ≤ maxOrder` for which k applications of the map give the identity, or undefined. */
+    getOrder(maxOrder?: number): number | undefined;
+    /** True if some number of applications, up to 120, gives the identity. */
+    isFiniteOrder(): boolean;
     /** The similitude with the same matrix. It throws if there is none. Both spaces need the same metric matrix, but not the same family. */
     toSimilitude(): Similitude;
     /** The similitude with the smallest error over an orthonormal basis. */
@@ -131,7 +147,17 @@ export declare class SpaceOutermorphism extends Handle<W.WSpaceOutermorphism> {
     };
     /** The largest factor by which the map stretches a vector. */
     norm(): number;
-    conditionNumber(): number;
+    /** The ratio of the largest and the smallest gain for k-blades. It is 1 for the full grade, and infinite for a singular map. */
+    conditionNumber(grade?: number): number;
+    /** The norm of the logarithms of the stretches. It is 0 for an isometry, infinite for a singular map, and equal for a map and its inverse. */
+    distanceToIsometry(): number;
+    /** The map `f / |det f|^(1/n)`, which keeps the size of volumes (the isochoric part). */
+    volumePreservingPart(): SpaceOutermorphism;
+    /**
+     * The parts `f = boost ∘ rotation` of a Lorentz transformation for an observer with a timelike velocity u. The rotation keeps u, and the boost acts in the
+     * plane of u and `f(u)`. The transformation must keep the direction of time.
+     */
+    boostAndRotation(observer: VectorLike): BoostAndRotation;
     /** The nearest map whose image has at most `rank` dimensions. */
     lowRankApproximation(rank: number): SpaceOutermorphism;
     /** The map that takes y to the shortest x for which `f(x)` is as near as possible to y. `rank` keeps only the largest stretches. */
@@ -142,6 +168,12 @@ export declare class SpaceOutermorphism extends Handle<W.WSpaceOutermorphism> {
     directSum(other: SpaceOutermorphism, input?: Space, output?: Space): SpaceOutermorphism;
     /** The image of a vector, a blade, a bivector, a multivector or an object with rates. */
     map<T extends Mappable>(x: T): T extends VectorLike ? Float64Array : T;
+    /** The x with `f(x) = y`. It is more accurate than the map {@link inverse}, above all in the residual. */
+    solve(y: VectorLike): Float64Array;
+    /** The solutions for many vectors in one packed array. */
+    solveMany(vectors: PointsLike): Float64Array;
+    /** The shortest x for which `f(x)` is as near as possible to y, for one vector or for many in one packed array. */
+    solveLeastSquares(y: PointsLike): Float64Array;
     /** The images of many vectors in one packed array. */
     mapVectors(vectors: PointsLike): Float64Array;
     /** The normal of the image of a hyperplane. */
@@ -152,6 +184,8 @@ export declare class SpaceOutermorphism extends Handle<W.WSpaceOutermorphism> {
     pullBack(subspace: Subspace): Subspace;
     /** The map "first `first`, then this one". */
     compose(first: SpaceOutermorphism): SpaceOutermorphism;
+    /** The map `c ∘ f ∘ c⁻¹`: the same operator after a change of coordinates c. */
+    conjugateBy(change: SpaceOutermorphism): SpaceOutermorphism;
     inverse(): SpaceOutermorphism;
     /** The map with the matrix `Aᵀ`. It uses no metric. */
     transpose(): SpaceOutermorphism;
@@ -168,6 +202,20 @@ export declare class SpaceOutermorphism extends Handle<W.WSpaceOutermorphism> {
     /** The map `f exp(t log(f⁻¹ g))`, which is this one at `t = 0` and the other one at `t = 1`. */
     interpolate(other: SpaceOutermorphism, t: number): SpaceOutermorphism;
 }
+/** The parts of a Lorentz transformation for an observer. */
+export interface BoostAndRotation {
+    /** The velocity u of the observer, as a unit vector. */
+    observer: Float64Array;
+    /** The motion in the plane of u and `f(u)`. */
+    boost: SpaceOutermorphism;
+    /** The rotation of the space of the observer. */
+    rotation: SpaceOutermorphism;
+    rapidity: number;
+    /** The velocity of the boost relative to the observer, orthogonal to u. Its length is `tanh(rapidity)`, with the speed of light 1. */
+    velocity: Float64Array;
+    /** The bivector whose exponential is the boost. */
+    bivector: Bivector;
+}
 /** The singular value decomposition `f(v_i) = s_i u_i`, with vectors that are orthonormal in the metrics of the two spaces. */
 export declare class OutermorphismSvd extends Handle<W.WOutermorphismSvd> {
     /** The stretches, from the largest to the smallest one. */
@@ -181,6 +229,8 @@ export declare class OutermorphismSvd extends Handle<W.WOutermorphismSvd> {
     get rank(): number;
     /** The largest factor for the volume of a k-blade: a length for 1, an area for 2, and so on. */
     largestGain(grade?: number): number;
+    /** The smallest factor for the volume of a k-blade. It is 0 if some k-blade maps to 0. */
+    smallestGain(grade?: number): number;
     /** The unit k-blade of the input space that grows most. */
     inputSubspace(grade: number): Subspace;
     /** The direction of the image of {@link inputSubspace}. */
@@ -194,6 +244,13 @@ export declare class OuterDerivation extends Handle<W.WOuterDerivation> {
     static fromMatrix(space: Space, matrix: MatrixLike): OuterDerivation;
     /** The derivation `x ↦ B·x`, whose flow is a rotation. */
     static fromBivector(bivector: Bivector): OuterDerivation;
+    /**
+     * The flow from `start` to `end` of a derivation that depends on the time, by the Magnus expansion with an error of fourth order in the size of the
+     * steps. `f' = D(t) f` keeps its properties in every step: if all D(t) generate isometries, the flow is an isometry.
+     */
+    static magnusExp(rate: (time: number) => OuterDerivation, start: number, end: number, steps: number): SpaceOutermorphism;
+    /** The flow for a derivation that is known at some times. Between them it is a cubic polynomial through the four nearest samples. */
+    static magnusExpOfSamples(times: VectorLike, samples: OuterDerivation[]): SpaceOutermorphism;
     get space(): Space;
     get matrix(): Matrix;
     /** The outermorphism of the same operator. It has the same effect on vectors but not on other objects. */
@@ -311,6 +368,11 @@ export interface MapFitResult<M> {
     iterations: number;
     /** The covariance of the image of an exact point, because of the uncertainty of the map. */
     pointCovariance(point: VectorLike): Matrix;
+    /**
+     * The image of a blade with its covariance in the coordinates of `States.subspaces`, because of the uncertainty of the map and of the blade.
+     * `covariance` belongs to the same coordinates of the given blade. For a map of points, the blades are those of homogeneous points.
+     */
+    subspaceCovariance(subspace: Subspace, covariance?: CovarianceLike): Gaussian;
 }
 /** Points, lines with two points each, or both. The measured points of a line need not be the images of the given ones. */
 export interface MapFitData {

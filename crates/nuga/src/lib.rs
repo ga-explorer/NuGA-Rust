@@ -26,10 +26,12 @@ pub mod signals;
 pub mod symmetry;
 pub mod calculus;
 pub mod outermorphisms;
+pub mod forms;
 pub mod estimation;
 pub mod filtering;
 
 pub use bivectors::Bivector;
+pub use forms::BilinearForm;
 pub use outermorphisms::{OuterDerivation, Outermorphism};
 pub use similitudes::Similitude;
 pub use spaces::Space;

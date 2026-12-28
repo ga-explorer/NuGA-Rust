@@ -15,7 +15,7 @@ for r in python rust wasm-node; do cp "bench/results/$r.json" "$S/data/bench-$r.
 cp "$S/node_modules/three/build/three.module.min.js" "$S/node_modules/three/build/three.core.min.js" "$S/vendor/three/"
 cp "$S/node_modules/three/examples/jsm/controls/OrbitControls.js" "$S/vendor/three/addons/controls/"
 cp "$S/node_modules/d3/dist/d3.min.js" "$S/vendor/"
-python3 tools/gen_api.py packages/nuga/src/{internal,core,calculus,modes,outermorphisms,filtering}.ts "$S/data/api.json"
+python3 tools/gen_api.py packages/nuga/src/{internal,core,calculus,modes,outermorphisms,forms,integration,filtering}.ts "$S/data/api.json"
 python3 - <<'PY'
 import json
 r = json.load(open("fixtures/equivalence.json"))

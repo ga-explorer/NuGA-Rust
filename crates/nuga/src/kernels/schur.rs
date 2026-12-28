@@ -146,6 +146,9 @@ fn standardize_block(t: &mut Mat, q: &mut Mat, k: usize) {
 /// that from happening, each attempt gets a finite iteration budget; if it runs out, the
 /// deflation tolerance is relaxed and the attempt is retried, which deflates exactly the
 /// rounding-noise entries the iteration was stalling on.
+///
+/// For some matrices, such as a cyclic permutation, the shifts of the iteration change nothing at all. The last attempts therefore work on `H a H`
+/// with a reflection H, which has the same eigenvalues but not this structure.
 pub fn real_schur(a: &Mat) -> Result<(Mat, Mat)> {
     let n = a.nrows();
     if n == 0 {
@@ -159,7 +162,7 @@ pub fn real_schur(a: &Mat) -> Result<(Mat, Mat)> {
     // out instead of hanging.
     let max_niter = 40 * n * n;
     let mut last_eps = MACHINE_EPSILON * 0.5;
-    let mut schur = None;
+    let (mut schur, mut reflection) = (None, None);
     for &eps_mult in &[0.5, 1.0, 2.0, 4.0, 8.0] {
         let eps = MACHINE_EPSILON * eps_mult;
         last_eps = eps;
@@ -167,6 +170,13 @@ pub fn real_schur(a: &Mat) -> Result<(Mat, Mat)> {
             schur = Some(s);
             break;
         }
+    }
+    if schur.is_none() {
+        let v = nalgebra::DVector::from_fn(n, |i, _| 1.0 / (i as f64 + std::f64::consts::SQRT_2));
+        let h = Mat::identity(n, n) - &v * v.transpose() * (2.0 / v.norm_squared());
+        let turned = &h * a * &h;
+        schur = [0.5, 2.0, 8.0].iter().find_map(|m| nalgebra::linalg::Schur::try_new(turned.clone(), MACHINE_EPSILON * m, max_niter));
+        reflection = Some(h);
     }
     let schur = match schur {
         Some(s) => s,
@@ -178,6 +188,9 @@ pub fn real_schur(a: &Mat) -> Result<(Mat, Mat)> {
         }
     };
     let (mut q, mut t) = schur.unpack();
+    if let Some(h) = reflection {
+        q = h * q;
+    }
     clean_quasi_triangular(&mut t);
     // standardise 2x2 blocks
     let mut i = 0;

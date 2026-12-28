@@ -102,6 +102,55 @@ impl OuterDerivation {
         let d = self.matrix() * time;
         Outermorphism::operator(self.space(), matrix_exponential(&d)?, Some(matrix_exponential(&-d)?))
     }
+    /// The flow from the time `start` to `end` of a derivation that depends on the time: the map Φ with `X(end) = Φ(X(start))` for `X' = D(t)(X)`.
+    ///
+    /// Each step uses the Magnus expansion of fourth order: D at two times and one commutator. The error falls as `steps⁻⁴`. If all D(t) generate
+    /// isometries, the result is an isometry for any number of steps.
+    pub fn magnus_exp(derivation: impl Fn(f64) -> Result<Self>, start: f64, end: f64, steps: usize) -> Result<Outermorphism> {
+        if steps == 0 {
+            return value_err("Expected at least one step.");
+        }
+        let times: Vec<f64> = (0..=steps).map(|i| if i == steps { end } else { start + (end - start) * i as f64 / steps as f64 }).collect();
+        Self::magnus(derivation, &times)
+    }
+    /// [`magnus_exp`](Self::magnus_exp) from the first to the last of the given times, for a derivation that is known at these times.
+    ///
+    /// Between the samples it is a cubic polynomial through the four nearest ones, so the error falls with the fourth power of their distance. The
+    /// times must increase.
+    pub fn magnus_exp_of_samples(times: &[f64], derivations: &[Self]) -> Result<Outermorphism> {
+        let n = times.len();
+        if n < 2 || derivations.len() != n || !times.windows(2).all(|t| t[0] < t[1]) {
+            return value_err("Expected at least two samples with increasing times.");
+        }
+        derivations.iter().try_for_each(|d| derivations[0].check(d.space()))?;
+        let interpolated = |time: f64| {
+            let count = n.min(4);
+            let interval = times.partition_point(|t| *t < time).saturating_sub(1).min(n - 2);
+            let first = interval.saturating_sub(1).min(n - count);
+            let nodes = first..first + count;
+            let mut matrix = Mat::zeros(derivations[0].matrix().nrows(), derivations[0].matrix().ncols());
+            for i in nodes.clone() {
+                let factor: f64 = nodes.clone().filter(|j| *j != i).map(|j| (time - times[j]) / (times[i] - times[j])).product();
+                matrix += derivations[i].matrix() * factor;
+            }
+            Self::from_matrix(derivations[0].space(), &matrix)
+        };
+        Self::magnus(interpolated, times)
+    }
+    fn magnus(derivation: impl Fn(f64) -> Result<Self>, times: &[f64]) -> Result<Outermorphism> {
+        let mut result: Option<Outermorphism> = None;
+        for t in times.windows(2) {
+            let (h, middle, root) = (t[1] - t[0], 0.5 * (t[0] + t[1]), 3.0f64.sqrt());
+            let (first, second) = (derivation(middle - h * root / 6.0)?, derivation(middle + h * root / 6.0)?);
+            let (a, b) = (first.matrix(), second.matrix());
+            let step = Self::from_matrix(first.space(), &((a + b) * (0.5 * h) + (b * a - a * b) * (root / 12.0 * h * h)))?.exp(1.0)?;
+            result = Some(match result {
+                None => step,
+                Some(before) => step.compose(&before)?,
+            });
+        }
+        result.map_or_else(|| value_err("Expected at least one step."), Ok)
+    }
     /// The derivation `D E - E D`.
     pub fn commutator(&self, other: &Self) -> Result<Self> {
         self.check(other.space())?;

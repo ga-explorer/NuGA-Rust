@@ -105,14 +105,33 @@ impl ExtendedPoseStates {
     /// and the derivative G by the six numbers of the sensor. F does not depend on x for an error on the body side, and neither does the law
     /// `δ' = F δ` depend on the size of δ.
     pub fn inertial_step(&self, x: &Similitude, angular_velocity: &[f64], acceleration: &[f64], time: f64, gravity: &[f64]) -> Result<(Similitude, Mat, Mat)> {
+        self.inertial_step_with_slopes(x, (angular_velocity, acceleration), (&[0.0; 3], &[0.0; 3]), time, gravity)
+    }
+    /// [`inertial_step`](Self::inertial_step) for an angular velocity and an acceleration that change linearly around their given means.
+    ///
+    /// Both pairs hold the angular velocity and the acceleration, and `slopes` are their changes per second. The first commutator of the Magnus
+    /// expansion corrects the result, and the error is of fifth order in the time. This is the coning and sculling correction of inertial navigation.
+    /// G keeps the slopes fixed, as for a bias.
+    pub fn inertial_step_with_slopes(
+        &self, x: &Similitude, means: (&[f64], &[f64]), slopes: (&[f64], &[f64]), time: f64, gravity: &[f64],
+    ) -> Result<(Similitude, Mat, Mat)> {
         if self.count < 2 {
             return value_err("an inertial step needs a velocity and a position");
         }
-        let (w, a, g) = (check_vector(angular_velocity)?, check_vector(acceleration)?, check_vector(gravity)?);
+        let (w, a, g) = (check_vector(means.0)?, check_vector(means.1)?, check_vector(gravity)?);
+        // The correction is t²/12 times the commutator of L with its slope.
+        let (dw, da) = (check_vector(slopes.0)? * (time * time / 12.0), check_vector(slopes.1)? * (time * time / 12.0));
+        let (wx, ax) = (cross_matrix(&dw), cross_matrix(&da));
+        let mut by_sensor = mat::eye(9).columns(0, 6).into_owned();
+        by_sensor.view_mut((0, 0), (3, 3)).copy_from(&(mat::eye(3) - &wx));
+        by_sensor.view_mut((3, 3), (3, 3)).copy_from(&(mat::eye(3) - &wx));
+        by_sensor.view_mut((3, 0), (3, 3)).copy_from(&-&ax);
+        let (w, a, p) = (&w - &wx * &w, &a - &wx * &a - &ax * &w, -da);
         // The step is the matrix exp(L). It has the block [1 t; 0 1] below, which moves the position with the velocity.
         let mut step = Mat::zeros(5, 5);
         step.view_mut((0, 0), (3, 3)).copy_from(&cross_matrix(&w));
         step.view_mut((0, 3), (3, 1)).copy_from(&a);
+        step.view_mut((0, 4), (3, 1)).copy_from(&p);
         step[(3, 4)] = 1.0;
         let step = mat::expm(&(step * time));
         let (r, t) = self.decode(x);
@@ -124,6 +143,7 @@ impl ExtendedPoseStates {
         // The commutator with L on (ω, velocity, position)
         let mut l = mat::eye(3).kronecker(&cross_matrix(&w));
         l.view_mut((3, 0), (3, 3)).copy_from(&cross_matrix(&a));
+        l.view_mut((6, 0), (3, 3)).copy_from(&cross_matrix(&p));
         l.view_mut((6, 3), (3, 3)).copy_from(&-mat::eye(3));
         let mut e = Mat::zeros(18, 18);
         e.view_mut((0, 0), (9, 9)).copy_from(&(l * -time));
@@ -132,7 +152,7 @@ impl ExtendedPoseStates {
         let (first, back) = (e.view((0, 0), (9, 9)).into_owned(), turn.transpose());
         let f = block_diag(&std::iter::once(&first).chain(std::iter::repeat_n(&back, self.count - 2)).collect::<Vec<_>>());
         let mut b = Mat::zeros(self.dimension(), 6);
-        b.view_mut((0, 0), (9, 6)).copy_from(&(e.view((0, 9), (9, 6)) * time));
+        b.view_mut((0, 0), (9, 6)).copy_from(&(e.view((0, 9), (9, 9)) * by_sensor * time));
         if self.side() == Some(ErrorSide::Body) {
             return Ok((y, f, b));
         }
@@ -313,6 +333,9 @@ impl PoseParts {
 pub struct InertialFilter {
     filter: KalmanFilter<InertialStates>,
     gravity: Vector,
+    has_coning_correction: bool,
+    /// The angular velocity, the acceleration and the time of the last step.
+    last_step: Option<(Vector, Vector, f64)>,
 }
 impl InertialFilter {
     /// A filter with a velocity and a position. `covariance` belongs to the nine coordinates of [`ExtendedPoseStates`]: the rotation, the velocity and
@@ -331,10 +354,17 @@ impl InertialFilter {
         if s.0.count < 2 || s.0.side() != Some(ErrorSide::Body) || s.1.dimension() != 6 {
             return value_err("the state must be an extended pose with its error on the body side, and six biases");
         }
-        Ok(Self { filter: KalmanFilter::new(start), gravity: Vector::from_vec(vec![0.0, 0.0, -9.80665]) })
+        let gravity = Vector::from_vec(vec![0.0, 0.0, -9.80665]);
+        Ok(Self { filter: KalmanFilter::new(start), gravity, has_coning_correction: false, last_step: None })
     }
     pub fn with_gravity(mut self, gravity: [f64; 3]) -> Self {
         self.gravity = Vector::from_row_slice(&gravity);
+        self
+    }
+    /// Takes into account that the angular velocity and the acceleration change during a step. Their slopes come from the difference to the step before,
+    /// so this needs steps that follow each other without a gap.
+    pub fn with_coning_correction(mut self) -> Self {
+        self.has_coning_correction = true;
         self
     }
     /// Sets the mode of the updates.
@@ -398,8 +428,15 @@ impl InertialFilter {
     pub fn predict(&mut self, angular_velocity: &[f64], acceleration: &[f64], time: f64, noise: impl IntoCovariance, bias_noise: impl IntoCovariance) -> Result<()> {
         let (q, change, s, g) = (noise.into_covariance(6)?, bias_noise.into_covariance(6)?, self.states().0.clone(), self.gravity.clone());
         let (w, a) = (check_vector(angular_velocity)?, check_vector(acceleration)?);
+        let slope = |now: &Vector, before: &Vector, time0: f64| (now - before) * (2.0 / (time + time0));
+        let slopes = match self.last_step.as_ref().filter(|_| self.has_coning_correction) {
+            Some((w0, a0, time0)) => (slope(&w, w0, *time0), slope(&a, a0, *time0)),
+            None => (Vector::zeros(3), Vector::zeros(3)),
+        };
+        self.last_step = Some((w.clone(), a.clone(), time));
         self.filter.predict_with(move |(x, bias)| {
-            let (y, m, b) = s.inertial_step(x, (&w - bias.rows(0, 3)).as_slice(), (&a - bias.rows(3, 3)).as_slice(), time, g.as_slice())?;
+            let (w, a) = (&w - bias.rows(0, 3), &a - bias.rows(3, 3));
+            let (y, m, b) = s.inertial_step_with_slopes(x, (w.as_slice(), a.as_slice()), (slopes.0.as_slice(), slopes.1.as_slice()), time, g.as_slice())?;
             let n = s.dimension();
             let mut f = mat::eye(n + 6);
             f.view_mut((0, 0), (n, n)).copy_from(&m);

@@ -683,6 +683,12 @@ impl WPrediction {
 pub struct WGaussian {
     inner: Gaussian<AnyStates>,
 }
+impl WGaussian {
+    pub(crate) fn of_subspace(g: &Gaussian<SubspaceStates>) -> JsResult<WGaussian> {
+        let states = S::Subspaces(g.states().clone());
+        Ok(WGaussian { inner: Gaussian::new(states, AnyState::Subspace(g.mean().clone()), g.covariance()).map_err(je)? })
+    }
+}
 #[wasm_bindgen]
 impl WGaussian {
     #[wasm_bindgen(constructor)]
@@ -1614,11 +1620,12 @@ impl WInertialFilter {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         rotation: &[f64], velocity: &[f64], position: &[f64], covariance: &WNoise, biases: &[f64], bias_covariance: &WNoise, gravity: &[f64], mode: &str,
-        outliers: Option<Vec<f64>>, history: bool,
+        outliers: Option<Vec<f64>>, history: bool, coning: bool,
     ) -> JsResult<WInertialFilter> {
         let g = <[f64; 3]>::try_from(gravity).map_err(|_| JsError::new("ValueError: expected a 3-vector"))?;
         let mut f = InertialFilter::new(&sq(rotation, 3)?, velocity, position, covariance, biases, bias_covariance).map_err(je)?.with_gravity(g).with_mode(mode_of(mode)?);
         f = f.with_outliers(rule_of(outliers)?);
+        f = if coning { f.with_coning_correction() } else { f };
         Ok(WInertialFilter { inner: if history { f } else { f.without_history() } })
     }
     /// A step with the measured angular velocity and acceleration.
@@ -1685,15 +1692,15 @@ impl WInertialFilter {
         self.inner.log_likelihood()
     }
 }
-/// One step of inertial navigation without a filter: `[R by rows, v, p]`.
+/// One step of inertial navigation without a filter: `[R by rows, v, p]`. `slopes` are the changes per second of the six measured numbers.
 #[wasm_bindgen(js_name = inertialStep)]
-pub fn inertial_step(state: &[f64], angular_velocity: &[f64], acceleration: &[f64], time: f64, gravity: &[f64]) -> JsResult<Vec<f64>> {
-    if state.len() != 15 {
-        return Err(JsError::new("ValueError: expected 15 numbers"));
+pub fn inertial_step(state: &[f64], angular_velocity: &[f64], acceleration: &[f64], time: f64, gravity: &[f64], slopes: &[f64]) -> JsResult<Vec<f64>> {
+    if state.len() != 15 || slopes.len() != 6 {
+        return Err(JsError::new("ValueError: expected 15 numbers and six slopes"));
     }
     let s = filtering::ExtendedPoseStates::new(2).map_err(je)?;
     let x = s.encode(&sq(&state[..9], 3)?, &columns(&state[9..], 3)?).map_err(je)?;
-    let (r, t) = s.decode(&s.inertial_step(&x, angular_velocity, acceleration, time, gravity).map_err(je)?.0);
+    let (r, t) = s.decode(&s.inertial_step_with_slopes(&x, (angular_velocity, acceleration), slopes.split_at(3), time, gravity).map_err(je)?.0);
     let mut out = rows(&r);
     out.extend(t.as_slice());
     Ok(out)

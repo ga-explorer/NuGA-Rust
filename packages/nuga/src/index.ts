@@ -31,11 +31,15 @@
  * {@link SpaceCalculus}, fits of flats, spheres and motions in {@link ObjectFit} and {@link TransformationFit}, and Kalman filters for vectors,
  * versors, subspaces, poses and polyphase signals in {@link LinearKalmanFilter}, {@link KalmanFilter}, {@link MotorFilter} and
  * {@link PolyphaseTracker}. Linear maps between two spaces are in {@link SpaceOutermorphism}, their generators in {@link OuterDerivation}, affine
- * maps, homographies and cameras in {@link ProjectiveMap}, and the fits of all these maps in {@link MapFit}.
+ * maps, homographies and cameras in {@link ProjectiveMap}, and the fits of all these maps in {@link MapFit}. {@link BilinearForm} holds inertias, stiffnesses,
+ * weights and other functions of two vectors. Integrals over curves, surfaces, solids and meshes are in {@link IntegrationDomain}, and forms with their
+ * exterior derivatives, pullbacks and integrals in {@link AlternatingForm} and {@link DifferentialForm}.
  */
 export { Matrix, type MatrixLike, type VectorLike } from "./internal.js";
 export * from "./core.js";
 export * from "./calculus.js";
+export * from "./integration.js";
 export * from "./filtering.js";
 export * from "./modes.js";
 export * from "./outermorphisms.js";
+export * from "./forms.js";

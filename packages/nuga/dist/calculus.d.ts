@@ -93,6 +93,13 @@ export declare class MultivectorJet {
     sp(o: MultivectorLike): ScalarJet;
     normSquared(): ScalarJet;
     norm(): ScalarJet;
+    /**
+     * A multivector whose derivatives are zero. A derivative in the function of another derivative needs such a point if only its function, and not its point,
+     * depends on the outer variable: `Calculus.differential((z) => y.gp(z), y.constantLike(a), b)`.
+     */
+    constantLike(value: Multivector): MultivectorJet;
+    /** A number without derivatives, as a multivector of the same kind. */
+    scalarLike(value: number): MultivectorJet;
     /** The coefficient of a basis blade, given by the indices of its vectors from 0. */
     get(...indices: number[]): ScalarJet;
     grade(k: number): MultivectorJet;
@@ -117,6 +124,10 @@ export interface VariableOptions {
     /** Reciprocal vectors of the Euclidean metric, which exist for every algebra. */
     euclidean?: boolean;
 }
+/** @internal */
+export declare const wrap: (f: MultivectorFunction) => (raw: W.WMultivectorJet) => W.WMultivectorJet;
+/** The point of a derivative: a multivector, or a multivector with derivatives in the function of another derivative. The result is of the same kind. */
+export type Point = Multivector | MultivectorJet;
 /**
  * The vector derivative and the derivative by a multivector of functions of multivectors. The derivatives are exact up to rounding: the function is
  * called with a {@link MultivectorJet}.
@@ -126,19 +137,22 @@ export interface VariableOptions {
  * const x = ga.vector([1, 2, 2]);
  * Calculus.gradient((x) => x.norm(), x);     // x / |x|
  * ```
+ *
+ * The function can contain another derivative, because the point can carry derivatives: `Calculus.curl((y) => Calculus.curl(f, y), x)` is an exact second
+ * derivative.
  */
 export declare const Calculus: {
     /** `∂F`, the derivative by a multivector, or by a k-vector with the option `grades`. */
-    derivative(f: MultivectorFunction, x: Multivector, options?: VariableOptions): Multivector;
+    derivative<P extends Point>(f: MultivectorFunction, x: P, options?: VariableOptions): P;
     /** The vector derivative `∂F`, the sum of the divergence and the curl. */
-    vectorDerivative(f: MultivectorFunction, x: Multivector, options?: VariableOptions): Multivector;
+    vectorDerivative<P extends Point>(f: MultivectorFunction, x: P, options?: VariableOptions): P;
     /** The derivative of a scalar function. */
-    gradient(f: MultivectorFunction, x: Multivector, options?: VariableOptions): Multivector;
-    divergence(f: MultivectorFunction, x: Multivector, options?: VariableOptions): Multivector;
-    curl(f: MultivectorFunction, x: Multivector, options?: VariableOptions): Multivector;
-    laplacian(f: MultivectorFunction, x: Multivector, options?: VariableOptions): Multivector;
+    gradient<P extends Point>(f: MultivectorFunction, x: P, options?: VariableOptions): P;
+    divergence<P extends Point>(f: MultivectorFunction, x: P, options?: VariableOptions): P;
+    curl<P extends Point>(f: MultivectorFunction, x: P, options?: VariableOptions): P;
+    laplacian<P extends Point>(f: MultivectorFunction, x: P, options?: VariableOptions): P;
     /** The derivative of `F(x + t a)` by t at zero, of the given order. */
-    differential(f: MultivectorFunction, x: Multivector, a: Multivector, order?: number): Multivector;
+    differential<P extends Point>(f: MultivectorFunction, x: P, a: Point, order?: number): P;
     /** The adjoint of the differential, applied to b. */
     adjoint(f: MultivectorFunction, x: Multivector, b: Multivector, options?: VariableOptions): Multivector;
 };

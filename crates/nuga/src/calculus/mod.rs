@@ -11,6 +11,7 @@
 //! assert!(g.isclose(&x.divide(3.0), 1e-12, 1e-14));
 //! # Ok::<(), nuga::NugaError>(())
 //! ```
+pub mod integration;
 pub mod manifolds;
 pub mod multivector_jet;
 pub mod operators;
@@ -23,7 +24,7 @@ pub use multivector_jet::{outermorphism, versor_map, IntoJet, MultivectorJet};
 pub use operators::{
     adjoint, basis_and_reciprocals, curl, derivative, differential, divergence, gradient, higher_differential, jacobian, laplacian, mixed_differential,
     second_differential, simplicial_derivative, value_and_differential, value_and_differential_of_several, vector_derivative, Jacobian, JetResult,
-    MultivectorResult, Pairing, Part, Side, Variable,
+    MultivectorResult, Pairing, Part, Point, Side, Variable,
 };
 pub use scalar_jet::ScalarJet;
 pub use truncation::{Truncation, TruncationKind};

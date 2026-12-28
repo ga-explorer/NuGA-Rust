@@ -7,6 +7,8 @@ import { ModeDecomposition, type PointsLike } from "./modes.js";
 import type { ProjectiveMap, SpaceOutermorphism } from "./outermorphisms.js";
 /** A covariance, or the variance of each number, or one variance for all numbers, or a noise that the filter estimates. */
 export type CovarianceLike = number | VectorLike | MatrixLike | Covariance | NoiseEstimate | MappedNoise;
+/** @internal */
+export declare const noiseOf: (c: CovarianceLike) => W.WNoise;
 /** A covariance, stored as a square root, together with the directions about which nothing is known. */
 export declare class Covariance extends Handle<W.WCovariance> {
     /** For one variance for all numbers, give the dimension. */
@@ -267,8 +269,8 @@ export declare const Filtering: {
         isConsistent: boolean;
     };
     chiSquaredQuantile(probability: number, degreesOfFreedom: number): number;
-    /** One step of inertial navigation without a filter. */
-    inertialStep(state: Navigation, angularVelocity: VectorLike, acceleration: VectorLike, time: number, gravity?: VectorLike): Navigation;
+    /** One step of inertial navigation without a filter. `slopes` are the changes per second of the angular velocity and of the acceleration. */
+    inertialStep(state: Navigation, angularVelocity: VectorLike, acceleration: VectorLike, time: number, gravity?: VectorLike, slopes?: VectorLike): Navigation;
 };
 export interface Navigation {
     rotation: MatrixLike;
@@ -499,6 +501,11 @@ export interface InertialStart extends Navigation {
     biases?: VectorLike;
     biasCovariance?: CovarianceLike;
     gravity?: VectorLike;
+    /**
+     * Takes into account that the angular velocity and the acceleration change during a step (the coning and sculling of inertial navigation). Their slopes
+     * come from the difference to the step before, so this needs steps that follow each other without a gap.
+     */
+    coningCorrection?: boolean;
 }
 /** The filter for a body with an inertial sensor: attitude, velocity, position, and the biases of the sensor. */
 export declare class InertialFilter extends Handle<W.WInertialFilter> {

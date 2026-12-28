@@ -2,7 +2,7 @@
 import * as W from "../wasm/nuga_wasm.js";
 import { BivectorTangent, SubspaceTangent, VectorTangent } from "./calculus.js";
 import { Bivector, Multivector, Pga, Similitude, Space, Subspace } from "./core.js";
-import { lossCode } from "./filtering.js";
+import { Gaussian, lossCode, noiseOf, States } from "./filtering.js";
 import { f64, Handle, mat, Matrix } from "./internal.js";
 import { packed } from "./modes.js";
 const shaped = (m, rows, cols) => {
@@ -75,6 +75,22 @@ export class SpaceOutermorphism extends Handle {
     /** The reflection in a subspace. It keeps the vectors of the subspace. */
     static subspaceReflection(subspace) {
         return new SpaceOutermorphism(W.WSpaceOutermorphism.ofSubspace(subspace.raw, 3));
+    }
+    /**
+     * A random map with given stretches, from the largest to the smallest one or in any other order. The other `n - k` stretches are 0. Both metrics must be
+     * positive definite. The same seed gives the same map.
+     */
+    static randomWithSingularValues(seed, input, singularValues, output = input) {
+        return new SpaceOutermorphism(W.WSpaceOutermorphism.randomWithSingularValues(seed, input.raw, output.raw, f64(singularValues)));
+    }
+    /**
+     * The mean m of some invertible maps of a space, with `Σ wᵢ log(m⁻¹ fᵢ) = 0`. The mean of similitudes is a similitude.
+     *
+     * A change of coordinates and a map before or after all maps move the mean with them. The maps must be near enough to each other. If they are not, the
+     * method throws.
+     */
+    static mean(maps, weights) {
+        return new SpaceOutermorphism(W.WSpaceOutermorphism.mean(maps.map((f) => f.raw.copy()), weights && f64(weights)));
     }
     /** An isometry from a small space with the dimension and the signature of a subspace, whose image is the subspace. */
     static subspaceEmbedding(subspace) {
@@ -182,6 +198,14 @@ export class SpaceOutermorphism extends Handle {
     isNormal() {
         return this.raw.isOperator() && this.raw.isNormal();
     }
+    /** The smallest `k ≤ maxOrder` for which k applications of the map give the identity, or undefined. */
+    getOrder(maxOrder = 120) {
+        return this.raw.getOrder(maxOrder);
+    }
+    /** True if some number of applications, up to 120, gives the identity. */
+    isFiniteOrder() {
+        return this.raw.isOperator() && this.raw.isFiniteOrder();
+    }
     /** The similitude with the same matrix. It throws if there is none. Both spaces need the same metric matrix, but not the same family. */
     toSimilitude() {
         return new Similitude(this.raw.toSimilitude());
@@ -258,8 +282,30 @@ export class SpaceOutermorphism extends Handle {
     norm() {
         return this.raw.norm();
     }
-    conditionNumber() {
-        return this.raw.conditionNumber();
+    /** The ratio of the largest and the smallest gain for k-blades. It is 1 for the full grade, and infinite for a singular map. */
+    conditionNumber(grade = 1) {
+        return grade === 1 ? this.raw.conditionNumber() : this.raw.conditionNumberOfGrade(grade);
+    }
+    /** The norm of the logarithms of the stretches. It is 0 for an isometry, infinite for a singular map, and equal for a map and its inverse. */
+    distanceToIsometry() {
+        return this.raw.distanceToIsometry();
+    }
+    /** The map `f / |det f|^(1/n)`, which keeps the size of volumes (the isochoric part). */
+    volumePreservingPart() {
+        return new SpaceOutermorphism(this.raw.volumePreservingPart());
+    }
+    /**
+     * The parts `f = boost ∘ rotation` of a Lorentz transformation for an observer with a timelike velocity u. The rotation keeps u, and the boost acts in the
+     * plane of u and `f(u)`. The transformation must keep the direction of time.
+     */
+    boostAndRotation(observer) {
+        const p = this.raw.boostAndRotation(f64(observer));
+        const parts = {
+            observer: p.observer(), boost: new SpaceOutermorphism(p.boost()), rotation: new SpaceOutermorphism(p.rotation()),
+            rapidity: p.rapidity, velocity: p.velocity(), bivector: new Bivector(p.bivector()),
+        };
+        p.free();
+        return parts;
     }
     /** The nearest map whose image has at most `rank` dimensions. */
     lowRankApproximation(rank) {
@@ -297,6 +343,20 @@ export class SpaceOutermorphism extends Handle {
             throw new Error(`expected a vector with ${raw.cols} coordinates`);
         return raw.mapVectors(f64(x));
     }
+    /** The x with `f(x) = y`. It is more accurate than the map {@link inverse}, above all in the residual. */
+    solve(y) {
+        if (y.length !== this.raw.rows)
+            throw new Error(`expected a vector with ${this.raw.rows} coordinates`);
+        return this.raw.solve(f64(y));
+    }
+    /** The solutions for many vectors in one packed array. */
+    solveMany(vectors) {
+        return this.raw.solve(packed(vectors));
+    }
+    /** The shortest x for which `f(x)` is as near as possible to y, for one vector or for many in one packed array. */
+    solveLeastSquares(y) {
+        return this.raw.solveLeastSquares(packed(y));
+    }
     /** The images of many vectors in one packed array. */
     mapVectors(vectors) {
         return this.raw.mapVectors(packed(vectors));
@@ -316,6 +376,10 @@ export class SpaceOutermorphism extends Handle {
     /** The map "first `first`, then this one". */
     compose(first) {
         return new SpaceOutermorphism(this.raw.compose(first.raw));
+    }
+    /** The map `c ∘ f ∘ c⁻¹`: the same operator after a change of coordinates c. */
+    conjugateBy(change) {
+        return new SpaceOutermorphism(this.raw.conjugateBy(change.raw));
     }
     inverse() {
         return new SpaceOutermorphism(this.raw.inverse());
@@ -370,6 +434,10 @@ export class OutermorphismSvd extends Handle {
     largestGain(grade = 1) {
         return this.raw.largestGain(grade);
     }
+    /** The smallest factor for the volume of a k-blade. It is 0 if some k-blade maps to 0. */
+    smallestGain(grade = 1) {
+        return this.raw.smallestGain(grade);
+    }
     /** The unit k-blade of the input space that grows most. */
     inputSubspace(grade) {
         return new Subspace(this.raw.inputSubspace(grade));
@@ -390,6 +458,17 @@ export class OuterDerivation extends Handle {
     /** The derivation `x ↦ B·x`, whose flow is a rotation. */
     static fromBivector(bivector) {
         return new OuterDerivation(W.WOuterDerivation.fromBivector(bivector.raw));
+    }
+    /**
+     * The flow from `start` to `end` of a derivation that depends on the time, by the Magnus expansion with an error of fourth order in the size of the
+     * steps. `f' = D(t) f` keeps its properties in every step: if all D(t) generate isometries, the flow is an isometry.
+     */
+    static magnusExp(rate, start, end, steps) {
+        return new SpaceOutermorphism(W.WOuterDerivation.magnusExp((t) => rate(t).raw.copy(), start, end, steps));
+    }
+    /** The flow for a derivation that is known at some times. Between them it is a cubic polynomial through the four nearest samples. */
+    static magnusExpOfSamples(times, samples) {
+        return new SpaceOutermorphism(W.WOuterDerivation.magnusExpOfSamples(f64(times), samples.map((d) => d.raw.copy())));
     }
     get space() {
         return new Space(this.raw.space());
@@ -556,12 +635,16 @@ export class ProjectiveMap extends Handle {
     }
 }
 const optionsOf = (o) => new W.WMapFitOptions(lossCode(o.loss), o.standardDeviation, o.startCount ?? 200, o.maxIterations ?? 100, o.tolerance ?? 1e-10);
-const resultOf = (r, map) => {
+const resultOf = (r, map, output) => {
     const holder = new Fitted(r);
     return {
         map, covariance: square(r.covariance()), residuals: r.residuals(), lineResiduals: r.lineResiduals(), weights: r.weights(),
         standardDeviation: r.standardDeviation, error: r.error, isConverged: r.isConverged, iterations: r.iterations,
         pointCovariance: (point) => square(holder.raw.pointCovariance(f64(point))),
+        subspaceCovariance: (subspace, covariance = 0) => {
+            const g = holder.raw.subspaceCovariance(subspace.raw, noiseOf(covariance));
+            return Gaussian.of(States.of(g.states(), output), g);
+        },
     };
 };
 /** Frees the memory of a result when nothing uses it. */
@@ -574,7 +657,7 @@ export const MapFit = {
         const o = optionsOf(options);
         const r = o.fitLinear(input.raw, output.raw, packed(source), packed(target), options.weights && f64(options.weights));
         o.free();
-        return resultOf(r, new SpaceOutermorphism(r.linearMap()));
+        return resultOf(r, new SpaceOutermorphism(r.linearMap()), output);
     },
     /** The homography between two spaces with the same dimension, or the camera if the output space has one dimension less. */
     projective(input, data, options = {}, output = input) {
@@ -594,5 +677,6 @@ const fitProjective = (input, data, options, output, isAffine) => {
     const flat = (p) => (p ? packed(p) : new Float64Array(0));
     const r = o.fitProjective(input.raw, output.raw, isAffine, flat(data.source), flat(data.target), flat(data.sourceLines?.starts), flat(data.sourceLines?.ends), flat(data.targetLines?.starts), flat(data.targetLines?.ends), options.weights && f64(options.weights), data.lineWeights && f64(data.lineWeights));
     o.free();
-    return resultOf(r, new ProjectiveMap(r.projectiveMap()));
+    const map = new ProjectiveMap(r.projectiveMap());
+    return resultOf(r, map, map.outermorphism.outputSpace);
 };

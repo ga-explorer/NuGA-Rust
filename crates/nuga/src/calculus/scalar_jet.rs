@@ -7,7 +7,7 @@ use crate::error::{value_err, Result};
 /// An immutable number with its derivatives, stored as the coefficients of a truncated series.
 ///
 /// [`value`](Self::value) is the number and [`derivative`](Self::derivative) its derivative k. The operators work between
-/// jets and with `f64`. Two jets in one operation must have the same truncation; the operators panic otherwise. Outside the
+/// jets and with `f64`. Two jets in one operation must have the same truncation, or one that begins with the other; the operators panic otherwise. Outside the
 /// domain of a function the results are NaN or infinite, as for `f64`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScalarJet {
@@ -64,11 +64,36 @@ impl ScalarJet {
         Self::constant(&self.truncation, value)
     }
 
-    fn check(&self, other: &Self) {
-        assert!(self.truncation == other.truncation, "the jets have different truncations");
+    /// Derivative k of the inner series of a [`Truncation::product`], as a series in the outer variables.
+    pub fn inner_derivative(&self, k: usize) -> Result<Self> {
+        let Some((outer, inner)) = self.truncation.parts() else { return value_err("the jet has no inner series") };
+        Ok(Self::wrap(outer, self.c.iter().skip(k).step_by(inner.size()).map(|v| v * inner.factors()[k]).collect()))
     }
-    fn zip(&self, other: &Self, f: impl Fn(f64, f64) -> f64) -> Self {
-        self.check(other);
+    /// The same number in a product that begins with its truncation. It does not depend on the other variables.
+    pub(crate) fn embedded(&self, truncation: &Truncation) -> Result<Self> {
+        let stride = self.truncation.stride_in(truncation);
+        if stride == 0 {
+            return value_err("the jets have different truncations");
+        }
+        let mut c = vec![0.0; truncation.size()];
+        for (i, v) in self.c.iter().enumerate() {
+            c[i * stride] = *v;
+        }
+        Ok(Self::wrap(truncation, c))
+    }
+    /// The result of an operation for both jets with the same truncation, if they have different ones.
+    fn aligned(&self, other: &Self, f: impl Fn(&Self, &Self) -> Self) -> Option<Self> {
+        if self.truncation == other.truncation {
+            return None;
+        }
+        let both = self.truncation.common(&other.truncation).and_then(|t| Ok((self.embedded(&t)?, other.embedded(&t)?)));
+        let (a, b) = both.expect("the jets have different truncations");
+        Some(f(&a, &b))
+    }
+    fn zip(&self, other: &Self, f: fn(f64, f64) -> f64) -> Self {
+        if let Some(r) = self.aligned(other, |a, b| a.zip(b, f)) {
+            return r;
+        }
         Self::wrap(&self.truncation, self.c.iter().zip(&other.c).map(|(a, b)| f(*a, *b)).collect())
     }
     fn scaled(&self, s: f64) -> Self {
@@ -80,12 +105,16 @@ impl ScalarJet {
         r
     }
     fn product(&self, other: &Self) -> Self {
-        self.check(other);
+        if let Some(r) = self.aligned(other, Self::product) {
+            return r;
+        }
         let c = self.truncation.pairs().iter().map(|p| p.iter().map(|&(i, j)| self.c[i] * other.c[j]).sum()).collect();
         Self::wrap(&self.truncation, c)
     }
     fn quotient(&self, other: &Self) -> Self {
-        self.check(other);
+        if let Some(r) = self.aligned(other, Self::quotient) {
+            return r;
+        }
         let mut q: Vec<f64> = Vec::with_capacity(self.c.len());
         for (k, pairs) in self.truncation.pairs().iter().enumerate() {
             let known: f64 = pairs.iter().filter(|p| p.1 != 0).map(|&(i, j)| q[i] * other.c[j]).sum();
